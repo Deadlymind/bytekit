@@ -1,0 +1,361 @@
+import { describe, expect, it } from "vitest";
+import { base64Decode, utf8Encode } from "./bytes";
+import { createUlidGenerator, createUuidV7Generator, inspectId, nanoid, nanoidEntropy, NANOID_ALPHABET, styleUuid, ulid, uuidV4, uuidV7, type RandomSource } from "./ids";
+import { JwtError, cleanToken, decodeJwt, describeAlgorithm, explainClaims, signHmacJwt, tokenValidity, verifyHmacSignature } from "./jwt";
+import {
+  calendarFacts,
+  detectUnit,
+  formatOffset,
+  humanInZone,
+  isValidTimeZone,
+  isoInZone,
+  offsetMinutes,
+  parseTime,
+  parseWallTime,
+  relativeTime,
+  toUnit,
+  wallTime,
+  wallTimeToInput,
+  zonedTimeToUtc,
+} from "./time";
+
+const JWT_IO = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
+// RFC 7515, appendix A.1.
+const RFC_7515 =
+  "eyJ0eXAiOiJKV1QiLA0KICJhbGciOiJIUzI1NiJ9.eyJpc3MiOiJqb2UiLA0KICJleHAiOjEzMDA4MTkzODAsDQogImh0dHA6Ly9leGFtcGxlLmNvbS9pc19yb290Ijp0cnVlfQ.dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+const RFC_7515_KEY = "AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow";
+
+describe("JWT decoding", () => {
+  it("splits and decodes a token", () => {
+    const jwt = decodeJwt(JWT_IO);
+    expect(jwt.header).toEqual({ alg: "HS256", typ: "JWT" });
+    expect(jwt.payload).toEqual({ sub: "1234567890", name: "John Doe", iat: 1516239022 });
+    expect(jwt.algorithm).toBe("HS256");
+    expect(jwt.signature.length).toBe(32);
+    expect(jwt.signingInput).toBe(JWT_IO.slice(0, JWT_IO.lastIndexOf(".")));
+  });
+
+  it("decodes the RFC 7515 example", () => {
+    const jwt = decodeJwt(RFC_7515);
+    expect(jwt.header).toEqual({ typ: "JWT", alg: "HS256" });
+    expect(jwt.payload).toEqual({ iss: "joe", exp: 1300819380, "http://example.com/is_root": true });
+  });
+
+  it("tolerates Bearer prefixes, quotes and line breaks", () => {
+    expect(cleanToken(`Authorization: Bearer ${JWT_IO}`)).toBe(JWT_IO);
+    expect(cleanToken(`"${JWT_IO}"`)).toBe(JWT_IO);
+    expect(decodeJwt(`  bearer ${JWT_IO.slice(0, 40)}\n${JWT_IO.slice(40)}  `).payload?.name).toBe("John Doe");
+  });
+
+  it("explains what is wrong with a bad token", () => {
+    expect(() => decodeJwt("")).toThrow(JwtError);
+    expect(() => decodeJwt("abc.def")).toThrow(/three parts/);
+    expect(() => decodeJwt("a.b.c.d.e")).toThrow(/encrypted/);
+    expect(() => decodeJwt("!!!.e30.sig")).toThrow(/Base64URL/);
+    expect(() => decodeJwt("bm90IGpzb24.e30.sig")).toThrow(/not valid JSON/);
+  });
+
+  it("keeps a non-JSON payload as text", () => {
+    const jwt = decodeJwt("eyJhbGciOiJub25lIn0.aGVsbG8.");
+    expect(jwt.payload).toBeNull();
+    expect(jwt.payloadText).toBe("hello");
+    expect(jwt.signature.length).toBe(0);
+    expect(describeAlgorithm(jwt.algorithm)).toMatch(/Unsigned/);
+  });
+});
+
+describe("JWT claims", () => {
+  const now = Date.UTC(2025, 0, 1, 12, 0, 0);
+  const seconds = Math.floor(now / 1000);
+
+  it("reads time claims as dates and judges them", () => {
+    const claims = explainClaims({ iss: "auth.example", exp: seconds + 3600, nbf: seconds - 60, iat: seconds - 60, aud: ["a", "b"], custom: { a: 1 } }, now);
+    const by = Object.fromEntries(claims.map((c) => [c.claim, c]));
+    expect(by.exp.status).toBe("ok");
+    expect(by.exp.detail).toBe("2025-01-01T13:00:00.000Z: valid for another 1 hour");
+    expect(by.exp.time).toBe(now + 3_600_000);
+    expect(by.nbf.status).toBe("ok");
+    expect(by.iat.detail).toContain("1 minute ago");
+    expect(by.iss.name).toBe("Issuer");
+    expect(by.aud.detail).toBe("2 audiences");
+    expect(by.custom.name).toBe("Custom claim");
+    expect(by.custom.value).toBe('{"a":1}');
+  });
+
+  it("flags expired and not-yet-valid tokens", () => {
+    expect(explainClaims({ exp: seconds - 7200 }, now)[0]).toMatchObject({ status: "bad", detail: "2025-01-01T10:00:00.000Z: expired 2 hours ago" });
+    expect(explainClaims({ nbf: seconds + 86400 * 3 }, now)[0].status).toBe("bad");
+    expect(tokenValidity({ exp: seconds - 1 }, now).state).toBe("expired");
+    expect(tokenValidity({ exp: seconds + 90 }, now)).toEqual({ state: "valid", message: "Not expired: 1 minute left." });
+    expect(tokenValidity({ nbf: seconds + 90, exp: seconds + 900 }, now).state).toBe("not-yet-valid");
+    expect(tokenValidity({ sub: "x" }, now).state).toBe("no-expiry");
+  });
+
+  it("warns about milliseconds and non-numeric dates", () => {
+    expect(explainClaims({ exp: now + 60_000 }, now)[0].status).toBe("warn");
+    expect(explainClaims({ exp: now + 60_000 }, now)[0].detail).toMatch(/milliseconds/);
+    expect(explainClaims({ exp: "tomorrow" }, now)[0].status).toBe("warn");
+  });
+});
+
+describe("JWT signature verification", () => {
+  it("verifies the jwt.io example with its secret", async () => {
+    const jwt = decodeJwt(JWT_IO);
+    expect((await verifyHmacSignature(jwt, utf8Encode("your-256-bit-secret")))?.valid).toBe(true);
+    const wrong = await verifyHmacSignature(jwt, utf8Encode("wrong"));
+    expect(wrong?.valid).toBe(false);
+    expect(wrong?.expected).not.toBe(jwt.signatureB64);
+    expect((await verifyHmacSignature(jwt, new Uint8Array(0)))?.valid).toBe(false);
+  });
+
+  it("verifies the RFC 7515 example with its binary key", async () => {
+    const result = await verifyHmacSignature(decodeJwt(RFC_7515), base64Decode(RFC_7515_KEY));
+    expect(result).toEqual({ valid: true, algorithm: "HS256", expected: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk" });
+  });
+
+  it("detects a tampered payload", async () => {
+    const [h, , s] = JWT_IO.split(".");
+    const forged = `${h}.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkFkbWluIiwiaWF0IjoxNTE2MjM5MDIyfQ.${s}`;
+    expect((await verifyHmacSignature(decodeJwt(forged), utf8Encode("your-256-bit-secret")))?.valid).toBe(false);
+  });
+
+  it("handles HS384 and HS512, and declines other algorithms", async () => {
+    const secret = utf8Encode("a-test-secret");
+    for (const alg of ["HS256", "HS384", "HS512"]) {
+      const token = await signHmacJwt({ alg, typ: "JWT" }, { sub: "1" }, secret);
+      expect((await verifyHmacSignature(decodeJwt(token), secret))?.valid).toBe(true);
+      expect((await verifyHmacSignature(decodeJwt(token), utf8Encode("other")))?.valid).toBe(false);
+    }
+    expect(await verifyHmacSignature({ algorithm: "RS256", signingInput: "a.b", signature: new Uint8Array(1) }, secret)).toBeNull();
+    expect(describeAlgorithm("RS256")).toMatch(/public key/);
+  });
+});
+
+// A repeatable byte source: counts upwards from a seed.
+function counter(seed = 0): RandomSource {
+  let n = seed;
+  return (count) => Uint8Array.from({ length: count }, () => n++ & 255);
+}
+
+describe("UUID v4 and v7", () => {
+  it("sets the version and variant bits", () => {
+    const ones: RandomSource = (n) => new Uint8Array(n).fill(0xff);
+    const zeros: RandomSource = (n) => new Uint8Array(n);
+    expect(uuidV4(ones)).toBe("ffffffff-ffff-4fff-bfff-ffffffffffff");
+    expect(uuidV4(zeros)).toBe("00000000-0000-4000-8000-000000000000");
+    for (let i = 0; i < 50; i++) expect(uuidV4()).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(new Set(Array.from({ length: 1000 }, () => uuidV4())).size).toBe(1000);
+  });
+
+  it("puts the millisecond timestamp first in v7", () => {
+    const ms = 0x017f22e279b0; // the RFC 9562 example time
+    const id = uuidV7(counter(), () => ms);
+    expect(id).toMatch(/^017f22e2-79b0-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(inspectId(id)).toMatchObject({ version: 7, timestamp: ms });
+  });
+
+  it("keeps v7 IDs in order, even within one millisecond and when the clock steps back", () => {
+    let clock = 1_700_000_000_000;
+    const next = createUuidV7Generator(undefined, () => clock);
+    const ids: string[] = [];
+    for (let i = 0; i < 6000; i++) {
+      if (i === 3000) clock += 5;
+      if (i === 4000) clock -= 3;
+      ids.push(next());
+    }
+    expect([...ids].sort()).toEqual(ids);
+    expect(new Set(ids).size).toBe(ids.length);
+  });
+
+  it("formats in other styles", () => {
+    const id = "0189f7ea-ae2f-7ccc-8b62-8f2b2f1c4a57";
+    expect(styleUuid(id, "upper")).toBe(id.toUpperCase());
+    expect(styleUuid(id, "nodash")).toBe("0189f7eaae2f7ccc8b628f2b2f1c4a57");
+    expect(styleUuid(id, "braces")).toBe(`{${id}}`);
+    expect(styleUuid(id, "urn")).toBe(`urn:uuid:${id}`);
+  });
+});
+
+describe("UUID inspector (RFC 9562 test vectors)", () => {
+  const when = Date.UTC(2022, 1, 22, 19, 22, 22);
+
+  it("reads the timestamp out of v1, v6 and v7", () => {
+    expect(inspectId("C232AB00-9414-11EC-B3C8-9F6BDECED846")).toMatchObject({ kind: "uuid", version: 1, timestamp: when, canonical: "c232ab00-9414-11ec-b3c8-9f6bdeced846" });
+    expect(inspectId("1EC9414C-232A-6B00-B3C8-9F6BDECED846")).toMatchObject({ version: 6, timestamp: when });
+    expect(inspectId("017F22E2-79B0-7CC3-98C4-DC0C0C07398F")).toMatchObject({ version: 7, timestamp: when });
+    const v1 = inspectId("c232ab00-9414-11ec-b3c8-9f6bdeced846")!;
+    expect(v1.fields.find((f) => f.label === "Clock sequence")?.value).toBe("13256");
+    expect(v1.fields.find((f) => f.label === "Node")?.value).toContain("9f:6b:de:ce:d8:46");
+  });
+
+  it("identifies the other versions and special values", () => {
+    expect(inspectId("919108f7-52d1-4320-9bac-f847db4148a8")).toMatchObject({ version: 4, timestamp: null });
+    expect(inspectId("5df41881-3aed-3515-88a7-2f4a814cf09e")?.version).toBe(3);
+    expect(inspectId("2ed6657d-e927-568b-95e1-2665a8aea6a2")?.version).toBe(5);
+    expect(inspectId("00000000-0000-0000-0000-000000000000")?.summary).toMatch(/Nil/);
+    expect(inspectId("ffffffff-ffff-ffff-ffff-ffffffffffff")?.summary).toMatch(/Max/);
+    expect(inspectId("{919108f7-52d1-4320-9bac-f847db4148a8}")?.version).toBe(4);
+    expect(inspectId("urn:uuid:919108f752d143209bacf847db4148a8")?.version).toBe(4);
+    expect(inspectId("919108f7-52d1-4320-0bac-f847db4148a8")?.version).toBeNull(); // NCS variant
+    expect(inspectId("not-a-uuid")).toBeNull();
+  });
+});
+
+describe("ULID", () => {
+  it("encodes the time in the first ten characters", () => {
+    const id = ulid(counter(), () => 1469918176385);
+    expect(id).toHaveLength(26);
+    expect(id.slice(0, 10)).toBe("01ARYZ6S41");
+    expect(id).toMatch(/^[0-9A-HJKMNP-TV-Z]{26}$/);
+    expect(inspectId(id)).toMatchObject({ kind: "ulid", timestamp: 1469918176385 });
+    expect(inspectId("01ARYZ6S41TSV4RRFFQ69G5FAV")?.timestamp).toBe(1469918176385);
+  });
+
+  it("is monotonic within a millisecond", () => {
+    const next = createUlidGenerator(undefined, () => 1_700_000_000_000);
+    const ids = Array.from({ length: 2000 }, () => next());
+    expect([...ids].sort()).toEqual(ids);
+    expect(new Set(ids).size).toBe(2000);
+    expect(new Set(ids.map((id) => id.slice(0, 10))).size).toBe(1);
+  });
+
+  it("carries into the next character when incrementing", () => {
+    const max: RandomSource = (n) => new Uint8Array(n).fill(0xff);
+    const next = createUlidGenerator(max, () => 1000);
+    const first = next();
+    const second = next();
+    expect(first.slice(10)).toBe("ZZZZZZZZZZZZZZZZ");
+    // The random part is full, so the generator moves on to the next millisecond.
+    expect(second > first).toBe(true);
+    expect(inspectId(second)?.timestamp).toBe(1001);
+  });
+});
+
+describe("NanoID", () => {
+  it("has the requested length and alphabet", () => {
+    expect(nanoid()).toMatch(/^[A-Za-z0-9_-]{21}$/);
+    expect(nanoid(10, "abc")).toMatch(/^[abc]{10}$/);
+    expect(nanoid(64, "0123456789abcdef")).toMatch(/^[0-9a-f]{64}$/);
+    expect(new Set(NANOID_ALPHABET).size).toBe(64);
+    expect(new Set(Array.from({ length: 500 }, () => nanoid())).size).toBe(500);
+  });
+
+  it("uses every symbol about equally (no modulo bias)", () => {
+    const alphabet = "abcde";
+    const counts = new Map<string, number>();
+    for (const char of nanoid(50_000, alphabet)) counts.set(char, (counts.get(char) ?? 0) + 1);
+    for (const char of alphabet) {
+      expect(counts.get(char)).toBeGreaterThan(9_400);
+      expect(counts.get(char)).toBeLessThan(10_600);
+    }
+  });
+
+  it("rejects bad settings and reports entropy", () => {
+    expect(() => nanoid(10, "a")).toThrow();
+    expect(() => nanoid(0)).toThrow();
+    expect(nanoidEntropy(21, NANOID_ALPHABET)).toBe(126);
+    expect(nanoidEntropy(10, "aabb")).toBe(10);
+  });
+});
+
+describe("timestamps", () => {
+  it("detects the unit from the size of the number", () => {
+    expect(detectUnit(1_700_000_000)).toBe("s");
+    expect(detectUnit(1_700_000_000_000)).toBe("ms");
+    expect(detectUnit(1_700_000_000_000_000)).toBe("us");
+    expect(detectUnit(1.7e18)).toBe("ns");
+    expect(detectUnit(0)).toBe("s");
+  });
+
+  it("parses Unix timestamps", () => {
+    expect(parseTime("1700000000")).toEqual({ ms: 1_700_000_000_000, kind: "unix", unit: "s", guessed: true });
+    expect(parseTime("1700000000123").ms).toBe(1_700_000_000_123);
+    expect(parseTime("1700000000123456").ms).toBe(1_700_000_000_123.456);
+    expect(parseTime("1700000000123456789").ms).toBeCloseTo(1_700_000_000_123.4568, 3);
+    expect(parseTime("1700000000.5").ms).toBe(1_700_000_000_500);
+    expect(parseTime("-86400").ms).toBe(-86_400_000);
+    expect(parseTime("1700000000", "ms")).toMatchObject({ ms: 1_700_000_000, guessed: false });
+    expect(parseTime("1,700,000,000").ms).toBe(1_700_000_000_000);
+    expect(() => parseTime("99999999999999999999999")).toThrow();
+  });
+
+  it("parses date strings", () => {
+    expect(parseTime("2023-11-14T22:13:20Z").ms).toBe(1_700_000_000_000);
+    expect(parseTime("2023-11-14T22:13:20.000+00:00").ms).toBe(1_700_000_000_000);
+    expect(parseTime("2023-11-15 03:43:20 +0530").ms).toBe(1_700_000_000_000);
+    expect(parseTime("2023-11-14 22:13:20 UTC").ms).toBe(1_700_000_000_000);
+    expect(parseTime("2023-11-14 22:13:20", "auto", true).ms).toBe(1_700_000_000_000);
+    expect(parseTime("Tue, 14 Nov 2023 22:13:20 GMT").ms).toBe(1_700_000_000_000);
+    expect(parseTime("2023-11-14").ms).toBe(Date.UTC(2023, 10, 14));
+    expect(() => parseTime("not a date")).toThrow();
+    expect(() => parseTime("")).toThrow();
+  });
+
+  it("converts to each unit", () => {
+    expect(toUnit(1_700_000_000_123, "s")).toBe("1700000000");
+    expect(toUnit(1_700_000_000_123, "ms")).toBe("1700000000123");
+    expect(toUnit(1_700_000_000_123, "us")).toBe("1700000000123000");
+    expect(toUnit(1_700_000_000_123, "ns")).toBe("1700000000123000000");
+    expect(toUnit(-1500, "s")).toBe("-2");
+  });
+
+  it("formats in a time zone with the right offset", () => {
+    const ms = 1_700_000_000_000;
+    expect(isoInZone(ms, "UTC")).toBe("2023-11-14T22:13:20.000Z");
+    expect(isoInZone(ms, "Asia/Kolkata")).toBe("2023-11-15T03:43:20.000+05:30");
+    expect(isoInZone(ms, "America/New_York")).toBe("2023-11-14T17:13:20.000-05:00");
+    expect(isoInZone(ms, "America/New_York", false)).toBe("2023-11-14T17:13:20-05:00");
+    expect(isoInZone(Date.UTC(2023, 6, 1, 12), "America/New_York")).toBe("2023-07-01T08:00:00.000-04:00");
+    expect(isoInZone(ms + 123, "Asia/Kathmandu")).toBe("2023-11-15T03:58:20.123+05:45");
+    expect(offsetMinutes(ms, "Europe/London")).toBe(0);
+    expect(offsetMinutes(Date.UTC(2023, 6, 1), "Europe/London")).toBe(60);
+    expect(formatOffset(-570)).toBe("-09:30");
+    expect(formatOffset(330, false)).toBe("+0530");
+    expect(wallTime(0, "UTC")).toEqual({ year: 1970, month: 1, day: 1, hour: 0, minute: 0, second: 0, millisecond: 0 });
+    expect(humanInZone(ms, "UTC")).toContain("14 Nov 2023");
+    expect(isValidTimeZone("Europe/Paris")).toBe(true);
+    expect(isValidTimeZone("Mars/Olympus")).toBe(false);
+  });
+
+  it("converts wall-clock time in a zone back to an instant", () => {
+    const wall = parseWallTime("2023-11-14T17:13:20")!;
+    expect(zonedTimeToUtc(wall, "America/New_York")).toBe(1_700_000_000_000);
+    expect(zonedTimeToUtc(parseWallTime("2023-11-15T03:43:20")!, "Asia/Kolkata")).toBe(1_700_000_000_000);
+    expect(zonedTimeToUtc(parseWallTime("2023-07-01T08:00")!, "America/New_York")).toBe(Date.UTC(2023, 6, 1, 12));
+    expect(wallTimeToInput(wallTime(1_700_000_000_000, "America/New_York"))).toBe("2023-11-14T17:13:20");
+    expect(parseWallTime("2023-13-01T00:00")).toBeNull();
+    expect(parseWallTime("nope")).toBeNull();
+  });
+
+  it("handles daylight saving gaps and overlaps", () => {
+    // 02:30 on 9 March 2025 does not exist in New York; it is pushed forward to 03:30 EDT.
+    expect(new Date(zonedTimeToUtc(parseWallTime("2025-03-09T02:30")!, "America/New_York")).toISOString()).toBe("2025-03-09T07:30:00.000Z");
+    // 01:30 on 2 November 2025 happens twice; the first one (EDT) wins.
+    expect(new Date(zonedTimeToUtc(parseWallTime("2025-11-02T01:30")!, "America/New_York")).toISOString()).toBe("2025-11-02T05:30:00.000Z");
+    // Round trip across a year of hourly instants in a zone with DST.
+    for (let ms = Date.UTC(2025, 0, 1); ms < Date.UTC(2026, 0, 1); ms += 3_600_000 * 7) {
+      const back = zonedTimeToUtc(wallTime(ms, "Europe/Berlin"), "Europe/Berlin");
+      expect(Math.abs(back - ms)).toBeLessThanOrEqual(3_600_000);
+      expect(wallTime(back, "Europe/Berlin")).toEqual(wallTime(ms, "Europe/Berlin"));
+    }
+  });
+
+  it("describes relative time", () => {
+    const now = 1_700_000_000_000;
+    expect(relativeTime(now, now)).toBe("now");
+    expect(relativeTime(now - 45_000, now)).toBe("45 seconds ago");
+    expect(relativeTime(now + 3 * 3_600_000, now)).toBe("in 3 hours");
+    expect(relativeTime(now - 2 * 86_400_000, now)).toBe("2 days ago");
+    expect(relativeTime(now + 400 * 86_400_000, now)).toBe("in 1 year");
+    expect(relativeTime(0, now)).toBe("53 years ago");
+  });
+
+  it("computes calendar facts, including ISO weeks at year boundaries", () => {
+    expect(calendarFacts(1_700_000_000_000, "UTC")).toEqual({ weekday: "Tuesday", dayOfYear: 318, isoWeek: 46, isoWeekYear: 2023, leapYear: false, quarter: 4 });
+    expect(calendarFacts(Date.UTC(2021, 0, 3), "UTC")).toMatchObject({ weekday: "Sunday", isoWeek: 53, isoWeekYear: 2020 });
+    expect(calendarFacts(Date.UTC(2024, 11, 30), "UTC")).toMatchObject({ weekday: "Monday", isoWeek: 1, isoWeekYear: 2025, leapYear: true, dayOfYear: 365 });
+    expect(calendarFacts(Date.UTC(2026, 0, 1), "UTC")).toMatchObject({ isoWeek: 1, isoWeekYear: 2026 });
+    // The same instant is a different calendar day further east.
+    expect(calendarFacts(1_700_000_000_000, "Asia/Tokyo").weekday).toBe("Wednesday");
+  });
+});

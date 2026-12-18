@@ -1,0 +1,556 @@
+import { describe, expect, it } from "vitest";
+import { asciiOf, bitLength, bitView, detectBase, fitWidth, formatInBase, parseInBase, toggleBit } from "./bases";
+import { utf8Encode } from "./bytes";
+import { applyClauses, describeMode, parseMode, toClauses, toOctal, toSymbolic } from "./chmod";
+import { contrastRatio, formatHex, formatHsl, formatOklch, formatRgb, hslToRgb, oklchToRgb, parseColor, rgbToHsl, rgbToOklch, summarizeColor } from "./color";
+import { CRON_EXAMPLES, describeCron, explainFields, nextRuns, parseCron, usesDayOr } from "./cron";
+import { HTTP_STATUSES, findStatus, searchStatuses } from "./http-status";
+import { convertLineEndings, inspectBytes, inspectText, stripBom, stripHidden, trimTrailingWhitespace, visualize } from "./inspect";
+import { MIME_TYPES, contentTypeHeader, mimeForExtension, mimeForType, searchMime } from "./mime";
+import {
+  clockDuration,
+  compactDuration,
+  convertDuration,
+  convertSize,
+  formatNumber,
+  humanDuration,
+  humanSize,
+  isoDuration,
+  parseDuration,
+  parseSize,
+  resolveSizeUnit,
+} from "./units";
+
+describe("number bases", () => {
+  it("parses each base", () => {
+    expect(parseInBase("255", 10)).toBe(255n);
+    expect(parseInBase("ff", 16)).toBe(255n);
+    expect(parseInBase("0xFF", 16)).toBe(255n);
+    expect(parseInBase("1111 1111", 2)).toBe(255n);
+    expect(parseInBase("0b1111_1111", 2)).toBe(255n);
+    expect(parseInBase("377", 8)).toBe(255n);
+    expect(parseInBase("-0x10", 16)).toBe(-16n);
+    expect(parseInBase("zz", 36)).toBe(1295n);
+    expect(parseInBase("1,000,000", 10)).toBe(1000000n);
+  });
+
+  it("handles integers far beyond 64 bits", () => {
+    const big = "123456789012345678901234567890123456789012345678901234567890";
+    expect(parseInBase(big, 10).toString()).toBe(big);
+    expect(formatInBase(parseInBase(big, 10), 16)).toBe(BigInt(big).toString(16));
+    expect(parseInBase(formatInBase(BigInt(big), 2), 2)).toBe(BigInt(big));
+    expect(formatInBase(2n ** 64n, 10)).toBe("18446744073709551616");
+    expect(formatInBase(2n ** 64n - 1n, 16)).toBe("ffffffffffffffff");
+  });
+
+  it("rejects digits that do not belong to the base", () => {
+    expect(() => parseInBase("12", 2)).toThrow(/not a digit in base 2/);
+    expect(() => parseInBase("8", 8)).toThrow();
+    expect(() => parseInBase("g", 16)).toThrow();
+    expect(() => parseInBase("", 10)).toThrow();
+    expect(() => parseInBase("0x", 16)).toThrow();
+    expect(() => parseInBase("1.5", 10)).toThrow();
+  });
+
+  it("formats with grouping, case and prefixes", () => {
+    expect(formatInBase(255n, 2, { group: 4 })).toBe("1111 1111");
+    expect(formatInBase(1234567n, 10, { group: 3 })).toBe("1,234,567");
+    expect(formatInBase(48879n, 16, { uppercase: true, prefix: true })).toBe("0xBEEF");
+    expect(formatInBase(-5n, 2, { prefix: true })).toBe("-0b101");
+    expect(formatInBase(0n, 16)).toBe("0");
+    expect(detectBase("0x1f")).toBe(16);
+    expect(detectBase("-0b11")).toBe(2);
+    expect(detectBase("42")).toBe(10);
+  });
+
+  it("builds a bit view with two's complement", () => {
+    const view = bitView(-1n, 8);
+    expect(view.bits.join("")).toBe("11111111");
+    expect(view.unsigned).toBe(255n);
+    expect(view.signed).toBe(-1n);
+    expect(view.truncated).toBe(false);
+    expect(bitView(200n, 8).signed).toBe(-56n);
+    expect(bitView(256n, 8)).toMatchObject({ unsigned: 0n, truncated: true });
+    expect(bitView(-129n, 8).truncated).toBe(true);
+    expect(bitView(0xdeadbeefn, 32).bytes).toEqual(["de", "ad", "be", "ef"]);
+    expect(bitView(5n, 16).setBits).toBe(2);
+    expect(toggleBit(5n, 1)).toBe(7n);
+    expect(toggleBit(5n, 0)).toBe(4n);
+  });
+
+  it("picks a fitting width", () => {
+    expect(fitWidth(255n)).toBe(8);
+    expect(fitWidth(256n)).toBe(16);
+    expect(fitWidth(-128n)).toBe(8);
+    expect(fitWidth(-129n)).toBe(16);
+    expect(fitWidth(2n ** 64n)).toBe(128);
+    expect(fitWidth(2n ** 300n)).toBe(512);
+    expect(bitLength(0n)).toBe(1);
+    expect(bitLength(255n)).toBe(8);
+    expect(asciiOf(0x89504e47n)).toBeNull();
+    expect(asciiOf(0x504b0304n)).toBeNull();
+    expect(asciiOf(0x47494638n)).toBe("GIF8");
+  });
+});
+
+describe("colour converter", () => {
+  it("parses every supported notation to the same colour", () => {
+    const inputs = ["#1e90ff", "1E90FF", "rgb(30, 144, 255)", "rgb(30 144 255)", "rgb(11.76% 56.47% 100%)", "hsl(209.6, 100%, 55.9%)", "hsl(209.6 100% 55.9%)", "dodgerblue", "30, 144, 255"];
+    for (const input of inputs) expect(formatHex(parseColor(input).rgb), input).toBe("#1e90ff");
+    expect(formatHex(parseColor("oklch(0.652 0.1901 253.21)").rgb)).toBe("#1e90ff");
+  });
+
+  it("reads alpha in each notation", () => {
+    expect(parseColor("#1e90ff80").rgb.a).toBeCloseTo(0.502, 3);
+    expect(parseColor("#f00c").rgb).toMatchObject({ r: 255, g: 0, b: 0 });
+    expect(parseColor("rgba(0, 0, 0, 0.25)").rgb.a).toBe(0.25);
+    expect(parseColor("rgb(0 0 0 / 25%)").rgb.a).toBe(0.25);
+    expect(parseColor("hsl(120deg 100% 50% / 0.5)").rgb).toMatchObject({ r: 0, g: 255, b: 0, a: 0.5 });
+    expect(formatHex({ r: 255, g: 0, b: 0, a: 0.5 })).toBe("#ff000080");
+    expect(formatRgb({ r: 255, g: 0, b: 0, a: 0.5 })).toBe("rgb(255 0 0 / 0.5)");
+    expect(formatRgb({ r: 255, g: 0, b: 0, a: 0.5 }, true)).toBe("rgba(255, 0, 0, 0.5)");
+  });
+
+  it("converts the primaries to HSL and OKLCH", () => {
+    const red = summarizeColor(parseColor("#ff0000").rgb);
+    expect(red.hslText).toBe("hsl(0 100% 50%)");
+    expect(red.oklchText).toBe("oklch(0.628 0.2577 29.23)");
+    expect(summarizeColor(parseColor("#00ff00").rgb).oklchText).toBe("oklch(0.8664 0.2948 142.5)");
+    expect(summarizeColor(parseColor("#0000ff").rgb).oklchText).toBe("oklch(0.452 0.3132 264.05)");
+    expect(summarizeColor(parseColor("white").rgb).oklchText).toBe("oklch(1 0 0)");
+    expect(summarizeColor(parseColor("black").rgb).oklchText).toBe("oklch(0 0 0)");
+    expect(formatHsl(rgbToHsl({ r: 128, g: 128, b: 128, a: 1 }))).toBe("hsl(0 0% 50.2%)");
+    expect(formatOklch(rgbToOklch({ r: 128, g: 128, b: 128, a: 1 }))).toBe("oklch(0.5999 0 0)");
+  });
+
+  it("round-trips sRGB through HSL and OKLCH", () => {
+    for (const hex of ["#000000", "#ffffff", "#123456", "#fedcba", "#808000", "#ff00ff", "#0a0b0c", "#c0ffee"]) {
+      const rgb = parseColor(hex).rgb;
+      expect(formatHex(hslToRgb(rgbToHsl(rgb)))).toBe(hex);
+      const back = oklchToRgb(rgbToOklch(rgb));
+      expect(back.inGamut).toBe(true);
+      expect(formatHex(back.rgb)).toBe(hex);
+    }
+  });
+
+  it("maps out-of-gamut OKLCH colours into sRGB", () => {
+    const vivid = parseColor("oklch(0.7 0.4 150)");
+    expect(vivid.inGamut).toBe(false);
+    const mapped = rgbToOklch(vivid.rgb);
+    expect(mapped.l).toBeCloseTo(0.7, 2);
+    expect(mapped.h).toBeCloseTo(150, 0);
+    expect(mapped.c).toBeLessThan(0.4);
+    expect(parseColor("oklch(70% 0.1 200)").inGamut).toBe(true);
+    expect(parseColor("oklch(0.7 25% 200)").rgb).toEqual(parseColor("oklch(0.7 0.1 200)").rgb);
+  });
+
+  it("computes WCAG contrast", () => {
+    const white = parseColor("#fff").rgb;
+    const black = parseColor("#000").rgb;
+    expect(contrastRatio(white, black)).toBeCloseTo(21, 5);
+    expect(contrastRatio(white, white)).toBe(1);
+    expect(contrastRatio(parseColor("#777").rgb, white)).toBeCloseTo(4.48, 2);
+  });
+
+  it("rejects nonsense", () => {
+    for (const bad of ["", "#12", "#12345", "rgb(1,2)", "blurple", "lab(50 20 30)", "300, 0, 0"]) expect(() => parseColor(bad), bad).toThrow();
+  });
+});
+
+describe("data sizes", () => {
+  it("parses numbers with units", () => {
+    expect(parseSize("1 GiB").bits).toBe(8 * 2 ** 30);
+    expect(parseSize("1.5GB").bits).toBe(12e9);
+    expect(parseSize("512").bits).toBe(4096);
+    expect(parseSize("512", "MB").bits).toBe(512 * 8e6);
+    expect(parseSize("100 Mbit").bits).toBe(1e8);
+    expect(parseSize("1,024 kib").bits).toBe(8 * 2 ** 20);
+    expect(() => parseSize("lots")).toThrow();
+    expect(() => parseSize("5 parsecs")).toThrow();
+    expect(() => parseSize("-1 MB")).toThrow();
+  });
+
+  it("tells bits from bytes by case", () => {
+    expect(resolveSizeUnit("MB")?.id).toBe("MB");
+    expect(resolveSizeUnit("Mb")?.id).toBe("Mbit");
+    expect(resolveSizeUnit("mb")?.id).toBe("MB");
+    expect(resolveSizeUnit("Mbps")?.id).toBe("Mbit");
+    expect(resolveSizeUnit("kbps")?.id).toBe("kbit");
+    expect(resolveSizeUnit("MB/s")?.id).toBe("MB");
+    expect(resolveSizeUnit("GiB")?.id).toBe("GiB");
+    expect(resolveSizeUnit("gib")?.id).toBe("GiB");
+    expect(resolveSizeUnit("B")?.id).toBe("B");
+    expect(resolveSizeUnit("b")?.id).toBe("bit");
+    expect(resolveSizeUnit("bytes")?.id).toBe("B");
+    expect(resolveSizeUnit("K")?.id).toBe("kB");
+    expect(resolveSizeUnit("megabytes")).toBeNull();
+  });
+
+  it("converts between SI and binary units", () => {
+    const table = Object.fromEntries(convertSize(parseSize("1 GiB").bits).map((r) => [r.unit.id, r.text]));
+    expect(table.B).toBe("1,073,741,824");
+    expect(table.MiB).toBe("1,024");
+    expect(table.GB).toBe("1.07374");
+    expect(table.bit).toBe("8,589,934,592");
+    expect(table.Gbit).toBe("8.58993");
+    expect(humanSize(parseSize("1500000 B").bits, "si")).toBe("1.5 MB");
+    expect(humanSize(parseSize("1500000 B").bits, "iec")).toBe("1.431 MiB");
+    expect(humanSize(0, "si")).toBe("0 B");
+  });
+
+  it("formats numbers without noise", () => {
+    expect(formatNumber(0)).toBe("0");
+    expect(formatNumber(1234567)).toBe("1,234,567");
+    expect(formatNumber(0.1 + 0.2)).toBe("0.3");
+    expect(formatNumber(1234.5678)).toBe("1,234.57");
+    expect(formatNumber(0.000001234)).toBe("0.000001234");
+    expect(formatNumber(1e-12)).toBe("1e-12");
+    expect(formatNumber(-0.5)).toBe("-0.5");
+  });
+});
+
+describe("durations", () => {
+  const H = 3600e9;
+  it("parses unit lists, clock time and ISO 8601", () => {
+    expect(parseDuration("90")).toBe(90e9);
+    expect(parseDuration("90", "min")).toBe(1.5 * H);
+    expect(parseDuration("1h 30m")).toBe(1.5 * H);
+    expect(parseDuration("1.5 hours")).toBe(1.5 * H);
+    expect(parseDuration("1 day, 2 hours and 3 minutes")).toBe(26 * H + 180e9);
+    expect(parseDuration("250ms")).toBe(250e6);
+    expect(parseDuration("5µs")).toBe(5000);
+    expect(parseDuration("1:30:00")).toBe(1.5 * H);
+    expect(parseDuration("02:05.5")).toBe(125.5e9);
+    expect(parseDuration("PT1H30M")).toBe(1.5 * H);
+    expect(parseDuration("P1DT12H")).toBe(36 * H);
+    expect(parseDuration("P2W")).toBe(14 * 24 * H);
+    expect(parseDuration("PT0.5S")).toBe(5e8);
+    expect(parseDuration("-45s")).toBe(-45e9);
+    expect(() => parseDuration("soon")).toThrow();
+    expect(() => parseDuration("5 fortnights")).toThrow();
+    expect(() => parseDuration("1h banana")).toThrow();
+    expect(() => parseDuration("")).toThrow();
+  });
+
+  it("formats in each style", () => {
+    const ns = parseDuration("1d 2h 30m");
+    expect(humanDuration(ns)).toBe("1 day, 2 hours, 30 minutes");
+    expect(compactDuration(ns)).toBe("1d 2h 30m");
+    expect(isoDuration(ns)).toBe("P1DT2H30M");
+    expect(clockDuration(ns)).toBe("26:30:00");
+    expect(compactDuration(90.5e9)).toBe("1m 30.5s");
+    expect(isoDuration(0)).toBe("PT0S");
+    expect(humanDuration(0)).toBe("0 seconds");
+    expect(humanDuration(1e9)).toBe("1 second");
+    expect(humanDuration(250e6)).toBe("250 milliseconds");
+    expect(compactDuration(1500)).toBe("1.5µs");
+    expect(compactDuration(-45e9)).toBe("-45s");
+    expect(clockDuration(3661.25e9)).toBe("01:01:01.25");
+    const table = Object.fromEntries(convertDuration(ns).map((r) => [r.unit.id, r.text]));
+    expect(table.s).toBe("95,400");
+    expect(table.h).toBe("26.5");
+    expect(table.ms).toBe("95,400,000");
+  });
+
+  it("round-trips its own output", () => {
+    for (const ns of [1e9, 61e9, 3600e9, 86400e9 * 3 + 5e9, 1.5e9]) {
+      expect(parseDuration(compactDuration(ns))).toBe(ns);
+      expect(parseDuration(isoDuration(ns))).toBe(ns);
+      expect(parseDuration(clockDuration(ns))).toBe(ns);
+    }
+  });
+});
+
+describe("chmod", () => {
+  it("converts between octal and symbolic", () => {
+    expect(toSymbolic(0o755)).toBe("rwxr-xr-x");
+    expect(toSymbolic(0o644)).toBe("rw-r--r--");
+    expect(toSymbolic(0o4755)).toBe("rwsr-xr-x");
+    expect(toSymbolic(0o2644)).toBe("rw-r-Sr--");
+    expect(toSymbolic(0o1777)).toBe("rwxrwxrwt");
+    expect(toSymbolic(0o1776)).toBe("rwxrwxrwT");
+    expect(toOctal(0o755)).toBe("755");
+    expect(toOctal(0o4755)).toBe("4755");
+    expect(toOctal(0o7)).toBe("007");
+    expect(toOctal(0o644, true)).toBe("0644");
+  });
+
+  it("parses every notation", () => {
+    expect(parseMode("755")).toBe(0o755);
+    expect(parseMode("0644")).toBe(0o644);
+    expect(parseMode("4755")).toBe(0o4755);
+    expect(parseMode("rwxr-xr-x")).toBe(0o755);
+    expect(parseMode("-rw-r--r--")).toBe(0o644);
+    expect(parseMode("drwxrwxrwt")).toBe(0o1777);
+    expect(parseMode("rwsr-sr-x")).toBe(0o6755);
+    expect(parseMode("u=rwx,g=rx,o=")).toBe(0o750);
+    expect(parseMode("a+r")).toBe(0o444);
+    for (const bad of ["", "888", "12345", "rwxrwx", "hello", "u+z"]) expect(() => parseMode(bad), bad).toThrow();
+  });
+
+  it("applies symbolic clauses to an existing mode", () => {
+    expect(applyClauses("go-w", 0o777)).toBe(0o755);
+    expect(applyClauses("+x", 0o644)).toBe(0o755);
+    expect(applyClauses("u+s,o+t", 0o755)).toBe(0o5755);
+    expect(applyClauses("a=r", 0o777)).toBe(0o444);
+    expect(applyClauses("g+X", 0o644)).toBe(0o644);
+    expect(applyClauses("g+X", 0o744)).toBe(0o754);
+  });
+
+  it("round-trips all 4,096 modes", () => {
+    for (let mode = 0; mode < 0o10000; mode++) {
+      expect(parseMode(toSymbolic(mode))).toBe(mode);
+      expect(parseMode(toOctal(mode, true))).toBe(mode);
+      expect(parseMode(toClauses(mode))).toBe(mode);
+    }
+  });
+
+  it("describes a mode and warns about risky ones", () => {
+    const d = describeMode(0o640);
+    expect(d.lines).toEqual([
+      { who: "Owner", text: "read and write" },
+      { who: "Group", text: "read only" },
+      { who: "Others", text: "no access" },
+    ]);
+    expect(d.umask).toBe("137");
+    expect(describeMode(0o755).lines[0].text).toBe("read, write and execute");
+    expect(describeMode(0o777).warnings.length).toBe(2);
+    expect(describeMode(0o4755).special[0]).toMatch(/setuid/);
+    expect(describeMode(0o600).warnings).toEqual([]);
+    expect(describeMode(0o022).umask).toBe("755");
+  });
+});
+
+describe("cron", () => {
+  it("describes common expressions", () => {
+    const cases: [string, string][] = [
+      ["* * * * *", "Every minute."],
+      ["*/15 * * * *", "Every 15 minutes."],
+      ["0 * * * *", "At minute 0 past every hour."],
+      ["0,30 * * * *", "At minutes 0 and 30 past every hour."],
+      ["30 2 * * *", "At 02:30."],
+      ["0 9 * * 1-5", "At 09:00, Monday through Friday."],
+      ["0 9,17 * * *", "At 09:00 and 17:00."],
+      ["0 0 1 * *", "At 00:00, on the 1st of the month."],
+      ["0 0 1 1 *", "At 00:00, on the 1st of the month, in January."],
+      ["0 */6 * * *", "At minute 0, every 6 hours."],
+      ["*/5 9-17 * * *", "Every 5 minutes, every hour from 09:00 through 17:00."],
+      ["0 8-18/2 * * mon-fri", "At minute 0, every 2 hours from 08:00 through 18:00, Monday through Friday."],
+      ["15 14 1 * 5", "At 14:15, on the 1st of the month or on Friday."],
+      ["0 0 * * 0", "At 00:00, on Sunday."],
+      ["0 0 * * 7", "At 00:00, on Sunday."],
+      ["0 12 * jan,jul *", "At 12:00, in January and July."],
+      ["0 0 */2 * *", "At 00:00, every 2nd day of the month."],
+      ["0 0 1,15 * *", "At 00:00, on the 1st and the 15th of the month."],
+      ["5/20 * * * *", "Every 20 minutes starting at minute 5 past every hour."],
+      ["10-20 3 * * *", "Every minute from 10 through 20 during the hour of 03:00."],
+      ["0 0 * 6-8 *", "At 00:00, in June through August."],
+      ["0 0 * */3 *", "At 00:00, every 3rd month."],
+      ["@daily", "At 00:00."],
+      ["@hourly", "At minute 0 past every hour."],
+      ["*/10 * * * * *", "Every 10 seconds, every minute."],
+      ["30 0 9 * * 1", "Second 30, at 09:00, on Monday."],
+    ];
+    for (const [expression, expected] of cases) expect(describeCron(parseCron(expression)), expression).toBe(expected);
+  });
+
+  it("describes every built-in example without throwing", () => {
+    for (const example of CRON_EXAMPLES) expect(describeCron(parseCron(example.expression))).toMatch(/\.$/);
+  });
+
+  it("explains errors", () => {
+    expect(() => parseCron("")).toThrow();
+    expect(() => parseCron("* * * *")).toThrow(/5 fields/);
+    expect(() => parseCron("60 * * * *")).toThrow(/between 0 and 59/);
+    expect(() => parseCron("* 24 * * *")).toThrow();
+    expect(() => parseCron("* * 0 * *")).toThrow();
+    expect(() => parseCron("* * * 13 *")).toThrow();
+    expect(() => parseCron("* * * * 8")).toThrow();
+    expect(() => parseCron("*/0 * * * *")).toThrow(/step/);
+    expect(() => parseCron("5-1 * * * *")).toThrow(/backwards/);
+    expect(() => parseCron("1,,2 * * * *")).toThrow();
+    expect(() => parseCron("* * L * *")).toThrow(/Quartz/);
+    expect(() => parseCron("@reboot")).toThrow(/startup|starts/);
+    expect(() => parseCron("@fortnightly")).toThrow();
+  });
+
+  it("expands fields", () => {
+    const cron = parseCron("*/20 8-10 1,15 jan-mar sun,sat");
+    expect(cron.minute.values).toEqual([0, 20, 40]);
+    expect(cron.hour.values).toEqual([8, 9, 10]);
+    expect(cron.dayOfMonth.values).toEqual([1, 15]);
+    expect(cron.month.values).toEqual([1, 2, 3]);
+    expect(cron.dayOfWeek.values).toEqual([0, 6]);
+    expect(usesDayOr(cron)).toBe(true);
+    expect(explainFields(cron).map((r) => r.meaning)).toEqual(["0, 20, 40", "8, 9, 10", "1, 15", "Jan, Feb, Mar", "Sun, Sat"]);
+    expect(parseCron("0 0 * * 7").dayOfWeek.values).toEqual([0]);
+    expect(parseCron("0 0 * * 5-7").dayOfWeek.values).toEqual([0, 5, 6]);
+  });
+
+  const iso = (dates: Date[]) => dates.map((d) => d.toISOString());
+
+  it("finds the next run times", () => {
+    const from = new Date("2025-01-01T12:07:30Z");
+    expect(iso(nextRuns(parseCron("*/15 * * * *"), from, 3, true))).toEqual(["2025-01-01T12:15:00.000Z", "2025-01-01T12:30:00.000Z", "2025-01-01T12:45:00.000Z"]);
+    expect(iso(nextRuns(parseCron("0 9 * * 1-5"), from, 4, true))).toEqual([
+      "2025-01-02T09:00:00.000Z",
+      "2025-01-03T09:00:00.000Z",
+      "2025-01-06T09:00:00.000Z",
+      "2025-01-07T09:00:00.000Z",
+    ]);
+    expect(iso(nextRuns(parseCron("0 0 1 * *"), from, 2, true))).toEqual(["2025-02-01T00:00:00.000Z", "2025-03-01T00:00:00.000Z"]);
+    expect(iso(nextRuns(parseCron("0 0 29 2 *"), from, 2, true))).toEqual(["2028-02-29T00:00:00.000Z", "2032-02-29T00:00:00.000Z"]);
+    expect(iso(nextRuns(parseCron("0 0 31 * *"), from, 3, true))).toEqual(["2025-01-31T00:00:00.000Z", "2025-03-31T00:00:00.000Z", "2025-05-31T00:00:00.000Z"]);
+  });
+
+  it("starts strictly after the given time", () => {
+    const exact = new Date("2025-01-01T12:15:00Z");
+    expect(iso(nextRuns(parseCron("*/15 * * * *"), exact, 1, true))).toEqual(["2025-01-01T12:30:00.000Z"]);
+    expect(iso(nextRuns(parseCron("* * * * *"), new Date("2025-01-01T12:15:00.001Z"), 1, true))).toEqual(["2025-01-01T12:16:00.000Z"]);
+  });
+
+  it("uses OR when both day fields are restricted", () => {
+    // 1 January 2025 is a Wednesday: runs on the 1st of each month and on every Friday.
+    const runs = iso(nextRuns(parseCron("0 0 1 * 5"), new Date("2025-01-01T00:00:00Z"), 5, true));
+    expect(runs).toEqual(["2025-01-03T00:00:00.000Z", "2025-01-10T00:00:00.000Z", "2025-01-17T00:00:00.000Z", "2025-01-24T00:00:00.000Z", "2025-01-31T00:00:00.000Z"]);
+    expect(iso(nextRuns(parseCron("0 0 1 * 5"), new Date("2025-01-31T00:00:00Z"), 1, true))).toEqual(["2025-02-01T00:00:00.000Z"]);
+  });
+
+  it("supports a seconds field and gives up on impossible dates", () => {
+    const from = new Date("2025-01-01T00:00:00Z");
+    expect(iso(nextRuns(parseCron("*/20 * * * * *"), from, 3, true))).toEqual(["2025-01-01T00:00:20.000Z", "2025-01-01T00:00:40.000Z", "2025-01-01T00:01:00.000Z"]);
+    expect(nextRuns(parseCron("0 0 30 2 *"), from, 3, true)).toEqual([]);
+  });
+
+  it("works in local time too", () => {
+    const runs = nextRuns(parseCron("30 4 * * *"), new Date(2025, 5, 1, 12, 0, 0), 2);
+    expect(runs.map((d) => [d.getDate(), d.getHours(), d.getMinutes()])).toEqual([
+      [2, 4, 30],
+      [3, 4, 30],
+    ]);
+  });
+});
+
+describe("HTTP status codes", () => {
+  it("has unique, sorted codes with complete entries", () => {
+    const codes = HTTP_STATUSES.map((s) => s.code);
+    expect(new Set(codes).size).toBe(codes.length);
+    expect([...codes].sort((a, b) => a - b)).toEqual(codes);
+    for (const s of HTTP_STATUSES) {
+      expect(s.code).toBeGreaterThanOrEqual(100);
+      expect(s.code).toBeLessThan(600);
+      expect(s.name.length).toBeGreaterThan(1);
+      expect(s.description.endsWith(".")).toBe(true);
+    }
+  });
+
+  it("looks up and searches", () => {
+    expect(findStatus(404)?.name).toBe("Not Found");
+    expect(findStatus(418)?.name).toBe("I'm a teapot");
+    expect(findStatus(299)).toBeUndefined();
+    expect(searchStatuses("40").map((s) => s.code)).toEqual([400, 401, 402, 403, 404, 405, 406, 407, 408, 409]);
+    expect(searchStatuses("3xx").every((s) => s.code >= 300 && s.code < 400)).toBe(true);
+    expect(searchStatuses("rate limiting").map((s) => s.code)).toEqual([429]);
+    expect(searchStatuses("gateway").map((s) => s.code)).toEqual([502, 504]);
+    expect(searchStatuses("").length).toBe(HTTP_STATUSES.length);
+    expect(searchStatuses("zzzz")).toEqual([]);
+  });
+});
+
+describe("MIME types", () => {
+  it("has no duplicate types or extensions", () => {
+    const types = MIME_TYPES.map((m) => m.type);
+    expect(new Set(types).size).toBe(types.length);
+    const extensions = MIME_TYPES.flatMap((m) => m.extensions);
+    expect(extensions.filter((e, i) => extensions.indexOf(e) !== i)).toEqual([]);
+    for (const m of MIME_TYPES) expect(m.type).toMatch(/^[a-z]+\/[a-z0-9.+-]+$/);
+  });
+
+  it("looks up by extension and by type", () => {
+    expect(mimeForExtension("photo.JPG")?.type).toBe("image/jpeg");
+    expect(mimeForExtension(".json")?.type).toBe("application/json");
+    expect(mimeForExtension("woff2")?.type).toBe("font/woff2");
+    expect(mimeForExtension("archive.tar.gz")?.type).toBe("application/gzip");
+    expect(mimeForExtension("app.ts")?.type).toBe("text/x-typescript");
+    expect(mimeForExtension("nope.xyz")).toBeUndefined();
+    expect(mimeForType("text/html; charset=utf-8")?.extensions[0]).toBe("html");
+    expect(mimeForType("application/javascript")?.type).toBe("text/javascript");
+    expect(mimeForType("IMAGE/JPG")?.type).toBe("image/jpeg");
+    expect(contentTypeHeader(mimeForExtension("json")!)).toBe("application/json; charset=utf-8");
+    expect(contentTypeHeader(mimeForExtension("png")!)).toBe("image/png");
+    expect(contentTypeHeader(mimeForExtension("svg")!)).toBe("image/svg+xml; charset=utf-8");
+  });
+
+  it("searches with the best match first", () => {
+    expect(searchMime("png")[0].type).toBe("image/png");
+    expect(searchMime(".svg")[0].type).toBe("image/svg+xml");
+    expect(searchMime("image/")?.every((m) => m.type.startsWith("image/"))).toBe(true);
+    expect(searchMime("excel").map((m) => m.extensions[0])).toEqual(["xls", "xlsx"]);
+    expect(searchMime("font").length).toBeGreaterThanOrEqual(5);
+    expect(searchMime("qqqq")).toEqual([]);
+  });
+});
+
+describe("line-ending and encoding inspector", () => {
+  it("detects byte order marks", () => {
+    expect(inspectBytes(Uint8Array.of(0xef, 0xbb, 0xbf, 0x68, 0x69))).toMatchObject({ encoding: "utf-8", bom: { name: "UTF-8", bytes: "EF BB BF" }, text: "\uFEFFhi" });
+    expect(inspectBytes(Uint8Array.of(0xff, 0xfe, 0x68, 0x00, 0x69, 0x00))).toMatchObject({ encoding: "utf-16le", text: "\uFEFFhi" });
+    expect(inspectBytes(Uint8Array.of(0xfe, 0xff, 0x00, 0x68, 0x00, 0x69))).toMatchObject({ encoding: "utf-16be", text: "\uFEFFhi" });
+    expect(inspectBytes(Uint8Array.of(0xff, 0xfe, 0, 0, 0x68, 0, 0, 0))).toMatchObject({ encoding: "utf-32le", text: "\uFEFFh" });
+    expect(inspectBytes(Uint8Array.of(0, 0, 0xfe, 0xff, 0, 0, 0, 0x68))).toMatchObject({ encoding: "utf-32be", text: "\uFEFFh" });
+  });
+
+  it("guesses the encoding when there is no BOM", () => {
+    expect(inspectBytes(utf8Encode("plain ascii\n"))).toMatchObject({ encoding: "ascii", bom: null, confidence: "certain" });
+    expect(inspectBytes(utf8Encode("naïve café"))).toMatchObject({ encoding: "utf-8", text: "naïve café" });
+    expect(inspectBytes(Uint8Array.of(0x63, 0x61, 0x66, 0xe9))).toMatchObject({ encoding: "windows-1252", text: "café", confidence: "guess" });
+    expect(inspectBytes(Uint8Array.of(0x68, 0, 0x65, 0, 0x6c, 0, 0x6c, 0, 0x6f, 0))).toMatchObject({ encoding: "utf-16le", text: "hello" });
+    expect(inspectBytes(Uint8Array.of(0, 0x68, 0, 0x65, 0, 0x6c, 0, 0x6c, 0, 0x6f))).toMatchObject({ encoding: "utf-16be", text: "hello" });
+    expect(inspectBytes(Uint8Array.of(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 0x0d, 1, 2, 3)).encoding).toBe("binary");
+    expect(inspectBytes(new Uint8Array(0))).toMatchObject({ encoding: "ascii", text: "" });
+  });
+
+  it("counts line endings", () => {
+    expect(inspectText("a\nb\nc\n")).toMatchObject({ lines: 3, lf: 3, crlf: 0, cr: 0, lineEnding: "lf", endsWithNewline: true });
+    expect(inspectText("a\r\nb\r\nc")).toMatchObject({ lines: 3, lf: 0, crlf: 2, lineEnding: "crlf", endsWithNewline: false });
+    expect(inspectText("a\rb")).toMatchObject({ cr: 1, lineEnding: "cr", lines: 2 });
+    expect(inspectText("a\r\nb\nc\rd")).toMatchObject({ lf: 1, crlf: 1, cr: 1, lineEnding: "mixed", lines: 4 });
+    expect(inspectText("one line")).toMatchObject({ lines: 1, lineEnding: "none" });
+    expect(inspectText("")).toMatchObject({ lines: 0, characters: 0, utf8Bytes: 0 });
+  });
+
+  it("counts characters, bytes and whitespace problems", () => {
+    const report = inspectText("\tfoo  \n  bar\n \tbaz\né😀");
+    expect(report).toMatchObject({ trailingWhitespaceLines: 1, tabIndentedLines: 1, spaceIndentedLines: 1, mixedIndentLines: 1, nonAscii: 2, longestLine: 6 });
+    expect(inspectText("é😀")).toMatchObject({ characters: 2, utf8Bytes: 6 });
+    expect(inspectText("a\r\nb")).toMatchObject({ characters: 4, utf8Bytes: 4 });
+  });
+
+  it("finds hidden characters and where they first appear", () => {
+    const report = inspectText("\uFEFFfirst\nzero\u200bwidth and\u00a0nbsp\u200b\n");
+    expect(report.hasBom).toBe(true);
+    expect(report.hidden.map((h) => [h.notation, h.count, h.line, h.column])).toEqual([
+      ["U+200B", 2, 2, 5],
+      ["U+FEFF", 1, 1, 1],
+      ["U+00A0", 1, 2, 15],
+    ]);
+    expect(inspectText("plain text\twith tab\n").hidden).toEqual([]);
+    expect(inspectText("emoji ❤️ is fine").hidden).toEqual([]);
+  });
+
+  it("makes whitespace visible", () => {
+    const { lines, truncated } = visualize("a b\t\r\nc\u200b\n");
+    expect(truncated).toBe(false);
+    expect(lines.map((line) => line.map((t) => (t.type === "text" ? t.value : `[${t.label}]`)).join(""))).toEqual(["a[·]b[→][CRLF]", "c[ZWSP][LF]", ""]);
+    expect(visualize("x".repeat(50), 10).truncated).toBe(true);
+  });
+
+  it("converts and cleans", () => {
+    expect(convertLineEndings("a\r\nb\rc\nd", "lf")).toBe("a\nb\nc\nd");
+    expect(convertLineEndings("a\r\nb\rc\nd", "crlf")).toBe("a\r\nb\r\nc\r\nd");
+    expect(convertLineEndings("a\nb", "cr")).toBe("a\rb");
+    expect(stripBom("\uFEFFhi")).toBe("hi");
+    expect(stripHidden("\uFEFFa\u200bb\u00a0c\td\ne\u202e")).toBe("ab c\td\ne");
+    expect(trimTrailingWhitespace("a  \r\nb\t\nc ")).toBe("a\r\nb\nc");
+  });
+});

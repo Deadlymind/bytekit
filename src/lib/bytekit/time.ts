@@ -1,0 +1,304 @@
+/** Unix timestamps, ISO 8601 and time zones. Zone maths goes through `Intl`, so it follows the browser's tz database. */
+
+export type TimeUnit = "s" | "ms" | "us" | "ns";
+
+export const TIME_UNIT_LABELS: Record<TimeUnit, string> = { s: "seconds", ms: "milliseconds", us: "microseconds", ns: "nanoseconds" };
+
+const UNIT_PER_MS: Record<TimeUnit, number> = { s: 0.001, ms: 1, us: 1000, ns: 1_000_000 };
+
+/** Guesses the unit of a Unix timestamp from its size. Seconds stay plausible until the year 5138. */
+export function detectUnit(value: number): TimeUnit {
+  const abs = Math.abs(value);
+  if (abs < 1e11) return "s";
+  if (abs < 1e14) return "ms";
+  if (abs < 1e17) return "us";
+  return "ns";
+}
+
+export interface ParsedTime {
+  /** Milliseconds since the Unix epoch. */
+  ms: number;
+  kind: "unix" | "date";
+  /** The unit that was used, for Unix input. */
+  unit?: TimeUnit;
+  /** True when the unit was guessed. */
+  guessed?: boolean;
+}
+
+export class TimeParseError extends Error {}
+
+const MAX_MS = 8.64e15;
+
+/**
+ * Reads a Unix timestamp (in any of four units, optionally with decimals) or a date string. Date strings
+ * without an offset are read as UTC when `assumeUtc` is set and as local time otherwise.
+ */
+export function parseTime(input: string, unit: TimeUnit | "auto" = "auto", assumeUtc = false): ParsedTime {
+  const text = input.trim();
+  if (text === "") throw new TimeParseError("Enter a timestamp or a date.");
+  if (/^[+-]?\d+(\.\d+)?$/.test(text.replace(/[_,\s]/g, ""))) {
+    const clean = text.replace(/[_,\s]/g, "");
+    const value = Number(clean);
+    const used = unit === "auto" ? detectUnit(value) : unit;
+    let ms: number;
+    if ((used === "us" || used === "ns") && /^[+-]?\d+$/.test(clean)) {
+      // Keep precision for 19-digit nanosecond values.
+      ms = Number(BigInt(clean) / BigInt(UNIT_PER_MS[used])) + Number(BigInt(clean) % BigInt(UNIT_PER_MS[used])) / UNIT_PER_MS[used];
+    } else {
+      ms = value / UNIT_PER_MS[used];
+    }
+    if (!Number.isFinite(ms) || Math.abs(ms) > MAX_MS) throw new TimeParseError("That number is outside the range a date can hold (±275,760 years).");
+    return { ms, kind: "unix", unit: used, guessed: unit === "auto" };
+  }
+  let candidate = text;
+  // "2024-05-01 12:30:00" is not strictly ISO; make it so. Date-only ISO strings are UTC by definition.
+  const isoLike = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)\s*(Z|[+-]\d{2}:?\d{2}|UTC|GMT)?$/i.exec(text);
+  if (isoLike) {
+    const zone = isoLike[3];
+    const fraction = isoLike[2].replace(/(\.\d{3})\d+$/, "$1");
+    if (!zone) candidate = `${isoLike[1]}T${fraction}${assumeUtc ? "Z" : ""}`;
+    else if (/^(UTC|GMT|Z)$/i.test(zone)) candidate = `${isoLike[1]}T${fraction}Z`;
+    else candidate = `${isoLike[1]}T${fraction}${zone.length === 5 ? `${zone.slice(0, 3)}:${zone.slice(3)}` : zone}`;
+  }
+  const ms = Date.parse(candidate);
+  if (Number.isNaN(ms)) throw new TimeParseError("Could not read that as a date. Try ISO 8601, such as 2025-03-14T09:26:53Z, or a Unix timestamp.");
+  return { ms, kind: "date" };
+}
+
+export function toUnit(ms: number, unit: TimeUnit): string {
+  if (unit === "s") return String(Math.floor(ms / 1000));
+  if (unit === "ms") return String(Math.floor(ms));
+  return (BigInt(Math.floor(ms)) * BigInt(UNIT_PER_MS[unit])).toString();
+}
+
+const formatters = new Map<string, Intl.DateTimeFormat>();
+
+function partsFormatter(timeZone: string): Intl.DateTimeFormat {
+  let formatter = formatters.get(timeZone);
+  if (!formatter) {
+    formatter = new Intl.DateTimeFormat("en-US", {
+      timeZone,
+      hourCycle: "h23",
+      era: "short",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+    });
+    formatters.set(timeZone, formatter);
+  }
+  return formatter;
+}
+
+export interface WallTime {
+  year: number;
+  month: number;
+  day: number;
+  hour: number;
+  minute: number;
+  second: number;
+  millisecond: number;
+}
+
+export function isValidTimeZone(timeZone: string): boolean {
+  try {
+    new Intl.DateTimeFormat("en-US", { timeZone });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** The calendar date and clock time that `ms` shows in `timeZone`. */
+export function wallTime(ms: number, timeZone: string): WallTime {
+  const parts: Record<string, string> = {};
+  for (const part of partsFormatter(timeZone).formatToParts(new Date(ms))) parts[part.type] = part.value;
+  let year = Number(parts.year);
+  if (parts.era && /^b/i.test(parts.era)) year = 1 - year;
+  return {
+    year,
+    month: Number(parts.month),
+    day: Number(parts.day),
+    hour: Number(parts.hour) % 24,
+    minute: Number(parts.minute),
+    second: Number(parts.second),
+    millisecond: ((Math.floor(ms) % 1000) + 1000) % 1000,
+  };
+}
+
+function wallAsUtc(w: WallTime): number {
+  const date = new Date(0);
+  date.setUTCFullYear(w.year, w.month - 1, w.day);
+  date.setUTCHours(w.hour, w.minute, w.second, w.millisecond);
+  return date.getTime();
+}
+
+/** Offset of `timeZone` from UTC at the instant `ms`, in minutes (positive east of Greenwich). */
+export function offsetMinutes(ms: number, timeZone: string): number {
+  return Math.round((wallAsUtc(wallTime(ms, timeZone)) - Math.floor(ms)) / 60000);
+}
+
+export function formatOffset(minutes: number, colon = true): string {
+  const sign = minutes < 0 ? "-" : "+";
+  const abs = Math.abs(minutes);
+  const hh = String(Math.floor(abs / 60)).padStart(2, "0");
+  const mm = String(abs % 60).padStart(2, "0");
+  return `${sign}${hh}${colon ? ":" : ""}${mm}`;
+}
+
+const pad = (n: number, width = 2) => String(Math.abs(n)).padStart(width, "0");
+
+/** ISO 8601 with the zone's own offset, for example `2025-03-14T10:26:53.000+01:00`. */
+export function isoInZone(ms: number, timeZone: string, withMillis = true): string {
+  const w = wallTime(ms, timeZone);
+  const offset = offsetMinutes(ms, timeZone);
+  const year = w.year < 0 ? `-${pad(w.year, 6)}` : w.year > 9999 ? `+${pad(w.year, 6)}` : pad(w.year, 4);
+  const millis = withMillis ? `.${pad(w.millisecond, 3)}` : "";
+  return `${year}-${pad(w.month)}-${pad(w.day)}T${pad(w.hour)}:${pad(w.minute)}:${pad(w.second)}${millis}${offset === 0 ? "Z" : formatOffset(offset)}`;
+}
+
+/**
+ * The instant at which clocks in `timeZone` show the given wall time. A time skipped by a daylight
+ * saving jump is moved forward by the size of the jump; a repeated time resolves to its first occurrence.
+ */
+export function zonedTimeToUtc(wall: WallTime, timeZone: string): number {
+  const target = wallAsUtc(wall);
+  let guess = target - offsetMinutes(target, timeZone) * 60000;
+  const second = target - offsetMinutes(guess, timeZone) * 60000;
+  if (second !== guess) {
+    // Near a transition the two estimates differ; prefer the one that reproduces the wall time, else the earlier.
+    const firstOk = wallAsUtc(wallTime(guess, timeZone)) === target;
+    const secondOk = wallAsUtc(wallTime(second, timeZone)) === target;
+    if (firstOk && secondOk) guess = Math.min(guess, second);
+    else if (secondOk) guess = second;
+    else if (!firstOk) guess = Math.max(guess, second);
+  }
+  return guess;
+}
+
+/** Parses the value of an `<input type="datetime-local">` (`YYYY-MM-DDTHH:mm[:ss[.SSS]]`). */
+export function parseWallTime(text: string): WallTime | null {
+  const m = /^([+-]?\d{4,6})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2})(?:\.(\d{1,3}))?)?$/.exec(text.trim());
+  if (!m) return null;
+  const wall: WallTime = {
+    year: Number(m[1]),
+    month: Number(m[2]),
+    day: Number(m[3]),
+    hour: Number(m[4]),
+    minute: Number(m[5]),
+    second: Number(m[6] ?? 0),
+    millisecond: Number((m[7] ?? "0").padEnd(3, "0")),
+  };
+  if (wall.month < 1 || wall.month > 12 || wall.day < 1 || wall.day > 31 || wall.hour > 23 || wall.minute > 59 || wall.second > 59) return null;
+  return wall;
+}
+
+export function wallTimeToInput(w: WallTime, withSeconds = true): string {
+  return `${pad(w.year, 4)}-${pad(w.month)}-${pad(w.day)}T${pad(w.hour)}:${pad(w.minute)}${withSeconds ? `:${pad(w.second)}` : ""}`;
+}
+
+const RELATIVE_STEPS: [number, Intl.RelativeTimeFormatUnit][] = [
+  [60, "second"],
+  [60, "minute"],
+  [24, "hour"],
+  [7, "day"],
+  [4.34524, "week"],
+  [12, "month"],
+  [Number.POSITIVE_INFINITY, "year"],
+];
+
+/** "3 hours ago", "in 2 days", "now". */
+export function relativeTime(ms: number, now: number, locale = "en"): string {
+  let value = (ms - now) / 1000;
+  if (Math.abs(value) < 1) return "now";
+  const formatter = new Intl.RelativeTimeFormat(locale, { numeric: "always" });
+  for (const [size, unit] of RELATIVE_STEPS) {
+    if (Math.abs(value) < size) return formatter.format(Math.trunc(value), unit);
+    value /= size;
+  }
+  return formatter.format(Math.trunc(value), "year");
+}
+
+const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+
+export interface CalendarFacts {
+  weekday: string;
+  dayOfYear: number;
+  /** ISO 8601 week number and the year it belongs to. */
+  isoWeek: number;
+  isoWeekYear: number;
+  leapYear: boolean;
+  quarter: number;
+}
+
+export function calendarFacts(ms: number, timeZone: string): CalendarFacts {
+  const w = wallTime(ms, timeZone);
+  const date = new Date(0);
+  date.setUTCFullYear(w.year, w.month - 1, w.day);
+  const midnight = date.getTime();
+  const weekdayIndex = date.getUTCDay();
+  const yearStart = new Date(0);
+  yearStart.setUTCFullYear(w.year, 0, 1);
+  const dayOfYear = Math.round((midnight - yearStart.getTime()) / 86_400_000) + 1;
+  // ISO week: the week with the year's first Thursday is week 1.
+  const thursday = new Date(midnight);
+  thursday.setUTCDate(thursday.getUTCDate() + 3 - ((weekdayIndex + 6) % 7));
+  const isoWeekYear = thursday.getUTCFullYear();
+  const firstThursday = new Date(0);
+  firstThursday.setUTCFullYear(isoWeekYear, 0, 4);
+  const isoWeek = 1 + Math.round((thursday.getTime() - firstThursday.getTime()) / 86_400_000 / 7 - (3 - ((firstThursday.getUTCDay() + 6) % 7)) / 7);
+  return {
+    weekday: DAY_NAMES[weekdayIndex],
+    dayOfYear,
+    isoWeek,
+    isoWeekYear,
+    leapYear: (w.year % 4 === 0 && w.year % 100 !== 0) || w.year % 400 === 0,
+    quarter: Math.floor((w.month - 1) / 3) + 1,
+  };
+}
+
+/** RFC 2822 / RFC 7231 style date in UTC: `Fri, 14 Mar 2025 09:26:53 GMT`. */
+export function httpDate(ms: number): string {
+  return new Date(ms).toUTCString();
+}
+
+/** A short human-readable date in the zone, with the zone's abbreviation. */
+export function humanInZone(ms: number, timeZone: string, locale = "en-GB"): string {
+  return new Intl.DateTimeFormat(locale, {
+    timeZone,
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hourCycle: "h23",
+    timeZoneName: "short",
+  }).format(new Date(ms));
+}
+
+export const COMMON_TIME_ZONES = [
+  "UTC",
+  "America/Los_Angeles",
+  "America/Denver",
+  "America/Chicago",
+  "America/New_York",
+  "America/Sao_Paulo",
+  "Europe/London",
+  "Europe/Paris",
+  "Europe/Berlin",
+  "Africa/Cairo",
+  "Africa/Johannesburg",
+  "Europe/Moscow",
+  "Asia/Dubai",
+  "Asia/Kolkata",
+  "Asia/Bangkok",
+  "Asia/Shanghai",
+  "Asia/Singapore",
+  "Asia/Tokyo",
+  "Australia/Sydney",
+  "Pacific/Auckland",
+];

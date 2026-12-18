@@ -1,0 +1,342 @@
+/** Colour conversion between HEX, RGB, HSL and OKLCH (CSS Color 4 maths). */
+
+export interface Rgb {
+  /** 0–255, may be fractional. */
+  r: number;
+  g: number;
+  b: number;
+  /** 0–1 */
+  a: number;
+}
+
+export interface Hsl {
+  /** 0–360 */
+  h: number;
+  /** 0–100 */
+  s: number;
+  /** 0–100 */
+  l: number;
+  a: number;
+}
+
+export interface Oklch {
+  /** 0–1 */
+  l: number;
+  /** 0–~0.4 */
+  c: number;
+  /** 0–360 */
+  h: number;
+  a: number;
+}
+
+export type ColorFormat = "hex" | "rgb" | "hsl" | "oklch" | "named";
+
+export interface ParsedColor {
+  rgb: Rgb;
+  format: ColorFormat;
+  /** False when an OKLCH colour lies outside sRGB and had to be clipped to fit. */
+  inGamut: boolean;
+}
+
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+
+// --- sRGB <-> linear -------------------------------------------------------------------------
+
+const toLinear = (c: number) => {
+  const v = c / 255;
+  return Math.abs(v) <= 0.04045 ? v / 12.92 : Math.sign(v) * ((Math.abs(v) + 0.055) / 1.055) ** 2.4;
+};
+
+const fromLinear = (v: number) => {
+  const abs = Math.abs(v);
+  return (abs <= 0.0031308 ? v * 12.92 : Math.sign(v) * (1.055 * abs ** (1 / 2.4) - 0.055)) * 255;
+};
+
+// --- OKLab (Björn Ottosson) ------------------------------------------------------------------
+
+function linearToOklab(r: number, g: number, b: number): [number, number, number] {
+  const l = Math.cbrt(0.4122214708 * r + 0.5363325363 * g + 0.0514459929 * b);
+  const m = Math.cbrt(0.2119034982 * r + 0.6806995451 * g + 0.1073969566 * b);
+  const s = Math.cbrt(0.0883024619 * r + 0.2817188376 * g + 0.6299787005 * b);
+  return [
+    0.2104542553 * l + 0.793617785 * m - 0.0040720468 * s,
+    1.9779984951 * l - 2.428592205 * m + 0.4505937099 * s,
+    0.0259040371 * l + 0.7827717662 * m - 0.808675766 * s,
+  ];
+}
+
+function oklabToLinear(L: number, a: number, b: number): [number, number, number] {
+  const l = (L + 0.3963377774 * a + 0.2158037573 * b) ** 3;
+  const m = (L - 0.1055613458 * a - 0.0638541728 * b) ** 3;
+  const s = (L - 0.0894841775 * a - 1.291485548 * b) ** 3;
+  return [
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
+  ];
+}
+
+export function rgbToOklch(rgb: Rgb): Oklch {
+  const [L, a, b] = linearToOklab(toLinear(rgb.r), toLinear(rgb.g), toLinear(rgb.b));
+  const c = Math.hypot(a, b);
+  let h = (Math.atan2(b, a) * 180) / Math.PI;
+  if (h < 0) h += 360;
+  // Greys have no meaningful hue; report 0 rather than noise.
+  return { l: L, c: c < 1e-5 ? 0 : c, h: c < 1e-5 ? 0 : h, a: rgb.a };
+}
+
+function oklchToRgbUnclipped(color: Oklch): [number, number, number] {
+  const hr = (color.h * Math.PI) / 180;
+  const [r, g, b] = oklabToLinear(color.l, color.c * Math.cos(hr), color.c * Math.sin(hr));
+  return [fromLinear(r), fromLinear(g), fromLinear(b)];
+}
+
+const EPSILON = 0.02; // in 0–255 units
+
+function inSrgb([r, g, b]: [number, number, number]): boolean {
+  return r >= -EPSILON && r <= 255 + EPSILON && g >= -EPSILON && g <= 255 + EPSILON && b >= -EPSILON && b <= 255 + EPSILON;
+}
+
+/**
+ * Converts OKLCH to sRGB. Colours outside the sRGB gamut keep their lightness and hue and have their
+ * chroma reduced until they fit, which is how browsers are meant to map them.
+ */
+export function oklchToRgb(color: Oklch): { rgb: Rgb; inGamut: boolean } {
+  const l = clamp(color.l, 0, 1);
+  const direct = oklchToRgbUnclipped({ ...color, l });
+  if (inSrgb(direct)) {
+    return { rgb: { r: clamp(direct[0], 0, 255), g: clamp(direct[1], 0, 255), b: clamp(direct[2], 0, 255), a: color.a }, inGamut: true };
+  }
+  let low = 0;
+  let high = color.c;
+  for (let i = 0; i < 32; i++) {
+    const mid = (low + high) / 2;
+    if (inSrgb(oklchToRgbUnclipped({ ...color, l, c: mid }))) low = mid;
+    else high = mid;
+  }
+  const mapped = oklchToRgbUnclipped({ ...color, l, c: low });
+  return { rgb: { r: clamp(mapped[0], 0, 255), g: clamp(mapped[1], 0, 255), b: clamp(mapped[2], 0, 255), a: color.a }, inGamut: false };
+}
+
+// --- HSL -------------------------------------------------------------------------------------
+
+export function rgbToHsl(rgb: Rgb): Hsl {
+  const r = rgb.r / 255;
+  const g = rgb.g / 255;
+  const b = rgb.b / 255;
+  const max = Math.max(r, g, b);
+  const min = Math.min(r, g, b);
+  const l = (max + min) / 2;
+  const d = max - min;
+  let h = 0;
+  let s = 0;
+  if (d > 1e-9) {
+    s = d / (1 - Math.abs(2 * l - 1));
+    if (max === r) h = ((g - b) / d) % 6;
+    else if (max === g) h = (b - r) / d + 2;
+    else h = (r - g) / d + 4;
+    h *= 60;
+    if (h < 0) h += 360;
+  }
+  return { h, s: s * 100, l: l * 100, a: rgb.a };
+}
+
+export function hslToRgb(hsl: Hsl): Rgb {
+  const h = ((hsl.h % 360) + 360) % 360;
+  const s = clamp(hsl.s, 0, 100) / 100;
+  const l = clamp(hsl.l, 0, 100) / 100;
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    return l - s * Math.min(l, 1 - l) * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  };
+  return { r: f(0) * 255, g: f(8) * 255, b: f(4) * 255, a: hsl.a };
+}
+
+// --- Parsing ---------------------------------------------------------------------------------
+
+const NAMED: Record<string, string> = {
+  black: "000000", white: "ffffff", red: "ff0000", lime: "00ff00", green: "008000", blue: "0000ff", yellow: "ffff00", cyan: "00ffff", aqua: "00ffff",
+  magenta: "ff00ff", fuchsia: "ff00ff", silver: "c0c0c0", gray: "808080", grey: "808080", maroon: "800000", olive: "808000", purple: "800080", teal: "008080",
+  navy: "000080", orange: "ffa500", pink: "ffc0cb", brown: "a52a2a", gold: "ffd700", indigo: "4b0082", violet: "ee82ee", coral: "ff7f50", salmon: "fa8072",
+  tomato: "ff6347", crimson: "dc143c", turquoise: "40e0d0", khaki: "f0e68c", lavender: "e6e6fa", beige: "f5f5dc", ivory: "fffff0", plum: "dda0dd",
+  orchid: "da70d6", tan: "d2b48c", chocolate: "d2691e", skyblue: "87ceeb", steelblue: "4682b4", royalblue: "4169e1", slategray: "708090", slategrey: "708090",
+  rebeccapurple: "663399", hotpink: "ff69b4", limegreen: "32cd32", seagreen: "2e8b57", forestgreen: "228b22", darkgreen: "006400", darkblue: "00008b",
+  darkred: "8b0000", dodgerblue: "1e90ff", firebrick: "b22222", goldenrod: "daa520", midnightblue: "191970", mintcream: "f5fffa", aliceblue: "f0f8ff",
+  whitesmoke: "f5f5f5", lightgray: "d3d3d3", lightgrey: "d3d3d3", darkgray: "a9a9a9", darkgrey: "a9a9a9", dimgray: "696969", dimgrey: "696969",
+};
+
+export class ColorParseError extends Error {}
+
+function parseNumber(token: string, percentScale: number): number {
+  const value = parseFloat(token);
+  if (Number.isNaN(value)) throw new ColorParseError(`“${token}” is not a number.`);
+  return token.trim().endsWith("%") ? (value / 100) * percentScale : value;
+}
+
+function parseAlpha(token: string | undefined): number {
+  if (token === undefined) return 1;
+  return clamp(parseNumber(token, 1), 0, 1);
+}
+
+function parseHue(token: string): number {
+  const value = parseFloat(token);
+  if (Number.isNaN(value)) throw new ColorParseError(`“${token}” is not an angle.`);
+  const t = token.trim().toLowerCase();
+  if (t.endsWith("grad")) return value * 0.9;
+  if (t.endsWith("rad")) return (value * 180) / Math.PI;
+  if (t.endsWith("turn")) return value * 360;
+  return value;
+}
+
+function hexToRgb(hex: string): Rgb | null {
+  const h = hex.toLowerCase();
+  if (!/^[0-9a-f]+$/.test(h)) return null;
+  if (h.length === 3 || h.length === 4) {
+    const [r, g, b, a] = Array.from(h, (c) => parseInt(c + c, 16));
+    return { r, g, b, a: a === undefined ? 1 : a / 255 };
+  }
+  if (h.length === 6 || h.length === 8) {
+    return {
+      r: parseInt(h.slice(0, 2), 16),
+      g: parseInt(h.slice(2, 4), 16),
+      b: parseInt(h.slice(4, 6), 16),
+      a: h.length === 8 ? parseInt(h.slice(6, 8), 16) / 255 : 1,
+    };
+  }
+  return null;
+}
+
+/** Splits `fn(a, b, c / d)` or `fn(a b c / d)` into its arguments and optional alpha. */
+function functionArgs(body: string): { args: string[]; alpha?: string } {
+  const [main, alphaPart] = body.split("/");
+  const args = main.trim().split(/[\s,]+/).filter(Boolean);
+  if (alphaPart !== undefined) return { args, alpha: alphaPart.trim() };
+  if (args.length === 4) return { args: args.slice(0, 3), alpha: args[3] };
+  return { args };
+}
+
+/** Parses any of: `#rgb`, `#rrggbb[aa]`, `rgb()`, `hsl()`, `oklch()`, bare `r, g, b`, or a CSS colour name. */
+export function parseColor(input: string): ParsedColor {
+  const text = input.trim().toLowerCase().replace(/;$/, "");
+  if (text === "") throw new ColorParseError("Enter a colour.");
+  if (text === "transparent") return { rgb: { r: 0, g: 0, b: 0, a: 0 }, format: "named", inGamut: true };
+  if (NAMED[text]) return { rgb: hexToRgb(NAMED[text])!, format: "named", inGamut: true };
+  const hexMatch = /^(?:#|0x)?([0-9a-f]{3,8})$/.exec(text);
+  if (hexMatch && (text.startsWith("#") || text.startsWith("0x") || [3, 6, 8].includes(hexMatch[1].length))) {
+    const rgb = hexToRgb(hexMatch[1]);
+    if (!rgb) throw new ColorParseError("A hex colour has 3, 4, 6 or 8 digits.");
+    return { rgb, format: "hex", inGamut: true };
+  }
+  const fn = /^([a-z]+)\((.*)\)$/.exec(text);
+  if (fn) {
+    const { args, alpha } = functionArgs(fn[2]);
+    if (args.length !== 3) throw new ColorParseError(`${fn[1]}() needs three values, plus an optional alpha.`);
+    const a = parseAlpha(alpha);
+    switch (fn[1]) {
+      case "rgb":
+      case "rgba":
+        return {
+          rgb: { r: clamp(parseNumber(args[0], 255), 0, 255), g: clamp(parseNumber(args[1], 255), 0, 255), b: clamp(parseNumber(args[2], 255), 0, 255), a },
+          format: "rgb",
+          inGamut: true,
+        };
+      case "hsl":
+      case "hsla":
+        return { rgb: hslToRgb({ h: parseHue(args[0]), s: parseFloat(args[1]), l: parseFloat(args[2]), a }), format: "hsl", inGamut: true };
+      case "oklch": {
+        const l = clamp(parseNumber(args[0], 1), 0, 1);
+        const c = Math.max(0, parseNumber(args[1], 0.4));
+        const h = args[2] === "none" ? 0 : parseHue(args[2]);
+        const { rgb, inGamut } = oklchToRgb({ l, c, h, a });
+        return { rgb, format: "oklch", inGamut };
+      }
+      default:
+        throw new ColorParseError(`${fn[1]}() is not supported. Use hex, rgb(), hsl() or oklch().`);
+    }
+  }
+  const bare = text.split(/[\s,]+/).filter(Boolean);
+  if (bare.length === 3 && bare.every((t) => /^\d+(\.\d+)?$/.test(t))) {
+    const [r, g, b] = bare.map(Number);
+    if (r <= 255 && g <= 255 && b <= 255) return { rgb: { r, g, b, a: 1 }, format: "rgb", inGamut: true };
+  }
+  throw new ColorParseError("Could not read that colour. Try #1e90ff, rgb(30 144 255), hsl(210 100% 56%) or oklch(0.65 0.19 252).");
+}
+
+// --- Formatting ------------------------------------------------------------------------------
+
+const round = (v: number, places: number) => {
+  const f = 10 ** places;
+  const r = Math.round(v * f) / f;
+  return Object.is(r, -0) ? 0 : r;
+};
+
+const byteHex = (v: number) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, "0");
+
+export function formatHex(rgb: Rgb, uppercase = false): string {
+  let out = `#${byteHex(rgb.r)}${byteHex(rgb.g)}${byteHex(rgb.b)}`;
+  if (rgb.a < 1) out += byteHex(rgb.a * 255);
+  return uppercase ? out.toUpperCase() : out;
+}
+
+const alphaSuffix = (a: number) => (a < 1 ? ` / ${round(a, 3)}` : "");
+
+export function formatRgb(rgb: Rgb, legacy = false): string {
+  const r = Math.round(rgb.r);
+  const g = Math.round(rgb.g);
+  const b = Math.round(rgb.b);
+  if (legacy) return rgb.a < 1 ? `rgba(${r}, ${g}, ${b}, ${round(rgb.a, 3)})` : `rgb(${r}, ${g}, ${b})`;
+  return `rgb(${r} ${g} ${b}${alphaSuffix(rgb.a)})`;
+}
+
+export function formatHsl(hsl: Hsl, legacy = false): string {
+  const h = round(hsl.h, 1) % 360;
+  const s = round(hsl.s, 1);
+  const l = round(hsl.l, 1);
+  if (legacy) return hsl.a < 1 ? `hsla(${h}, ${s}%, ${l}%, ${round(hsl.a, 3)})` : `hsl(${h}, ${s}%, ${l}%)`;
+  return `hsl(${h} ${s}% ${l}%${alphaSuffix(hsl.a)})`;
+}
+
+export function formatOklch(color: Oklch): string {
+  return `oklch(${round(color.l, 4)} ${round(color.c, 4)} ${round(color.h, 2) % 360}${alphaSuffix(color.a)})`;
+}
+
+/** WCAG 2 relative luminance of an opaque colour. */
+export function luminance(rgb: Rgb): number {
+  return 0.2126 * toLinear(rgb.r) + 0.7152 * toLinear(rgb.g) + 0.0722 * toLinear(rgb.b);
+}
+
+/** WCAG 2 contrast ratio, from 1 to 21. */
+export function contrastRatio(a: Rgb, b: Rgb): number {
+  const la = luminance(a);
+  const lb = luminance(b);
+  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05);
+}
+
+export interface ColorSummary {
+  rgb: Rgb;
+  hsl: Hsl;
+  oklch: Oklch;
+  hex: string;
+  rgbText: string;
+  hslText: string;
+  oklchText: string;
+  contrastOnWhite: number;
+  contrastOnBlack: number;
+}
+
+export function summarizeColor(rgb: Rgb): ColorSummary {
+  const hsl = rgbToHsl(rgb);
+  const oklch = rgbToOklch(rgb);
+  const opaque = { ...rgb, a: 1 };
+  return {
+    rgb,
+    hsl,
+    oklch,
+    hex: formatHex(rgb),
+    rgbText: formatRgb(rgb),
+    hslText: formatHsl(hsl),
+    oklchText: formatOklch(oklch),
+    contrastOnWhite: contrastRatio(opaque, { r: 255, g: 255, b: 255, a: 1 }),
+    contrastOnBlack: contrastRatio(opaque, { r: 0, g: 0, b: 0, a: 1 }),
+  };
+}
