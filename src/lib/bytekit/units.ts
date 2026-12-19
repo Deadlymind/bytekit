@@ -63,7 +63,9 @@ export class UnitParseError extends Error {}
 
 /** Parses "1.5 GiB", "512MB", "100 Mbit" or a bare number (using `defaultUnit`). Returns the size in bits. */
 export function parseSize(input: string, defaultUnit = "B"): { bits: number; unit: SizeUnit; value: number } {
-  const text = input.trim().replace(/,/g, "");
+  const raw = input.trim();
+  // "1,024 MB" uses the comma to group thousands; "1,5 GB" uses it as the decimal mark.
+  const text = /^[+-]?\d+,\d{1,2}(?!\d)/.test(raw) && !raw.includes(".") ? raw.replace(",", ".") : raw.replace(/,/g, "");
   const match = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)\s*([a-zA-Z/]*)$/.exec(text);
   if (!match) throw new UnitParseError("Enter a number, optionally followed by a unit such as MB or GiB.");
   const value = Number(match[1]);

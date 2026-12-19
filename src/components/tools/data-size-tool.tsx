@@ -4,7 +4,7 @@ import { useId, useMemo } from "react";
 import { Input } from "@/components/ui/input";
 import { ActionButton, Choice, CopyButton, Notice, Panel, ResultList, ResultRow, Toolbar } from "@/components/kit/ui";
 import { useToolState } from "@/components/kit/store";
-import { SIZE_UNITS, UnitParseError, convertSize, formatNumber, humanSize, parseSize, type SizeUnit } from "@/lib/bytekit/units";
+import { SIZE_UNITS, UnitParseError, convertSize, humanSize, parseSize, type SizeUnit } from "@/lib/bytekit/units";
 import { compactDuration } from "@/lib/bytekit/units";
 
 const GROUPS: { title: string; note: string; systems: SizeUnit["system"][] }[] = [
@@ -82,7 +82,7 @@ export default function DataSizeTool() {
           <ResultList>
             <ResultRow label="Decimal (SI)" value={humanSize(size.bits, "si")} hint="1 kB = 1000 bytes" />
             <ResultRow label="Binary (IEC)" value={humanSize(size.bits, "iec")} hint="1 KiB = 1024 bytes" />
-            <ResultRow label="Exact bytes" value={formatNumber(size.bits / 8, 3)} />
+            <ResultRow label="Exact bytes" value={(size.bits / 8).toLocaleString("en-US", { maximumFractionDigits: 3 })} />
           </ResultList>
 
           <div className="grid gap-4 lg:grid-cols-3">
