@@ -94,7 +94,7 @@ export default function UrlParserTool() {
             </Panel>
 
             <Panel title="Query parameters" meta={`${url.params.length} ${url.params.length === 1 ? "parameter" : "parameters"}, decoded`}>
-              <div className="-mx-1 overflow-x-auto px-1">
+              <div className="relative -mx-1 overflow-x-auto px-1">
                 <table className="w-full min-w-[22rem] text-sm">
                   <thead>
                     <tr className="text-left text-xs text-muted-foreground">

@@ -387,7 +387,7 @@ export function Choice<T extends string>({
     else groups.push({ name: option.group, items: [option] });
   }
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex max-w-full flex-wrap items-center gap-x-2 gap-y-1">
       <Label htmlFor={id} className={cn("text-sm font-normal whitespace-nowrap text-muted-foreground", hideLabel && "sr-only")}>
         {label}
       </Label>
