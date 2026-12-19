@@ -97,7 +97,7 @@ export function inspectBytes(bytes: Uint8Array): ByteInspection {
   if (nulEven + nulOdd > 0 || control > sample.length * 0.02) {
     return { encoding: "binary", bom: null, confidence: "likely", text: decode(bytes, "utf-8"), size: bytes.length };
   }
-  if (high === 0) return { encoding: "ascii", bom: null, confidence: "certain", text: decode(bytes, "utf-8"), size: bytes.length };
+  if (high === 0 && !bytes.subarray(sample.length).some((b) => b >= 0x80)) return { encoding: "ascii", bom: null, confidence: "certain", text: decode(bytes, "utf-8"), size: bytes.length };
   if (isValidUtf8(bytes)) return { encoding: "utf-8", bom: null, confidence: "likely", text: decode(bytes, "utf-8"), size: bytes.length };
   return { encoding: "windows-1252", bom: null, confidence: "guess", text: decode(bytes, "windows-1252"), size: bytes.length };
 }

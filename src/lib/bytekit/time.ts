@@ -60,7 +60,13 @@ export function parseTime(input: string, unit: TimeUnit | "auto" = "auto", assum
     else if (/^(UTC|GMT|Z)$/i.test(zone)) candidate = `${isoLike[1]}T${fraction}Z`;
     else candidate = `${isoLike[1]}T${fraction}${zone.length === 5 ? `${zone.slice(0, 3)}:${zone.slice(3)}` : zone}`;
   }
-  const ms = Date.parse(candidate);
+  let ms = Date.parse(candidate);
+  // "14 Nov 2023 22:13" has no zone, so the engine reads it as local time. Honour "read as UTC" for it too.
+  const hasZone = /(?:\b(?:Z|UTC|GMT|[ECMP][SD]T)\b|[+-]\d{2}:?\d{2}\b)/i.test(text);
+  if (!isoLike && assumeUtc && !Number.isNaN(ms) && !hasZone && !/^\d{4}(?:-\d{2}){0,2}$/.test(text)) {
+    const d = new Date(ms);
+    ms = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds());
+  }
   if (Number.isNaN(ms)) throw new TimeParseError("Could not read that as a date. Try ISO 8601, such as 2025-03-14T09:26:53Z, or a Unix timestamp.");
   return { ms, kind: "date" };
 }

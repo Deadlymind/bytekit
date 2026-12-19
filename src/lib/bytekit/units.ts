@@ -82,7 +82,9 @@ export function formatNumber(value: number, digits = 6): string {
   const abs = Math.abs(value);
   if (abs >= 1e21 || abs < 1e-9) return value.toExponential(Math.max(0, digits - 1)).replace(/\.?0+e/, "e");
   if (Number.isInteger(value) && abs < 1e15) return value.toLocaleString("en-US");
-  const text = Number(value.toPrecision(digits));
+  // Never round away whole digits: 4,589,843.75 must not become 4,589,840.
+  const intDigits = Math.floor(Math.log10(abs)) + 1;
+  const text = Number(value.toPrecision(Math.min(15, Math.max(digits, intDigits))));
   const [int, frac] = text.toString().includes("e") ? text.toFixed(12).replace(/0+$/, "").split(".") : text.toString().split(".");
   const grouped = Number(int).toLocaleString("en-US");
   return frac ? `${int.startsWith("-") && grouped === "0" ? "-" : ""}${grouped}.${frac}` : grouped;

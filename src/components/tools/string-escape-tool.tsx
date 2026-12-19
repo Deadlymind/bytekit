@@ -44,7 +44,11 @@ export default function StringEscapeTool() {
           onChange={setInput}
           invalid={!!result.error}
           placeholder={mode === "escape" ? "Type or paste the text exactly as it should end up…" : "Paste an escaped string, with or without its quotes…"}
-          onSample={() => setInput(mode === "escape" ? SAMPLE : escapeString(SAMPLE, target, true))}
+          onSample={() => {
+            // cmd.exe cannot escape a line break, so its sample is a single line.
+            const sample = target === "cmd" ? SAMPLE.replace(/\r?\n/g, " ") : SAMPLE;
+            setInput(mode === "escape" ? sample : escapeString(sample, target, true));
+          }}
         >
           {result.error ? <Notice tone="error" className="mt-3">{result.error}</Notice> : null}
         </InputPanel>

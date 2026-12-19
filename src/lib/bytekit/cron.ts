@@ -252,7 +252,7 @@ function describeDays(cron: CronExpression): string {
   if (dom.any && dow.any) return "";
   if (dom.any) return dowText();
   if (dow.any) return domText();
-  return `${domText()} or ${dowText()}`;
+  return `${domText()} ${usesDayOr(cron) ? "or" : "and"} ${dowText()}`;
 }
 
 function describeMonths(cron: CronExpression): string {
@@ -278,9 +278,13 @@ export function describeCron(cron: CronExpression): string {
   return `${text[0].toUpperCase()}${text.slice(1)}.`;
 }
 
-/** True when both day fields are restricted, in which case cron runs when either matches. */
+/**
+ * True when both day fields are restricted, in which case cron runs when either matches.
+ * As in Vixie cron, a day field that starts with a star (a step over all days) does not count: then both must match.
+ */
 export function usesDayOr(cron: CronExpression): boolean {
-  return !cron.dayOfMonth.any && !cron.dayOfWeek.any;
+  const starred = (f: CronField) => f.any || f.source.startsWith("*") || f.source.startsWith("?");
+  return !starred(cron.dayOfMonth) && !starred(cron.dayOfWeek);
 }
 
 export interface FieldBreakdown {

@@ -104,7 +104,8 @@ export function unicodeDecode(input: string): UnicodeDecodeResult {
   // Code points written as a space-separated list ("U+0048 U+0069") should not keep their separators.
   let text = input;
   if (/^\s*(?:U\+[0-9a-fA-F]{1,6}[\s,;]*)+$/.test(input)) {
-    text = input.replace(/[\s,;]+/g, "");
+    // Short forms such as U+48 are padded so the pattern below reads them.
+    text = input.replace(/[\s,;]+/g, "").replace(/U\+([0-9a-fA-F]{1,3})(?![0-9a-fA-F])/g, (_, h: string) => `U+${h.padStart(4, "0")}`);
   }
   const pattern = /((?:\\x[0-9a-fA-F]{2})+)|\\u\{([0-9a-fA-F]{1,6})\}|\\u([0-9a-fA-F]{4})|\\U([0-9a-fA-F]{8})|U\+([0-9a-fA-F]{4,6})|\\([nrtbfv0\\'"/])/g;
   let out = text.replace(pattern, (match, bytesRun: string, braced: string, four: string, eight: string, plus: string, simple: string) => {

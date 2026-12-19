@@ -92,7 +92,7 @@ export function parseQuery(query: string): QueryParam[] {
   const text = query.replace(/^[?#]/, "");
   if (text === "") return [];
   return text
-    .split(/[&;]/)
+    .split("&")
     .filter((part) => part !== "")
     .map((part) => {
       const eq = part.indexOf("=");
@@ -107,7 +107,7 @@ export function parseQuery(query: string): QueryParam[] {
 
 function encodeQueryPart(text: string): string {
   // Keep a few characters readable that are safe inside a query string.
-  return urlEncode(text, "component").replace(/%20/g, "+").replace(/%2F/g, "/").replace(/%3A/g, ":").replace(/%40/g, "@").replace(/%2C/g, ",");
+  return urlEncode(text, "component").replace(/%20/g, "+").replace(/%2F/g, "/").replace(/%3A/g, ":").replace(/%40/g, "@").replace(/%2C/g, ",").replace(/%3B/g, ";");
 }
 
 export function buildQuery(params: QueryParam[]): string {
@@ -192,7 +192,9 @@ function safeDecode(text: string): string {
 /** Rebuilds a URL from its parts. Parts are written as given, apart from the escaping a URL needs. */
 export function buildUrl(parts: UrlParts): string {
   const protocol = parts.protocol.endsWith(":") || parts.protocol === "" ? parts.protocol : `${parts.protocol}:`;
-  let out = protocol === "" ? "" : `${protocol}//`;
+  // mailto:, tel:, urn: and the like have no "//host" part.
+  const hasAuthority = parts.hostname !== "" || parts.port !== "" || parts.username !== "" || parts.password !== "";
+  let out = protocol === "" ? "" : hasAuthority || protocol === "file:" ? `${protocol}//` : protocol;
   if (parts.username !== "" || parts.password !== "") {
     out += urlEncode(parts.username, "component");
     if (parts.password !== "") out += `:${urlEncode(parts.password, "component")}`;
@@ -201,7 +203,7 @@ export function buildUrl(parts: UrlParts): string {
   out += parts.hostname;
   if (parts.port !== "") out += `:${parts.port}`;
   let path = parts.pathname;
-  if (path !== "" && !path.startsWith("/")) path = `/${path}`;
+  if (path !== "" && !path.startsWith("/") && (hasAuthority || protocol === "file:")) path = `/${path}`;
   out += path.replace(/[\s"<>`{}]/g, (c) => urlEncode(c, "all")).replace(/[?#]/g, (c) => urlEncode(c, "all"));
   if (parts.query !== "") out += `?${parts.query.replace(/#/g, "%23").replace(/ /g, "+")}`;
   if (parts.hash !== "") out += `#${parts.hash.replace(/ /g, "%20")}`;

@@ -42,7 +42,9 @@ export default function UrlParserTool() {
 
   const setPart = (key: keyof UrlParts, value: string) => {
     if (!url) return;
-    setInput(buildUrl({ ...partsOf(url), [key]: value }));
+    // The scheme field shows "https:"; drop any colon or slash typed into it so retyping the scheme works.
+    const clean = key === "protocol" ? value.replace(/[:/\s]/g, "") : value;
+    setInput(buildUrl({ ...partsOf(url), [key]: clean }));
   };
 
   const setParams = (params: QueryParam[]) => {

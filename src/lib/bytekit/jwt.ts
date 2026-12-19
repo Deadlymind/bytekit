@@ -217,11 +217,18 @@ export interface TokenValidity {
 }
 
 export function tokenValidity(payload: Record<string, unknown>, now: number = Date.now()): TokenValidity {
-  const exp = typeof payload.exp === "number" ? payload.exp * 1000 : null;
-  const nbf = typeof payload.nbf === "number" ? payload.nbf * 1000 : null;
+  // Same reading as explainClaims: a value this large is milliseconds, not seconds.
+  const toMs = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? (Math.abs(v) > 1e11 ? v : v * 1000) : null);
+  const exp = toMs(payload.exp);
+  const nbf = toMs(payload.nbf);
   if (nbf !== null && nbf > now) return { state: "not-yet-valid", message: `Not valid yet: starts in ${formatDuration(nbf - now)}.` };
   if (exp !== null && exp <= now) return { state: "expired", message: `Expired ${formatDuration(now - exp)} ago.` };
-  if (exp === null) return { state: "no-expiry", message: "No exp claim: this token never expires on its own." };
+  if (exp === null) {
+    return {
+      state: "no-expiry",
+      message: payload.exp === undefined ? "No exp claim: this token never expires on its own." : "The exp claim is not a number, so the expiry cannot be checked.",
+    };
+  }
   return { state: "valid", message: `Not expired: ${formatDuration(exp - now)} left.` };
 }
 

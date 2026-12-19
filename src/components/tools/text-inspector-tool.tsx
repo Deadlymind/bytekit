@@ -165,15 +165,15 @@ export default function TextInspectorTool() {
             {file ? <ResultRow label="Encoding" value={ENCODING_LABELS[file.info.encoding]} mono={false} hint={file.info.confidence === "certain" ? "Certain." : file.info.confidence === "likely" ? "Very likely, judging by the bytes." : "A guess: single-byte encodings cannot be told apart reliably."} /> : null}
             <ResultRow
               label="Byte order mark"
-              value={file?.info.bom ? `${file.info.bom.name} (${file.info.bom.bytes})` : report.hasBom ? "Yes (U+FEFF at the start)" : "None"}
+              value={report.hasBom ? (file?.info.bom ? `${file.info.bom.name} (${file.info.bom.bytes})` : "Yes (U+FEFF at the start)") : "None"}
               mono={false}
-              tone={file?.info.bom || report.hasBom ? "warn" : undefined}
-              hint={file?.info.bom || report.hasBom ? "A BOM is invisible but breaks shebang lines, JSON parsers and CSV headers." : undefined}
+              tone={report.hasBom ? "warn" : undefined}
+              hint={report.hasBom ? "A BOM is invisible but breaks shebang lines, JSON parsers and CSV headers." : undefined}
             />
             <ResultRow label="Line endings" value={lineEndingText} mono={false} tone={report.lineEnding === "mixed" ? "warn" : undefined} hint={counts || undefined} />
             <ResultRow label="Final newline" value={report.endsWithNewline ? "Yes" : "No"} mono={false} hint={report.endsWithNewline ? undefined : "POSIX tools expect the last line to end with a line break."} />
-            <ResultRow label="Size" value={`${report.characters.toLocaleString("en-US")} characters, ${formatByteCount(file ? file.info.size : report.utf8Bytes)}${file ? " on disk" : " as UTF-8"}`} mono={false} />
-            <ResultRow label="Lines" value={`${report.lines.toLocaleString("en-US")} (longest: ${report.longestLine.toLocaleString("en-US")} characters)`} mono={false} />
+            <ResultRow label="Size" value={`${report.characters.toLocaleString("en-US")} ${report.characters === 1 ? "character" : "characters"}, ${formatByteCount(file ? file.info.size : report.utf8Bytes)}${file ? " on disk" : " as UTF-8"}`} mono={false} />
+            <ResultRow label="Lines" value={`${report.lines.toLocaleString("en-US")} (longest: ${report.longestLine.toLocaleString("en-US")} ${report.longestLine === 1 ? "character" : "characters"})`} mono={false} />
             <ResultRow label="Indentation" value={indent} mono={false} tone={report.mixedIndentLines > 0 || (report.tabIndentedLines > 0 && report.spaceIndentedLines > 0) ? "warn" : undefined} />
             <ResultRow label="Trailing whitespace" value={report.trailingWhitespaceLines === 0 ? "None" : `On ${report.trailingWhitespaceLines} ${report.trailingWhitespaceLines === 1 ? "line" : "lines"}`} mono={false} tone={report.trailingWhitespaceLines > 0 ? "warn" : undefined} />
             <ResultRow label="Non-ASCII characters" value={report.nonAscii.toLocaleString("en-US")} mono={false} />
