@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useMemo } from "react";
+import { useId, useMemo, useState, type ComponentProps } from "react";
 import { Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -23,6 +23,28 @@ const PART_FIELDS: { key: keyof UrlParts; label: string; placeholder: string }[]
 
 function partsOf(url: ParsedUrl): UrlParts {
   return { protocol: url.protocol, username: url.username, password: url.password, hostname: url.hostname, port: url.port, pathname: url.pathname, query: url.query, hash: url.hash };
+}
+
+/**
+ * The scheme is applied when the field is left (or on Enter), not on every key: a half-typed scheme such as "f:"
+ * is a different URL (browsers read a single letter as a drive), so rebuilding per key would scramble the input.
+ */
+function SchemeInput({ value, onCommit, ...props }: Omit<ComponentProps<typeof Input>, "value" | "onChange" | "onBlur" | "onKeyDown"> & { value: string; onCommit: (value: string) => void }) {
+  const [draft, setDraft] = useState<string | null>(null);
+  return (
+    <Input
+      {...props}
+      value={draft ?? value}
+      onChange={(e) => setDraft(e.target.value)}
+      onBlur={() => {
+        if (draft !== null && draft !== value) onCommit(draft);
+        setDraft(null);
+      }}
+      onKeyDown={(e) => {
+        if (e.key === "Enter") e.currentTarget.blur();
+      }}
+    />
+  );
 }
 
 export default function UrlParserTool() {
@@ -81,15 +103,27 @@ export default function UrlParserTool() {
                     <Label htmlFor={`${baseId}-${field.key}`} className="mb-1.5 text-xs font-medium text-muted-foreground">
                       {field.label}
                     </Label>
-                    <Input
-                      id={`${baseId}-${field.key}`}
-                      value={url[field.key]}
-                      onChange={(e) => setPart(field.key, e.target.value)}
-                      placeholder={field.placeholder}
-                      spellCheck={false}
-                      autoComplete="off"
-                      className="font-mono text-[13px] md:text-[13px]"
-                    />
+                    {field.key === "protocol" ? (
+                      <SchemeInput
+                        id={`${baseId}-${field.key}`}
+                        value={url.protocol}
+                        onCommit={(value) => setPart("protocol", value)}
+                        placeholder={field.placeholder}
+                        spellCheck={false}
+                        autoComplete="off"
+                        className="font-mono text-[13px] md:text-[13px]"
+                      />
+                    ) : (
+                      <Input
+                        id={`${baseId}-${field.key}`}
+                        value={url[field.key]}
+                        onChange={(e) => setPart(field.key, e.target.value)}
+                        placeholder={field.placeholder}
+                        spellCheck={false}
+                        autoComplete="off"
+                        className="font-mono text-[13px] md:text-[13px]"
+                      />
+                    )}
                   </div>
                 ))}
               </div>
