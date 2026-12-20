@@ -186,8 +186,10 @@ function stripWrap(text: string, open: string, close = open): string {
 }
 
 function unescapeBackslashes(text: string, extra: Record<string, string> = {}): string {
-  const simple: Record<string, string> = { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f", v: "\v", "0": "\0", a: "\x07", e: "\x1b", ...extra };
-  return text.replace(/\\(u\{[0-9a-fA-F]{1,6}\}|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|\r\n|[\s\S])/g, (match, body: string) => {
+  const simple: Record<string, string> = { n: "\n", r: "\r", t: "\t", b: "\b", f: "\f", v: "\v", ...extra };
+  return text.replace(/\\(u\{[0-9a-fA-F]{1,6}\}|u[0-9a-fA-F]{4}|x[0-9a-fA-F]{2}|[0-3][0-7]{0,2}|[4-7][0-7]?|\r\n|[\s\S])/g, (match, body: string) => {
+    // \0, \033, \101: octal, as in bash $'…' and in non-strict JavaScript strings.
+    if (/^[0-7]+$/.test(body)) return String.fromCharCode(parseInt(body, 8));
     if (body[0] === "u" && body.length > 1) {
       const code = parseInt(body.replace(/[u{}]/g, ""), 16);
       return code > 0x10ffff ? match : String.fromCodePoint(code);
@@ -227,7 +229,7 @@ export function unescapeString(text: string, target: EscapeTarget): string {
     case "shell-posix":
       return stripWrap(text, "'").replace(/'\\''/g, "'").replace(/'"'"'/g, "'");
     case "shell-ansi":
-      return unescapeBackslashes(stripWrap(text, "$'", "'"));
+      return unescapeBackslashes(stripWrap(text, "$'", "'"), { a: "\x07", e: "\x1b", E: "\x1b" });
     case "shell-double":
       return stripWrap(text, '"').replace(/\\([$`"\\\n])/g, (_, c: string) => (c === "\n" ? "" : c));
     case "powershell":

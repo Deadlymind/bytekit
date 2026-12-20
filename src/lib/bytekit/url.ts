@@ -151,6 +151,7 @@ export class UrlParseError extends Error {}
 export function parseUrl(input: string): ParsedUrl {
   const text = input.trim();
   if (text === "") throw new UrlParseError("Enter a URL to parse.");
+  if (/^(?:\/(?!\/)|[?#])/.test(text)) throw new UrlParseError("This is a path without a host. Put the host in front, such as example.com/path.");
   let url: URL;
   let assumedScheme = false;
   const hasScheme = /^[a-zA-Z][a-zA-Z0-9+.\-]*:/.test(text) && !/^[^/:?#]+:\d+(?:[/?#]|$)/.test(text);

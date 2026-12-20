@@ -148,7 +148,7 @@ export function sniffFileType(bytes: Uint8Array): SniffedType | null {
   if (startsWith(bytes, [0xff, 0xd8, 0xff])) return { mime: "image/jpeg", label: "JPEG image", extension: "jpg", image: true };
   if (startsWith(bytes, [0x47, 0x49, 0x46, 0x38])) return { mime: "image/gif", label: "GIF image", extension: "gif", image: true };
   if (startsWith(bytes, [0x52, 0x49, 0x46, 0x46]) && startsWith(bytes, [0x57, 0x45, 0x42, 0x50], 8)) return { mime: "image/webp", label: "WebP image", extension: "webp", image: true };
-  if (startsWith(bytes, [0x42, 0x4d]) && bytes.length > 26) return { mime: "image/bmp", label: "BMP image", extension: "bmp", image: true };
+  if (startsWith(bytes, [0x42, 0x4d]) && bytes.length > 26 && [12, 40, 52, 56, 64, 108, 124].includes(bytes[14]) && startsWith(bytes, [0, 0, 0], 15)) return { mime: "image/bmp", label: "BMP image", extension: "bmp", image: true };
   if (startsWith(bytes, [0x00, 0x00, 0x01, 0x00])) return { mime: "image/x-icon", label: "ICO image", extension: "ico", image: true };
   if (startsWith(bytes, [0x66, 0x74, 0x79, 0x70, 0x61, 0x76, 0x69], 4)) return { mime: "image/avif", label: "AVIF image", extension: "avif", image: true };
   if (startsWith(bytes, [0x25, 0x50, 0x44, 0x46, 0x2d])) return { mime: "application/pdf", label: "PDF document", extension: "pdf", image: false };

@@ -79,7 +79,11 @@ function NumberField({ label, value, min, max, onChange }: { label: string; valu
         max={max}
         value={Number.isFinite(value) ? value : ""}
         onChange={(e) => onChange(e.target.value === "" ? Number.NaN : Number(e.target.value))}
-        onBlur={() => onChange(Math.min(max, Math.max(min, Math.floor(value) || min)))}
+        onBlur={() => {
+          // Only when leaving the field changes the number: otherwise a click elsewhere made new IDs.
+          const next = Math.min(max, Math.max(min, Math.floor(value) || min));
+          if (next !== value) onChange(next);
+        }}
         className="h-8 w-24 font-mono text-[13px] md:text-[13px]"
       />
     </div>

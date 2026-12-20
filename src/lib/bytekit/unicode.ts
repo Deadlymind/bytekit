@@ -82,7 +82,9 @@ function decodeBytesLenient(bytes: number[]): string {
     return new TextDecoder("utf-8", { fatal: true }).decode(array);
   } catch {
     // Not UTF-8: read each \xXX as one character, as JavaScript does.
-    return String.fromCharCode(...bytes);
+    let out = "";
+    for (let i = 0; i < bytes.length; i += 8192) out += String.fromCharCode(...bytes.slice(i, i + 8192));
+    return out;
   }
 }
 
@@ -139,7 +141,8 @@ export function decodeHexDump(input: string, encoding: "utf-8" | "utf-16"): stri
   }
   const tokens = input.trim().split(/[\s,]+/).map((t) => t.replace(/^(0x|\\u)/i, ""));
   if (tokens.some((t) => !/^[0-9a-fA-F]{1,4}$/.test(t))) return null;
-  const text = String.fromCharCode(...tokens.map((t) => parseInt(t, 16)));
+  let text = "";
+  for (let i = 0; i < tokens.length; i += 8192) text += String.fromCharCode(...tokens.slice(i, i + 8192).map((t) => parseInt(t, 16)));
   return text.toWellFormed ? text.toWellFormed() : text;
 }
 

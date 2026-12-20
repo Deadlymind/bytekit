@@ -162,7 +162,7 @@ export default function TimestampTool() {
           <ResultRow label="Relative" value={now ? relativeTime(ms, now) : ""} mono={false} />
           <ResultRow label="Unix seconds" value={toUnit(ms, "s")} />
           <ResultRow label="Unix milliseconds" value={toUnit(ms, "ms")} />
-          {outUnit === "us" || outUnit === "ns" ? <ResultRow label={`Unix ${TIME_UNIT_LABELS[outUnit]}`} value={toUnit(ms, outUnit)} /> : null}
+          {outUnit === "us" || outUnit === "ns" ? <ResultRow label={`Unix ${TIME_UNIT_LABELS[outUnit]}`} value={time?.exact !== undefined ? time.exact.toString() : toUnit(ms, outUnit)} /> : null}
           <ResultRow label="ISO 8601 (UTC)" value={isoInZone(ms, "UTC")} />
           <ResultRow label={`ISO 8601 (${zone})`} value={isoInZone(ms, zone)} hint={`UTC${formatOffset(offset)} at that moment`} />
           <ResultRow label={`In ${zone}`} value={humanInZone(ms, zone)} mono={false} />

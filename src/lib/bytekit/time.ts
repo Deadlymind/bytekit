@@ -23,6 +23,8 @@ export interface ParsedTime {
   unit?: TimeUnit;
   /** True when the unit was guessed. */
   guessed?: boolean;
+  /** The number as typed, for whole microsecond and nanosecond input, which a millisecond double cannot hold. */
+  exact?: bigint;
 }
 
 export class TimeParseError extends Error {}
@@ -48,7 +50,8 @@ export function parseTime(input: string, unit: TimeUnit | "auto" = "auto", assum
       ms = value / UNIT_PER_MS[used];
     }
     if (!Number.isFinite(ms) || Math.abs(ms) > MAX_MS) throw new TimeParseError("That number is outside the range a date can hold (±275,760 years).");
-    return { ms, kind: "unix", unit: used, guessed: unit === "auto" };
+    const exact = (used === "us" || used === "ns") && /^[+-]?\d+$/.test(clean) ? BigInt(clean) : undefined;
+    return { ms, kind: "unix", unit: used, guessed: unit === "auto", exact };
   }
   let candidate = text;
   // "2024-05-01 12:30:00" is not strictly ISO; make it so. Date-only ISO strings are UTC by definition.
@@ -60,9 +63,17 @@ export function parseTime(input: string, unit: TimeUnit | "auto" = "auto", assum
     else if (/^(UTC|GMT|Z)$/i.test(zone)) candidate = `${isoLike[1]}T${fraction}Z`;
     else candidate = `${isoLike[1]}T${fraction}${zone.length === 5 ? `${zone.slice(0, 3)}:${zone.slice(3)}` : zone}`;
   }
+  // Chrome reads 2023-02-29 as 1 March. A day that does not exist is a mistake to report, not to move.
+  const ymd = /^(\d{4})-(\d{2})-(\d{2})(?!\d)/.exec(text);
+  if (ymd) {
+    const [year, month, day] = [Number(ymd[1]), Number(ymd[2]), Number(ymd[3])];
+    const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
+    const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
+    if (days === undefined || day < 1 || day > days) throw new TimeParseError(`${ymd[0]} is not a day that exists.`);
+  }
   let ms = Date.parse(candidate);
   // "14 Nov 2023 22:13" has no zone, so the engine reads it as local time. Honour "read as UTC" for it too.
-  const hasZone = /(?:\b(?:Z|UTC|GMT|[ECMP][SD]T)\b|[+-]\d{2}:?\d{2}\b)/i.test(text);
+  const hasZone = /(?:\b(?:Z|UTC|GMT|[ECMP][SD]T)\b|\d:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:[ap]m)?\s*[+-]\d{2}:?\d{2}\b)/i.test(text);
   if (!isoLike && assumeUtc && !Number.isNaN(ms) && !hasZone && !/^\d{4}(?:-\d{2}){0,2}$/.test(text)) {
     const d = new Date(ms);
     ms = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds());

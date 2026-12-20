@@ -53,7 +53,8 @@ export function resolveSizeUnit(text: string): SizeUnit | null {
   if (!match) return null;
   const tail = match[3] ?? "B";
   const mixedCaseBits = tail === "b" && match[1] === match[1].toUpperCase();
-  const isBits = rate || /^bits?$/i.test(tail) || mixedCaseBits;
+  // In a rate the case of the B decides: kbps and Mbps are bits, KBps and MBps are bytes.
+  const isBits = (rate && tail === "b") || /^bits?$/i.test(tail) || mixedCaseBits;
   const letter = match[1].toUpperCase();
   const prefix = match[2] ? `${letter}i` : letter === "K" ? "k" : letter;
   return SIZE_UNITS.find((u) => u.id === `${prefix}${isBits ? "bit" : "B"}`) ?? null;
@@ -159,7 +160,9 @@ export function durationUnit(id: string): DurationUnit {
 export function parseDuration(input: string, defaultUnit = "s"): number {
   const text = input.trim();
   if (text === "") throw new UnitParseError("Enter a duration.");
-  if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(text.replace(/,/g, ""))) return Number(text.replace(/,/g, "")) * durationUnit(defaultUnit).ns;
+  // "1,500" groups thousands; "1,5" uses the comma as the decimal mark (the same rule as parseSize).
+  const bare = /^[+-]?\d+,\d{1,2}$/.test(text) ? text.replace(",", ".") : text.replace(/,/g, "");
+  if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(bare)) return Number(bare) * durationUnit(defaultUnit).ns;
 
   const iso = /^([+-])?P(?:(\d+(?:\.\d+)?)Y)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)W)?(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:[.,]\d+)?)S)?)?$/i.exec(text);
   if (iso && text.length > 1 && !/^[+-]?PT?$/i.test(text)) {
@@ -212,6 +215,8 @@ interface DurationParts {
 export function splitDuration(ns: number): DurationParts {
   const negative = ns < 0;
   let rest = Math.round(Math.abs(ns));
+  // Past 2^53 ns (about 104 days) a double no longer holds single nanoseconds; drop the noise digits.
+  if (rest > Number.MAX_SAFE_INTEGER) rest = Number(rest.toPrecision(15));
   const days = Math.floor(rest / 86400e9);
   rest -= days * 86400e9;
   const hours = Math.floor(rest / 3600e9);

@@ -91,7 +91,7 @@ function oklchToRgbUnclipped(color: Oklch): [number, number, number] {
   return [fromLinear(r), fromLinear(g), fromLinear(b)];
 }
 
-const EPSILON = 0.02; // in 0–255 units
+const EPSILON = 1; // in 0–255 units: one 8-bit step, so the rounded OKLCH this tool prints reads back as in gamut
 
 function inSrgb([r, g, b]: [number, number, number]): boolean {
   return r >= -EPSILON && r <= 255 + EPSILON && g >= -EPSILON && g <= 255 + EPSILON && b >= -EPSILON && b <= 255 + EPSILON;
@@ -242,7 +242,7 @@ export function parseColor(input: string): ParsedColor {
         };
       case "hsl":
       case "hsla":
-        return { rgb: hslToRgb({ h: parseHue(args[0]), s: parseFloat(args[1]), l: parseFloat(args[2]), a }), format: "hsl", inGamut: true };
+        return { rgb: hslToRgb({ h: parseHue(args[0]), s: parseNumber(args[1], 100), l: parseNumber(args[2], 100), a }), format: "hsl", inGamut: true };
       case "oklch": {
         const l = clamp(parseNumber(args[0], 1), 0, 1);
         const c = Math.max(0, parseNumber(args[1], 0.4));

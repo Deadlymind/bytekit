@@ -150,7 +150,10 @@ function flatten(value: Json, prefix: string, style: ArrayStyle, out: QueryParam
 export function jsonToQuery(json: string, style: ArrayStyle = "brackets", encode = true): string {
   let value: Json;
   try {
-    value = JSON.parse(json) as Json;
+    // Integers past 2^53 would lose digits as numbers; keep them as the text that was written.
+    const reviver = (_key: string, v: unknown, context?: { source?: string }) =>
+      typeof v === "number" && !Number.isSafeInteger(v) && context?.source && /^-?\d+$/.test(context.source) ? context.source : v;
+    value = JSON.parse(json, reviver as (key: string, value: unknown) => unknown) as Json;
   } catch (error) {
     throw new QueryJsonError(`Not valid JSON: ${error instanceof Error ? error.message : "parse error"}`);
   }

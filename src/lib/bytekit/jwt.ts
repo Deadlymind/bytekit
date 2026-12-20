@@ -33,10 +33,19 @@ function decodeSegment(segment: string, name: string): Uint8Array {
   }
 }
 
+/** JSON.parse, but integers past 2^53 keep the digits written in the token where the browser exposes them (JSON.rawJSON). */
+function parseJsonExact(text: string): unknown {
+  const raw = (JSON as unknown as { rawJSON?: (source: string) => unknown }).rawJSON;
+  if (!raw) return JSON.parse(text);
+  const reviver = (_key: string, value: unknown, context?: { source?: string }) =>
+    typeof value === "number" && !Number.isSafeInteger(value) && context?.source && /^-?\d+$/.test(context.source) ? raw(context.source) : value;
+  return JSON.parse(text, reviver as (key: string, value: unknown) => unknown);
+}
+
 function parseObject(bytes: Uint8Array, name: string): Record<string, unknown> {
   let value: unknown;
   try {
-    value = JSON.parse(utf8Decode(bytes, true));
+    value = parseJsonExact(utf8Decode(bytes, true));
   } catch {
     throw new JwtError(`The ${name} is not valid JSON.`);
   }
