@@ -1,5 +1,7 @@
 # ByteKit
 
+**Live site: [bytekit.deadlymind.com](https://bytekit.deadlymind.com)**
+
 A free set of everyday developer utilities (encode, decode, hash, convert) that runs entirely in the browser. There is no backend, database, authentication, analytics or paid API: whatever you type, paste or open is processed on your device and never leaves it.
 
 ## Features
