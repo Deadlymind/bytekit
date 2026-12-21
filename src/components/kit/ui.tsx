@@ -296,7 +296,7 @@ export function ResultRow({ label, value, hint, mono = true, tone, children }: {
             tone === "warn" && "text-amber-700 dark:text-amber-400",
           )}
         >
-          {children ?? (value === "" ? <span className="text-muted-foreground">—</span> : value)}
+          {children ?? (value === "" ? <span className="text-muted-foreground">—</span> : <bdi translate="no">{value}</bdi>)}
         </div>
         {hint ? <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div> : null}
       </div>

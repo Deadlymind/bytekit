@@ -100,11 +100,11 @@ export default function JwtTool() {
         {decoded.error ? <Notice tone="error" className="mt-3">{decoded.error}</Notice> : null}
         {jwt ? (
           <p className="mt-3 font-mono text-xs leading-relaxed break-all" aria-label="Token with its three parts coloured">
-            <span className="text-rose-600 dark:text-rose-400">{jwt.segments[0]}</span>
+            <span translate="no" className="text-rose-600 dark:text-rose-400">{jwt.segments[0]}</span>
             <span className="text-muted-foreground">.</span>
-            <span className="text-violet-600 dark:text-violet-400">{jwt.segments[1]}</span>
+            <span translate="no" className="text-violet-600 dark:text-violet-400">{jwt.segments[1]}</span>
             <span className="text-muted-foreground">.</span>
-            <span className="text-brand">{jwt.segments[2]}</span>
+            <span translate="no" className="text-brand">{jwt.segments[2]}</span>
           </p>
         ) : null}
       </Panel>
@@ -121,7 +121,7 @@ export default function JwtTool() {
             <Panel title={<span className="text-rose-600 dark:text-rose-400">Header</span>} actions={<CopyButton value={jwt.headerJson} withText />}>
               <pre className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-[13px] leading-relaxed">{jwt.headerJson}</pre>
               <p className="mt-2 text-sm text-muted-foreground">
-                <span className="font-mono font-medium text-foreground">{jwt.algorithm ?? "no alg"}</span>: {describeAlgorithm(jwt.algorithm)}
+                <span translate="no" className="font-mono font-medium text-foreground">{jwt.algorithm ?? "no alg"}</span>: {describeAlgorithm(jwt.algorithm)}
               </p>
             </Panel>
             <Panel title={<span className="text-violet-600 dark:text-violet-400">Payload</span>} actions={<CopyButton value={jwt.payload ? jwt.payloadJson : (jwt.payloadText ?? "")} withText />}>
@@ -144,10 +144,10 @@ export default function JwtTool() {
                   <tbody>
                     {claims.map((claim) => (
                       <tr key={claim.claim} className="border-b align-top last:border-b-0">
-                        <th scope="row" className="px-3 py-2 font-mono text-[13px] font-semibold">{claim.claim}</th>
+                        <th scope="row" className="px-3 py-2 font-mono text-[13px] font-semibold" translate="no" dir="ltr">{claim.claim}</th>
                         <td className="px-3 py-2 text-muted-foreground">{claim.name}</td>
                         <td className="px-3 py-2">
-                          <div className="font-mono text-[13px] break-all">{claim.value}</div>
+                          <div className="font-mono text-[13px] break-all" translate="no" dir="ltr">{claim.value}</div>
                           {claim.detail ? (
                             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                               {claim.status !== "info" ? <Badge tone={STATUS_TONE[claim.status]}>{claim.status === "ok" ? "ok" : claim.status === "bad" ? "problem" : "check"}</Badge> : null}
@@ -206,7 +206,7 @@ export default function JwtTool() {
               <Notice tone="warn">This token is unsigned (alg “none”). Anyone can forge one like it, so a server must never accept it.</Notice>
             ) : (
               <p className="text-sm text-muted-foreground">
-                This token is signed with <span className="font-mono text-foreground">{jwt.algorithm ?? "an unknown algorithm"}</span>, which uses a public and private key pair. ByteKit decodes it but only verifies the shared-secret algorithms HS256, HS384 and HS512.
+                This token is signed with <span translate="no" className="font-mono text-foreground">{jwt.algorithm ?? "an unknown algorithm"}</span>, which uses a public and private key pair. ByteKit decodes it but only verifies the shared-secret algorithms HS256, HS384 and HS512.
               </p>
             )}
             <div className="mt-3 flex items-start gap-2">

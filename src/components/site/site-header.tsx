@@ -1,3 +1,4 @@
+import { LanguageMenu } from "../../app/language";
 import Link from "next/link";
 import { Menu } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -22,6 +23,7 @@ export function SiteHeader() {
         </nav>
         <div className="ml-auto flex items-center gap-1.5">
           <CommandPalette />
+          <LanguageMenu />
           <ThemeToggle />
           <Sheet>
             <SheetTrigger asChild>

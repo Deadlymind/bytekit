@@ -290,7 +290,7 @@ function FileTab() {
       ) : null}
       {job ? (
         <Panel
-          title={job.name}
+          title={<bdi translate="no">{job.name}</bdi>}
           meta={`${formatByteCount(job.size)}${job.digests ? ` · ${job.seconds < 0.1 ? "under 0.1" : job.seconds.toFixed(1)} s · ${job.engine}` : ""}`}
           actions={
             running ? (

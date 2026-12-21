@@ -160,7 +160,7 @@ export function CommandPalette({ className }: { className?: string }) {
         </div>
         <div id={listId} role="listbox" aria-label="Results" className="max-h-[min(60vh,26rem)] overflow-y-auto p-1.5">
           {entries.length === 0 ? (
-            <p className="px-3 py-8 text-center text-sm text-muted-foreground">No tool matches “{query}”.</p>
+            <p className="px-3 py-8 text-center text-sm text-muted-foreground">No tool matches “<bdi translate="no">{query}</bdi>”.</p>
           ) : (
             entries.map((entry, i) => {
               const heading = i === 0 || entries[i - 1].group !== entry.group ? entry.group : null;

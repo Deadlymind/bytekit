@@ -62,7 +62,7 @@ export default function HttpStatusTool() {
         </span>
       </div>
 
-      {results.length === 0 ? <Notice tone="info">No status code matches “{query}”. Try a number, a class such as 5xx, or a word such as “redirect”.</Notice> : null}
+      {results.length === 0 ? <Notice tone="info">No status code matches “<bdi translate="no">{query}</bdi>”. Try a number, a class such as 5xx, or a word such as “redirect”.</Notice> : null}
 
       {groups.map(([statusClass, statuses]) => (
         <section key={statusClass} aria-labelledby={`${id}-${statusClass}`}>

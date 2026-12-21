@@ -99,7 +99,7 @@ export default function TextInspectorTool() {
         <Panel
           title="Text"
           htmlFor={id}
-          meta={file ? file.name : undefined}
+          meta={file ? <bdi translate="no">{file.name}</bdi> : undefined}
           actions={
             <>
               <ActionButton
@@ -223,7 +223,7 @@ export default function TextInspectorTool() {
               {view.lines.map((line, lineIndex) => (
                 <div key={lineIndex} className="flex gap-3">
                   <span className="tabular w-8 shrink-0 text-right text-muted-foreground/60 select-none">{lineIndex + 1}</span>
-                  <span className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
+                  <span translate="no" dir="ltr" className="min-w-0 whitespace-pre-wrap [overflow-wrap:anywhere]">
                     {line.map((token, i) =>
                       token.type === "text" ? (
                         token.value

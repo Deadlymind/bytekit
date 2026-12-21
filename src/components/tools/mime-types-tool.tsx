@@ -55,7 +55,7 @@ export default function MimeTypesTool() {
       ) : null}
 
       {results.length === 0 ? (
-        <Notice tone="info">Nothing matches “{query}”. Unknown binary data is conventionally served as application/octet-stream.</Notice>
+        <Notice tone="info">Nothing matches “<bdi translate="no">{query}</bdi>”. Unknown binary data is conventionally served as application/octet-stream.</Notice>
       ) : (
         <div className="relative overflow-x-auto rounded-xl border bg-card">
           <table className="w-full min-w-[40rem] text-left text-sm">
