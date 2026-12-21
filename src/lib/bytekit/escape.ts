@@ -1,3 +1,4 @@
+import { InputError } from "./input-error";
 /** String escaping for JSON, JavaScript, SQL and shells, and the reverse. */
 
 export type EscapeTarget =
@@ -34,7 +35,7 @@ export const ESCAPE_TARGETS: EscapeTargetInfo[] = [
   { id: "cmd", group: "Shell", label: "Windows cmd.exe", hint: "Caret-escapes the characters cmd treats specially. Percent signs are doubled for batch files." },
 ];
 
-export class EscapeError extends Error {}
+export class EscapeError extends InputError {}
 
 const hex = (n: number, width: number) => n.toString(16).padStart(width, "0");
 
@@ -100,7 +101,7 @@ function escapeAnsiC(text: string): string {
 }
 
 function failOnNul(text: string, where: string) {
-  if (text.includes("\0")) throw new EscapeError(`${where} cannot hold a NUL character. Remove it or use a different format.`);
+  if (text.includes("\0")) throw new EscapeError("{where} cannot hold a NUL character. Remove it or use a different format.", { where });
 }
 
 /**

@@ -1,8 +1,10 @@
 "use client";
 
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { useId, useMemo } from "react";
 import { Input } from "@/components/ui/input";
-import { ActionButton, Choice, CopyButton, Notice, Panel, ResultList, ResultRow, Toolbar } from "@/components/kit/ui";
+import { ActionButton, Choice, CopyButton, Notice, Panel, ResultList, ResultRow, Toolbar, ValidationMessage } from "@/components/kit/ui";
 import { useToolState } from "@/components/kit/store";
 import { SIZE_UNITS, UnitParseError, convertSize, humanSize, parseSize, type SizeUnit } from "@/lib/bytekit/units";
 import { compactDuration } from "@/lib/bytekit/units";
@@ -13,9 +15,9 @@ const GROUPS: { title: string; note: string; systems: SizeUnit["system"][] }[] =
   { title: "Bits", note: "Network speeds are quoted in bits per second.", systems: ["si-bit", "iec-bit"] },
 ];
 
-const UNIT_OPTIONS = SIZE_UNITS.map((u) => ({
+const unitOptions = () => SIZE_UNITS.map((u) => ({
   value: u.id,
-  label: `${u.id} (${u.label})`,
+  label: `${u.id} (${t(u.label)})`,
   group: u.system === "base" || u.system === "si" ? "Decimal" : u.system === "iec" ? "Binary" : "Bits",
 }));
 
@@ -27,6 +29,7 @@ const SPEEDS: { id: string; label: string; bitsPerSecond: number }[] = [
 ];
 
 export default function DataSizeTool() {
+  useLocale();
   const [input, setInput] = useToolState("input", "");
   const [unit, setUnit] = useToolState("unit", "MB");
   const id = useId();
@@ -36,7 +39,7 @@ export default function DataSizeTool() {
     try {
       return { size: parseSize(input, unit), error: null };
     } catch (error) {
-      return { size: null, error: error instanceof UnitParseError ? error.message : "Enter a size such as 1.5 GB." };
+      return { size: null, error: error instanceof UnitParseError ? error : "Enter a size such as 1.5 GB." };
     }
   }, [input, unit]);
 
@@ -71,9 +74,9 @@ export default function DataSizeTool() {
             aria-invalid={!!parsed.error || undefined}
             className="max-w-sm min-w-52 flex-1 font-mono text-sm md:text-sm"
           />
-          <Choice label="Unit for a bare number" value={unit} onChange={setUnit} options={UNIT_OPTIONS} className="min-w-44" />
+          <Choice label="Unit for a bare number" value={unit} onChange={setUnit} options={unitOptions()} className="min-w-44" />
         </Toolbar>
-        {parsed.error ? <Notice tone="error" className="mt-3">{parsed.error}</Notice> : null}
+        {parsed.error ? <Notice tone="error" className="mt-3"><ValidationMessage error={parsed.error} /></Notice> : null}
         {typedUnit ? <p className="mt-3 text-xs text-muted-foreground">Read as {typedUnit.label}, from the unit typed with the number.</p> : null}
       </Panel>
 

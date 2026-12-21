@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale } from "@/use-locale";
+import { t } from "@/i18n";
 import { useId, useMemo } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -11,6 +13,7 @@ const CATEGORIES = ["all", ...Array.from(new Set(MIME_TYPES.map((m) => m.categor
 const CATEGORY_OPTIONS = CATEGORIES.map((c) => ({ value: c, label: c === "all" ? "All categories" : c[0].toUpperCase() + c.slice(1) }));
 
 export default function MimeTypesTool() {
+  const lang = useLocale();
   const [query, setQuery] = useToolState("query", "");
   const [category, setCategory] = useToolState("category", "all");
   const id = useId();
@@ -23,11 +26,11 @@ export default function MimeTypesTool() {
   }, [query]);
 
   const results = useMemo(() => {
-    const found = searchMime(query);
+    const found = searchMime(query, lang === "en" ? undefined : t);
     // A file name such as photo.JPG is matched by its extension, which the word search does not see.
     const all = exact && !found.includes(exact) ? [exact, ...found] : found;
     return category === "all" ? all : all.filter((m) => m.category === category);
-  }, [query, category, exact]);
+  }, [query, category, exact, lang]);
 
   return (
     <div className="space-y-4">
@@ -41,7 +44,7 @@ export default function MimeTypesTool() {
         </div>
         <Choice label="Category" hideLabel value={category} onChange={setCategory} options={CATEGORY_OPTIONS} className="min-w-40" />
         <span className="text-xs text-muted-foreground" aria-live="polite">
-          {results.length} of {MIME_TYPES.length} types
+          {t("{count} of {total} types", { count: results.length, total: MIME_TYPES.length })}
         </span>
       </div>
 
@@ -50,7 +53,7 @@ export default function MimeTypesTool() {
           <ResultRow label="Media type" value={exact.type} hint={exact.label} />
           <ResultRow label="Extensions" value={exact.extensions.map((e) => `.${e}`).join("  ")} />
           <ResultRow label="Content-Type header" value={`Content-Type: ${contentTypeHeader(exact)}`} />
-          <ResultRow label="Compress it?" value={exact.compressible ? "Yes: gzip or Brotli helps" : "No: it is already compressed or binary"} mono={false} hint={exact.note} />
+          <ResultRow label="Compress it?" value={t(exact.compressible ? "Yes: gzip or Brotli helps" : "No: it is already compressed or binary")} mono={false} hint={exact.note} />
         </ResultList>
       ) : null}
 

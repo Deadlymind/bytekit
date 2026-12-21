@@ -1,9 +1,10 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Choice, InputPanel, Notice, OptionSwitch, OutputPanel, Segmented, SwapButton, Toolbar, TwoPane } from "@/components/kit/ui";
-import { useToolState } from "@/components/kit/store";
+import { useSampleInput, useToolState } from "@/components/kit/store";
 import { urlDecode, urlEncode, type UrlEncodeMode } from "@/lib/bytekit/url";
 
 type Mode = "encode" | "decode";
@@ -22,7 +23,11 @@ export default function UrlEncodeTool() {
   const [mode, setMode] = useToolState<Mode>("mode", "encode");
   const [variant, setVariant] = useToolState<UrlEncodeMode>("variant", "component");
   const [plus, setPlus] = useToolState("plus", false);
-  const [input, setInput] = useToolState("input", "");
+  const [input, setInput, loadSample] = useSampleInput<Mode>("input", (mode, lang) => {
+    if (lang === "en") return mode === "encode" ? SAMPLE_PLAIN : SAMPLE_ENCODED;
+    const url = `https://example.com/search?q=${t("Dessert & coffee")}&lang=${lang}#${t("Results")}`;
+    return mode === "encode" ? url : urlEncode(url, "component");
+  });
 
   const result = useMemo(() => {
     if (mode === "encode") return { text: urlEncode(input, variant), invalid: 0 };
@@ -49,7 +54,7 @@ export default function UrlEncodeTool() {
           value={input}
           onChange={setInput}
           placeholder={mode === "encode" ? "Type or paste text to encode…" : "Paste percent-encoded text to decode…"}
-          onSample={() => setInput(mode === "encode" ? SAMPLE_PLAIN : SAMPLE_ENCODED)}
+          onSample={() => loadSample(mode)}
         />
         <OutputPanel
           title={mode === "encode" ? "Encoded" : "Decoded"}
@@ -66,7 +71,7 @@ export default function UrlEncodeTool() {
         >
           {result.invalid > 0 ? (
             <Notice tone="warn" className="mt-3">
-              {result.invalid} {result.invalid === 1 ? "sequence was" : "sequences were"} not valid percent-encoding (a % without two hex digits, or bytes that are not UTF-8) and {result.invalid === 1 ? "was" : "were"} left unchanged.
+              {t("Invalid percent-encoded sequences left unchanged: {count}. Check for a % without two hex digits or invalid UTF-8 bytes.", { count: result.invalid })}
             </Notice>
           ) : null}
           {stillEncoded ? (

@@ -1,13 +1,16 @@
 "use client";
 
+import { byteCount } from "@/lib/bytekit/display";
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { useId, useMemo, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Badge, Choice, CopyButton, FileDrop, InputPanel, Notice, OptionSwitch, Panel, Segmented, Toolbar } from "@/components/kit/ui";
-import { useAsync, useToolState } from "@/components/kit/store";
-import { base64Decode, base64Encode, formatByteCount, fromHex, toHex, utf8Encode } from "@/lib/bytekit/bytes";
+import { useAsync, useSampleInput, useToolState } from "@/components/kit/store";
+import { base64Decode, base64Encode, fromHex, toHex, utf8Encode } from "@/lib/bytekit/bytes";
 import { HASH_ALGORITHMS, HASH_INFO, algorithmsForHash, digest, hashFile, normalizeExpectedHash, type HashAlgorithm } from "@/lib/bytekit/hash";
 
 type OutputFormat = "hex" | "HEX" | "base64";
@@ -43,6 +46,7 @@ function parseKey(text: string, encoding: KeyEncoding): { key: Uint8Array | null
 }
 
 function Results({ digests, as, expected, pending }: { digests: Digests | null; as: OutputFormat; expected: string; pending?: boolean }) {
+  const lang = useLocale();
   const wanted = normalizeExpectedHash(expected);
   const candidates = wanted ? algorithmsForHash(wanted) : [];
   const matches = (algorithm: HashAlgorithm): boolean => {
@@ -69,7 +73,7 @@ function Results({ digests, as, expected, pending }: { digests: Digests | null; 
                   {isMatch ? <Badge tone="ok">matches</Badge> : null}
                 </div>
               </div>
-              <output className="min-w-0 flex-1 pt-0.5 font-mono text-[13px] break-all" aria-label={`${algorithm} hash`}>
+              <output className="min-w-0 flex-1 pt-0.5 font-mono text-[13px] break-all" translate="no" dir="ltr" aria-label={t("{algorithm} hash", { algorithm })}>
                 {text || <span className="text-muted-foreground">—</span>}
               </output>
               <CopyButton value={text} label={`Copy ${algorithm}`} className="shrink-0" />
@@ -81,12 +85,12 @@ function Results({ digests, as, expected, pending }: { digests: Digests | null; 
         matched ? (
           <Notice tone="ok">
             The expected hash matches the <strong>{matched}</strong> result.
-            {HASH_INFO[matched].broken ? ` ${matched} only protects against accidental corruption, not against deliberate tampering.` : ""}
+            {HASH_INFO[matched].broken ? " " + t("{algorithm} detects accidental corruption only, not deliberate tampering.", { algorithm: matched }) : ""}
           </Notice>
         ) : (
           <Notice tone="error">
             The expected hash does not match any result.
-            {candidates.length > 0 ? ` Its length fits ${candidates.join(" or ")}, so the data differs from what was hashed.` : " Its length does not fit any of these algorithms, so check that all of it was pasted."}
+            {candidates.length > 0 ? " " + t("Its length fits {algorithms}, so the data differs from what was hashed.", { algorithms: new Intl.ListFormat(lang, { type: "disjunction" }).format(candidates) }) : " Its length does not fit any of these algorithms, so check that all of it was pasted."}
           </Notice>
         )
       ) : null}
@@ -157,7 +161,7 @@ function useHashOptions() {
 }
 
 function TextTab() {
-  const [input, setInput] = useToolState("input", "");
+  const [input, setInput, loadSample] = useSampleInput<"fox">("input", () => t("The quick brown fox jumps over the lazy dog"));
   const options = useHashOptions();
   const keyHex = options.key ? toHex(options.key) : "none";
   const result = useAsync<Digests>(`${options.hmac}|${keyHex}|${input}`, async () => {
@@ -180,8 +184,8 @@ function TextTab() {
         value={input}
         onChange={setInput}
         placeholder="Type or paste text to hash. An empty input has a hash too."
-        meta={`${formatByteCount(utf8Encode(input).length)} as UTF-8`}
-        onSample={() => setInput("The quick brown fox jumps over the lazy dog")}
+        meta={`${byteCount(utf8Encode(input).length)} ${t("as UTF-8")}`}
+        onSample={() => loadSample("fox")}
       />
       {options.controls}
       <Results digests={hasResult ? result.value : null} as={options.as} expected={options.expected} pending={result.pending} />
@@ -203,6 +207,7 @@ interface FileJob {
 }
 
 function FileTab() {
+  useLocale();
   const options = useHashOptions();
   const [job, setJob] = useState<FileJob | null>(null);
   const [file, setFile] = useState<File | null>(null);
@@ -291,7 +296,7 @@ function FileTab() {
       {job ? (
         <Panel
           title={<bdi translate="no">{job.name}</bdi>}
-          meta={`${formatByteCount(job.size)}${job.digests ? ` · ${job.seconds < 0.1 ? "under 0.1" : job.seconds.toFixed(1)} s · ${job.engine}` : ""}`}
+          meta={`${byteCount(job.size)}${job.digests ? ` · ${job.seconds < 0.1 ? t("under 0.1") : job.seconds.toFixed(1)} s · ${t(job.engine)}` : ""}`}
           actions={
             running ? (
               <Button type="button" variant="ghost" size="sm" onClick={cancel}>
@@ -306,7 +311,7 @@ function FileTab() {
                 <div className="h-full bg-brand transition-[width] duration-100" style={{ width: `${percent}%` }} />
               </div>
               <p className="tabular mt-2 text-xs text-muted-foreground">
-                {percent}% · {formatByteCount(job.done)} of {formatByteCount(job.size)}
+                {percent}% · {byteCount(job.done)} of {byteCount(job.size)}
               </p>
             </div>
           ) : job.error ? (
@@ -322,8 +327,9 @@ function FileTab() {
 }
 
 export default function HashTool() {
+  const lang = useLocale();
   const [tab, setTab] = useToolState("tab", "text");
-  const note = useMemo(() => HASH_ALGORITHMS.filter((a) => HASH_INFO[a].broken).join(" and "), []);
+  const note = useMemo(() => new Intl.ListFormat(lang).format(HASH_ALGORITHMS.filter((a) => HASH_INFO[a].broken)), [lang]);
   return (
     <div className="space-y-4">
       <Tabs value={tab} onValueChange={setTab}>

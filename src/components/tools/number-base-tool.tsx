@@ -1,9 +1,11 @@
 "use client";
 
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { useId, useMemo } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ActionButton, Choice, CopyButton, Notice, OptionSwitch, Panel, ResultList, ResultRow, Toolbar } from "@/components/kit/ui";
+import { ActionButton, Choice, CopyButton, Notice, OptionSwitch, Panel, ResultList, ResultRow, Toolbar, ValidationMessage } from "@/components/kit/ui";
 import { useToolState } from "@/components/kit/store";
 import { BIT_WIDTHS, BaseParseError, asciiOf, bitLength, bitView, fitWidth, formatInBase, parseInBase, toggleBit } from "@/lib/bytekit/bases";
 import { cn } from "@/lib/utils";
@@ -16,10 +18,10 @@ const FIELDS: { base: number; label: string; placeholder: string; group: number 
 ];
 
 const MAX_BIT_VIEW = 1024;
-const WIDTH_OPTIONS = [{ value: "auto", label: "Fit the value" }, ...BIT_WIDTHS.map((w) => ({ value: String(w), label: `${w} bits` }))];
-const CUSTOM_BASES = Array.from({ length: 35 }, (_, i) => i + 2)
+const widthOptions = () => [{ value: "auto", label: "Fit the value" }, ...BIT_WIDTHS.map((w) => ({ value: String(w), label: `${w} ${t("bits")}` }))];
+const customBases = () => Array.from({ length: 35 }, (_, i) => i + 2)
   .filter((b) => ![2, 8, 10, 16].includes(b))
-  .map((b) => ({ value: String(b), label: `Base ${b}` }));
+  .map((b) => ({ value: String(b), label: `${t("Base")} ${b}` }));
 
 function BaseField({ label, value, placeholder, invalid, onChange }: { label: React.ReactNode; value: string; placeholder?: string; invalid?: boolean; onChange: (value: string) => void }) {
   const id = useId();
@@ -47,6 +49,7 @@ function BaseField({ label, value, placeholder, invalid, onChange }: { label: Re
 }
 
 export default function NumberBaseTool() {
+  useLocale();
   // Whichever field was typed in last is the source of truth; the others are derived from it.
   const [sourceBase, setSourceBase] = useToolState("base", 10);
   const [sourceText, setSourceText] = useToolState("text", "");
@@ -60,7 +63,7 @@ export default function NumberBaseTool() {
     try {
       return { value: parseInBase(sourceText, sourceBase), error: null };
     } catch (error) {
-      return { value: null, error: error instanceof BaseParseError ? error.message : "This is not a valid number in that base." };
+      return { value: null, error: error instanceof BaseParseError ? error : "This is not a valid number in that base." };
     }
   }, [sourceText, sourceBase]);
 
@@ -109,7 +112,7 @@ export default function NumberBaseTool() {
       >
         <div className="grid gap-x-4 gap-y-3 md:grid-cols-2">
           {FIELDS.map((field) => (
-            <BaseField key={field.base} label={`${field.label} (base ${field.base})`} value={shown(field.base, field.group)} placeholder={field.placeholder} invalid={field.base === sourceBase && !!parsed.error} onChange={edit(field.base)} />
+            <BaseField key={field.base} label={t("{label} (base {base})", { label: t(field.label), base: field.base })} value={shown(field.base, field.group)} placeholder={field.placeholder} invalid={field.base === sourceBase && !!parsed.error} onChange={edit(field.base)} />
           ))}
           <div className="md:col-span-2">
             <BaseField
@@ -119,7 +122,7 @@ export default function NumberBaseTool() {
                   <Choice label="Base" hideLabel value={customBase} onChange={(next) => {
                     if (sourceBase === custom) setSourceBase(Number(next));
                     setCustomBase(next);
-                  }} options={CUSTOM_BASES} className="h-7 min-w-24" />
+                  }} options={customBases()} className="h-7 min-w-24" />
                 </span>
               }
               value={shown(custom, 0)}
@@ -129,7 +132,7 @@ export default function NumberBaseTool() {
             />
           </div>
         </div>
-        {parsed.error ? <Notice tone="error" className="mt-3">{parsed.error}</Notice> : null}
+        {parsed.error ? <Notice tone="error" className="mt-3"><ValidationMessage error={parsed.error} /></Notice> : null}
         <Toolbar className="mt-3">
           <OptionSwitch label="Group digits" checked={grouped} onChange={setGrouped} />
           <OptionSwitch label="Uppercase letters" checked={uppercase} onChange={setUppercase} />
@@ -142,8 +145,8 @@ export default function NumberBaseTool() {
         <>
           <Panel
             title="Bits"
-            meta={`${view.setBits} of ${view.width} set · click a bit to flip it`}
-            actions={<Choice label="Width" value={widthChoice} onChange={setWidthChoice} options={WIDTH_OPTIONS} />}
+            meta={t("{count} of {width} set · click a bit to flip it", { count: view.setBits, width: view.width })}
+            actions={<Choice label="Width" value={widthChoice} onChange={setWidthChoice} options={widthOptions()} />}
           >
             {view.truncated ? (
               <Notice tone="warn" className="mb-3">
@@ -163,7 +166,7 @@ export default function NumberBaseTool() {
                             key={i}
                             type="button"
                             onClick={() => flip(fromLsb)}
-                            aria-label={`Bit ${fromLsb}, ${bit ? "set" : "clear"}`}
+                            aria-label={t("Bit {index}, {value}", { index: fromLsb, value: bit ? 1 : 0 })}
                             aria-pressed={bit === 1}
                             className={cn(
                               "flex h-7 w-5 items-center justify-center rounded-sm border font-mono text-xs outline-none transition-colors focus-visible:ring-3 focus-visible:ring-ring/50",
@@ -186,8 +189,8 @@ export default function NumberBaseTool() {
           </Panel>
 
           <ResultList>
-            <ResultRow label={`Unsigned ${view.width}-bit`} value={view.unsigned.toString()} />
-            <ResultRow label={`Signed ${view.width}-bit`} value={view.signed.toString()} hint="Two's complement" />
+            <ResultRow label={t("Unsigned {width}-bit", { width: view.width })} value={view.unsigned.toString()} />
+            <ResultRow label={t("Signed {width}-bit", { width: view.width })} value={view.signed.toString()} hint="Two's complement" />
             <ResultRow label="Bytes (big-endian)" value={view.bytes.map((b) => (uppercase ? b.toUpperCase() : b)).join(" ")} />
             <ResultRow label="Bytes (little-endian)" value={[...view.bytes].reverse().map((b) => (uppercase ? b.toUpperCase() : b)).join(" ")} />
             <ResultRow label="Bits needed" value={String(bitLength(value))} hint={value < 0n ? "Magnitude only; a sign bit comes on top." : undefined} />

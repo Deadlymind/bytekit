@@ -1,5 +1,6 @@
 "use client";
 
+import { useLocale } from "@/use-locale";
 import { createContext, useCallback, useContext, useEffect, useState, useSyncExternalStore } from "react";
 
 /**
@@ -160,6 +161,30 @@ export function useToolState<T>(key: string, initial: T, options: ToolStateOptio
     [slug, id, initial, secret],
   );
   return [value, set];
+}
+
+/**
+ * Only an explicit Sample action supplies an origin, including the mode at insertion.
+ * Older saved inputs have no origin and remain literal, even when equal to a sample.
+ * Editing or reusing output always detaches the example before the next locale change.
+ */
+export function useSampleInput<S extends string | object>(
+  key: string,
+  render: (origin: S, lang: string) => string,
+): [string, (text: string) => void, (origin: S) => void] {
+  const lang = useLocale();
+  const [raw, setRaw] = useToolState(key, "");
+  const [origin, setOrigin] = useToolState<S | null>(`${key}:sample`, null);
+
+  const edit = (text: string) => {
+    setRaw(text);
+    setOrigin(null);
+  };
+  const load = (source: S) => {
+    setRaw(render(source, lang));
+    setOrigin(source);
+  };
+  return [origin === null ? raw : render(origin, lang), edit, load];
 }
 
 /** False while rendering on the server and during hydration, true afterwards. */

@@ -1,11 +1,13 @@
 "use client";
 
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Notice, Panel, ResultList, ResultRow } from "@/components/kit/ui";
+import { Notice, Panel, ResultList, ResultRow, ValidationMessage } from "@/components/kit/ui";
 import { useToolState } from "@/components/kit/store";
 import { BITS, CLASSES, COMMON_MODES, ChmodParseError, SETGID, SETUID, STICKY, describeMode, hasBit, parseMode, setBit, toClauses, toOctal, toSymbolic } from "@/lib/bytekit/chmod";
 
@@ -18,18 +20,19 @@ const SPECIAL = [
 ];
 
 export default function ChmodTool() {
+  const lang = useLocale();
   const [mode, setMode] = useToolState("mode", 0o644);
   // What is being typed in the text box; null means "show the current mode".
   const [draft, setDraft] = useToolState<string | null>("draft", null);
   const [fileName, setFileName] = useToolState("file", "");
   const id = useId();
 
-  let draftError: string | null = null;
+  let draftError: Error | string | null = null;
   if (draft !== null && draft.trim() !== "") {
     try {
       parseMode(draft);
     } catch (error) {
-      draftError = error instanceof ChmodParseError ? error.message : "Not a mode ByteKit can read.";
+      draftError = error instanceof ChmodParseError ? error : "Not a mode ByteKit can read.";
     }
   }
 
@@ -39,7 +42,7 @@ export default function ChmodTool() {
   };
   const octal = toOctal(mode);
   const symbolic = toSymbolic(mode);
-  const info = describeMode(mode);
+  const info = describeMode(mode, lang === "en" ? undefined : (rights) => new Intl.ListFormat(lang).format(rights.map((right) => t(right[0].toUpperCase() + right.slice(1)))));
   const target = fileName.trim() === "" ? "file" : /[\s'"$`\\!*?&|;<>()]/.test(fileName) ? `'${fileName.replace(/'/g, "'\\''")}'` : fileName;
 
   return (
@@ -68,7 +71,7 @@ export default function ChmodTool() {
                   </th>
                   {BITS.map((bit) => (
                     <td key={bit} className="py-2 text-center">
-                      <Checkbox checked={hasBit(mode, who, bit)} onCheckedChange={(on) => update(setBit(mode, who, bit, on === true))} aria-label={`${CLASS_LABELS[who]}: ${BIT_LABELS[bit].toLowerCase()}`} />
+                      <Checkbox checked={hasBit(mode, who, bit)} onCheckedChange={(on) => update(setBit(mode, who, bit, on === true))} aria-label={`${t(CLASS_LABELS[who])}: ${t(BIT_LABELS[bit])}`} />
                     </td>
                   ))}
                   <td className="py-2 text-right font-mono">{toOctal(mode & 0o777)[index]}</td>
@@ -113,7 +116,7 @@ export default function ChmodTool() {
             aria-invalid={!!draftError || undefined}
             className="font-mono text-sm md:text-sm"
           />
-          {draftError ? <Notice tone="error" className="mt-3">{draftError}</Notice> : null}
+          {draftError ? <Notice tone="error" className="mt-3"><ValidationMessage error={draftError} /></Notice> : null}
           <Label htmlFor={`${id}-file`} className="mt-3 mb-1.5 text-xs font-medium text-muted-foreground">
             File name for the commands (optional)
           </Label>

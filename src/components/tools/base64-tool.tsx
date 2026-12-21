@@ -1,10 +1,13 @@
 "use client";
 
+import { byteCount, characters } from "@/lib/bytekit/display";
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { useEffect, useMemo, useState } from "react";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { Choice, CopyButton, DownloadButton, FileDrop, InputPanel, Notice, OptionSwitch, OutputPanel, Panel, Segmented, SwapButton, Toolbar, TwoPane, CodeArea } from "@/components/kit/ui";
-import { useToolState } from "@/components/kit/store";
-import { Base64Error, base64Decode, base64Encode, dataUrlMediaType, formatByteCount, looksLikeText, sniffFileType, toHex, utf8Decode, utf8Encode } from "@/lib/bytekit/bytes";
+import { Choice, CopyButton, DownloadButton, FileDrop, InputPanel, Notice, OptionSwitch, OutputPanel, Panel, Segmented, SwapButton, Toolbar, TwoPane, CodeArea, ValidationMessage } from "@/components/kit/ui";
+import { useSampleInput, useToolState } from "@/components/kit/store";
+import { Base64Error, base64Decode, base64Encode, dataUrlMediaType, looksLikeText, sniffFileType, toHex, utf8Decode, utf8Encode } from "@/lib/bytekit/bytes";
 import { SAMPLE_IMAGE } from "./sample-image";
 
 type Mode = "encode" | "decode";
@@ -45,7 +48,7 @@ function ImagePreview({ bytes, mime, alt }: { bytes: Uint8Array; mime: string; a
 
 function TextTab() {
   const [mode, setMode] = useToolState<Mode>("mode", "encode");
-  const [input, setInput] = useToolState("input", "");
+  const [input, setInput, loadSample] = useSampleInput<Mode>("input", (mode) => mode === "encode" ? t(SAMPLE_TEXT) : SAMPLE_IMAGE);
   const [urlSafe, setUrlSafe] = useToolState("urlSafe", false);
   const [padding, setPadding] = useToolState("padding", true);
   const [wrap, setWrap] = useToolState<Wrap>("wrap", "0");
@@ -60,7 +63,7 @@ function TextTab() {
       const bytes = base64Decode(input);
       return { output: "", error: null, bytes };
     } catch (error) {
-      return { output: "", error: error instanceof Base64Error ? error.message : "This is not valid Base64.", bytes: null };
+      return { output: "", error: error instanceof Base64Error ? error : "This is not valid Base64.", bytes: null };
     }
   }, [input, mode, urlSafe, padding, wrap]);
 
@@ -96,15 +99,15 @@ function TextTab() {
           onChange={setInput}
           invalid={!!result.error}
           placeholder={mode === "encode" ? "Type or paste text to encode…" : "Paste Base64 or a data: URL to decode…"}
-          meta={input ? formatByteCount(utf8Encode(input).length) : undefined}
-          onSample={() => setInput(mode === "encode" ? SAMPLE_TEXT : SAMPLE_IMAGE)}
+          meta={input ? byteCount(utf8Encode(input).length) : undefined}
+          onSample={() => loadSample(mode)}
         >
-          {result.error ? <Notice tone="error" className="mt-3">{result.error}</Notice> : null}
+          {result.error ? <Notice tone="error" className="mt-3"><ValidationMessage error={result.error} /></Notice> : null}
         </InputPanel>
         <OutputPanel
           title={mode === "encode" ? "Base64" : "Decoded"}
           value={output}
-          meta={mode === "encode" ? (output ? `${output.length.toLocaleString("en-US")} characters` : undefined) : decoded ? formatByteCount(decoded.bytes.length) : undefined}
+          meta={mode === "encode" ? (output ? characters(output.length) : undefined) : decoded ? byteCount(decoded.bytes.length) : undefined}
           placeholder={mode === "decode" && decoded && !decoded.isText ? "The decoded data is not text. See below." : undefined}
           actions={
             <>
@@ -128,7 +131,7 @@ function TextTab() {
           {decoded && !decoded.isText ? (
             <div className="mt-3 space-y-3">
               <Notice tone="info">
-                {decoded.sniffed ? `This decodes to a ${decoded.sniffed.label} (${decoded.sniffed.mime}).` : "This decodes to binary data, not text."} Use Download to save it.
+                {decoded.sniffed ? t("This decodes to a {type} ({mime}).", { type: t(decoded.sniffed.label), mime: decoded.sniffed.mime }) : "This decodes to binary data, not text."} Use Download to save it.
               </Notice>
               {decoded.sniffed?.image ? (
                 <ImagePreview bytes={decoded.bytes} mime={decoded.sniffed.mime} alt="Preview of the decoded image" />
@@ -152,8 +155,9 @@ function TextTab() {
 const MAX_FILE = 64 * 1024 * 1024;
 
 function FileTab() {
+  useLocale();
   const [file, setFile] = useState<{ name: string; type: string; bytes: Uint8Array } | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState<string | number | null>(null);
   const [busy, setBusy] = useState(false);
   const [urlSafe, setUrlSafe] = useToolState("fileUrlSafe", false);
   const [dataUrl, setDataUrl] = useToolState("fileDataUrl", false);
@@ -162,7 +166,7 @@ function FileTab() {
     setError(null);
     if (picked.size > MAX_FILE) {
       setFile(null);
-      setError(`That file is ${formatByteCount(picked.size)}. Files up to ${formatByteCount(MAX_FILE)} can be encoded here, because the result has to fit in memory as text.`);
+      setError(picked.size);
       return;
     }
     setBusy(true);
@@ -190,7 +194,7 @@ function FileTab() {
   return (
     <div className="space-y-4">
       <FileDrop onFile={onFile} busy={busy} hint="The file is read by your browser and encoded on your device. It is not uploaded." />
-      {error ? <Notice tone="error">{error}</Notice> : null}
+      {error ? <Notice tone="error">{typeof error === "number" ? t("File size {size} exceeds the {limit} limit.", { size: byteCount(error), limit: byteCount(MAX_FILE) }) : error}</Notice> : null}
       {file ? (
         <>
           <Toolbar>
@@ -199,7 +203,7 @@ function FileTab() {
           </Toolbar>
           <Panel
             title="Base64"
-            meta={`${file.name} · ${formatByteCount(file.bytes.length)} → ${encoded.length.toLocaleString("en-US")} characters`}
+            meta={<bdi translate="no">{file.name} · {byteCount(file.bytes.length)} → {characters(encoded.length)}</bdi>}
             actions={
               <>
                 <DownloadButton getData={() => encoded} fileName={`${file.name}.b64.txt`} />
@@ -209,7 +213,7 @@ function FileTab() {
           >
             <CodeArea readOnly value={shown} aria-label="Base64 of the file" className="bg-muted/40" />
             {encoded.length > 200_000 ? <p className="mt-2 text-xs text-muted-foreground">Showing the first 200,000 characters. Copy and Download give you all of it.</p> : null}
-            {sniffed?.image || mime.startsWith("image/") ? <ImagePreview bytes={file.bytes} mime={mime} alt={`Preview of ${file.name}`} /> : null}
+            {sniffed?.image || mime.startsWith("image/") ? <ImagePreview bytes={file.bytes} mime={mime} alt={t("Preview of {file}", { file: file.name })} /> : null}
           </Panel>
         </>
       ) : null}

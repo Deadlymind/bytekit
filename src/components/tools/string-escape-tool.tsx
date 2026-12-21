@@ -1,8 +1,9 @@
 "use client";
 
+import { t } from "@/i18n";
 import { useMemo } from "react";
-import { Choice, InputPanel, Notice, OptionSwitch, OutputPanel, Segmented, SwapButton, Toolbar, TwoPane } from "@/components/kit/ui";
-import { useToolState } from "@/components/kit/store";
+import { Choice, InputPanel, Notice, OptionSwitch, OutputPanel, Segmented, SwapButton, Toolbar, TwoPane, ValidationMessage } from "@/components/kit/ui";
+import { useSampleInput, useToolState } from "@/components/kit/store";
 import { ESCAPE_TARGETS, escapeString, unescapeString, type EscapeTarget } from "@/lib/bytekit/escape";
 
 type Mode = "escape" | "unescape";
@@ -15,7 +16,12 @@ export default function StringEscapeTool() {
   const [mode, setMode] = useToolState<Mode>("mode", "escape");
   const [target, setTarget] = useToolState<EscapeTarget>("target", "json");
   const [wrap, setWrap] = useToolState("wrap", true);
-  const [input, setInput] = useToolState("input", "");
+  const [input, setInput, loadSample] = useSampleInput<{ mode: Mode; target: EscapeTarget }>("input", ({ mode, target }, lang) => {
+    // cmd.exe cannot escape a line break, so its sample is a single line.
+    const example = lang === "en" ? SAMPLE : t('She said "it\'s 5 o\'clock" & left.') + "\n" + t("Path") + ": C:\\temp\\new\t" + t("Cost") + ": '$HOME' `100%`";
+    const sample = target === "cmd" ? example.replace(/\r?\n/g, " ") : example;
+    return mode === "escape" ? sample : escapeString(sample, target, true);
+  });
 
   const info = ESCAPE_TARGETS.find((t) => t.id === target)!;
   const result = useMemo(() => {
@@ -23,7 +29,7 @@ export default function StringEscapeTool() {
     try {
       return { text: mode === "escape" ? escapeString(input, target, wrap) : unescapeString(input, target), error: null };
     } catch (error) {
-      return { text: "", error: error instanceof Error ? error.message : "Could not convert this text." };
+      return { text: "", error: error instanceof Error ? error : "Could not convert this text." };
     }
   }, [mode, target, wrap, input]);
 
@@ -35,7 +41,7 @@ export default function StringEscapeTool() {
         {mode === "escape" && target !== "cmd" ? <OptionSwitch label="Include the quotes" checked={wrap} onChange={setWrap} /> : null}
       </Toolbar>
       <p className="text-sm text-muted-foreground">
-        <span className="font-medium text-foreground">{info.group}:</span> {info.hint}
+        <span className="font-medium text-foreground">{t(info.group)}:</span> {info.hint}
       </p>
       <TwoPane>
         <InputPanel
@@ -44,13 +50,9 @@ export default function StringEscapeTool() {
           onChange={setInput}
           invalid={!!result.error}
           placeholder={mode === "escape" ? "Type or paste the text exactly as it should end up…" : "Paste an escaped string, with or without its quotes…"}
-          onSample={() => {
-            // cmd.exe cannot escape a line break, so its sample is a single line.
-            const sample = target === "cmd" ? SAMPLE.replace(/\r?\n/g, " ") : SAMPLE;
-            setInput(mode === "escape" ? sample : escapeString(sample, target, true));
-          }}
+          onSample={() => loadSample({ mode, target })}
         >
-          {result.error ? <Notice tone="error" className="mt-3">{result.error}</Notice> : null}
+          {result.error ? <Notice tone="error" className="mt-3"><ValidationMessage error={result.error} /></Notice> : null}
         </InputPanel>
         <OutputPanel
           title={mode === "escape" ? "Escaped" : "Raw text"}

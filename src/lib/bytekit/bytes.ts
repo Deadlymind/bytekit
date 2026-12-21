@@ -1,3 +1,4 @@
+import { InputError } from "./input-error";
 /** Byte helpers shared by the encoders, hashes and decoders. Pure functions, no DOM. */
 
 const encoder = new TextEncoder();
@@ -87,7 +88,7 @@ const B64_LOOKUP = (() => {
   return table;
 })();
 
-export class Base64Error extends Error {}
+export class Base64Error extends InputError {}
 
 /**
  * Decodes standard or URL-safe Base64 (the two alphabets may even be mixed). Whitespace is ignored and
@@ -111,7 +112,7 @@ export function base64Decode(input: string): Uint8Array {
   for (let i = 0; i < text.length; i++) {
     const code = text.charCodeAt(i);
     const value = code < 128 ? B64_LOOKUP[code] : -1;
-    if (value < 0) throw new Base64Error(`"${text[i]}" at position ${i + 1} is not a Base64 character.`);
+    if (value < 0) throw new Base64Error("\"{char}\" at position {position} is not a Base64 character.", { char: text[i], position: i + 1 });
     buffer = (buffer << 6) | value;
     bits += 6;
     if (bits >= 8) {

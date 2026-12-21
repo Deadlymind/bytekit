@@ -1,3 +1,4 @@
+import { InputError } from "./input-error";
 /** Unix timestamps, ISO 8601 and time zones. Zone maths goes through `Intl`, so it follows the browser's tz database. */
 
 export type TimeUnit = "s" | "ms" | "us" | "ns";
@@ -27,7 +28,7 @@ export interface ParsedTime {
   exact?: bigint;
 }
 
-export class TimeParseError extends Error {}
+export class TimeParseError extends InputError {}
 
 const MAX_MS = 8.64e15;
 
@@ -69,7 +70,7 @@ export function parseTime(input: string, unit: TimeUnit | "auto" = "auto", assum
     const [year, month, day] = [Number(ymd[1]), Number(ymd[2]), Number(ymd[3])];
     const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
     const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
-    if (days === undefined || day < 1 || day > days) throw new TimeParseError(`${ymd[0]} is not a day that exists.`);
+    if (days === undefined || day < 1 || day > days) throw new TimeParseError("{date} is not a day that exists.", { date: ymd[0] });
   }
   let ms = Date.parse(candidate);
   // "14 Nov 2023 22:13" has no zone, so the engine reads it as local time. Honour "read as UTC" for it too.
@@ -229,7 +230,7 @@ const RELATIVE_STEPS: [number, Intl.RelativeTimeFormatUnit][] = [
 /** "3 hours ago", "in 2 days", "now". */
 export function relativeTime(ms: number, now: number, locale = "en"): string {
   let value = (ms - now) / 1000;
-  if (Math.abs(value) < 1) return "now";
+  if (Math.abs(value) < 1) return locale === "en" ? "now" : new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(0, "second");
   const formatter = new Intl.RelativeTimeFormat(locale, { numeric: "always" });
   for (const [size, unit] of RELATIVE_STEPS) {
     if (Math.abs(value) < size) return formatter.format(Math.trunc(value), unit);

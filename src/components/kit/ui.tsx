@@ -1,5 +1,8 @@
 "use client";
 
+import { InputError } from "@/lib/bytekit/input-error";
+import { useLocale } from "@/use-locale";
+import { t } from "@/i18n";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { AlertTriangle, ArrowDownUp, Check, CircleAlert, CircleCheck, Copy, Download, Eraser, FileUp, Info, Sparkles } from "lucide-react";
 import { toast } from "sonner";
@@ -51,13 +54,17 @@ export function CopyButton({
   className?: string;
   variant?: "ghost" | "outline" | "secondary";
 }) {
+  useLocale();
+  const action = label.startsWith("Copy ") && t(label) === label
+    ? t("Copy {label}", { label: t(label.slice(5)) })
+    : t(label);
   const [copied, setCopied] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const disabled = value === "";
   const onClick = async () => {
     const ok = await copyText(value);
     if (!ok) {
-      toast.error("Could not copy. Select the text and copy it by hand.");
+      toast.error(t("Could not copy. Select the text and copy it by hand."));
       return;
     }
     setCopied(true);
@@ -69,18 +76,18 @@ export function CopyButton({
     return (
       <Button type="button" variant={variant} size="sm" onClick={onClick} disabled={disabled} className={className}>
         {icon}
-        <span aria-live="polite">{copied ? "Copied" : label}</span>
+        <span aria-live="polite">{copied ? t("Copied") : action}</span>
       </Button>
     );
   }
   return (
     <Tooltip>
       <TooltipTrigger asChild>
-        <Button type="button" variant={variant} size="icon-sm" onClick={onClick} disabled={disabled} aria-label={copied ? "Copied" : label} className={className}>
+        <Button type="button" variant={variant} size="icon-sm" onClick={onClick} disabled={disabled} aria-label={copied ? t("Copied") : action} className={className}>
           {icon}
         </Button>
       </TooltipTrigger>
-      <TooltipContent>{copied ? "Copied" : label}</TooltipContent>
+      <TooltipContent>{copied ? t("Copied") : action}</TooltipContent>
     </Tooltip>
   );
 }
@@ -142,8 +149,8 @@ export function Panel({
         ) : (
           <h2 className="font-mono text-xs font-semibold tracking-wide text-muted-foreground uppercase">{title}</h2>
         )}
-        {meta ? <span className="tabular text-xs text-muted-foreground">{meta}</span> : null}
-        <div className="ml-auto flex flex-wrap items-center gap-0.5">{actions}</div>
+        {meta ? <span className="tabular max-w-full text-xs text-muted-foreground [overflow-wrap:anywhere]">{meta}</span> : null}
+        <div className="ms-auto flex flex-wrap items-center gap-0.5">{actions}</div>
       </header>
       <div className="flex min-w-0 flex-1 flex-col p-3">{children}</div>
     </section>
@@ -153,6 +160,7 @@ export function Panel({
 export function CodeArea({ className, invalid, ...props }: React.ComponentProps<typeof Textarea> & { invalid?: boolean }) {
   return (
     <Textarea
+      dir="auto"
       spellCheck={false}
       autoCapitalize="off"
       autoCorrect="off"
@@ -210,7 +218,8 @@ export function InputPanel({
         </>
       }
     >
-      <CodeArea id={id} value={value} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} invalid={invalid} rows={rows} className={areaClassName} />
+      {/* Pasting identical text may not fire change. Detach sample ownership on paste too. */}
+      <CodeArea id={id} value={value} onPaste={() => onChange(value)} onChange={(e) => onChange(e.target.value)} placeholder={placeholder} invalid={invalid} rows={rows} className={areaClassName} />
       {children}
     </Panel>
   );
@@ -281,11 +290,27 @@ export function Notice({ tone = "info", children, className }: { tone?: Tone; ch
   );
 }
 
+/** Keep user-supplied values separate from the translation key, including on locale switches. */
+export function ValidationMessage({ error }: { error: Error | string }) {
+  const lang = useLocale();
+  if (!(error instanceof InputError)) return <span translate="no">{t(typeof error === "string" ? error : error.message)}</span>;
+  const values = { ...error.values };
+  if (typeof values.field === "string") values.field = t(values.field);
+  if (typeof values.where === "string") values.where = t(values.where);
+  if (lang !== "en" && error.key === "Not valid JSON: {detail}") {
+    const position = /position (\d+)/i.exec(String(values.detail));
+    values.detail = t("parse error") + (position ? ` (${position[1]})` : "");
+  }
+  if (error.detail) values.detail = `: ${t(error.detail.key, error.detail.values)}`;
+  if (lang !== "en" && typeof values.part === "string") values.part = t(values.part[0].toUpperCase() + values.part.slice(1));
+  return <span translate="no">{t(error.key, values)}</span>;
+}
+
 /** A labelled value with its own copy button, for lists of results. */
 export function ResultRow({ label, value, hint, mono = true, tone, children }: { label: ReactNode; value: string; hint?: ReactNode; mono?: boolean; tone?: Tone; children?: ReactNode }) {
   return (
     <div className="flex items-start gap-3 border-b px-3 py-2 last:border-b-0">
-      <div className="w-28 shrink-0 pt-0.5 text-xs font-medium text-muted-foreground sm:w-36">{label}</div>
+      <div className="w-28 shrink-0 pt-0.5 [overflow-wrap:anywhere] text-xs font-medium text-muted-foreground sm:w-36">{label}</div>
       <div className="min-w-0 flex-1">
         <div
           className={cn(
@@ -300,7 +325,7 @@ export function ResultRow({ label, value, hint, mono = true, tone, children }: {
         </div>
         {hint ? <div className="mt-0.5 text-xs text-muted-foreground">{hint}</div> : null}
       </div>
-      <CopyButton value={value} label={`Copy ${typeof label === "string" ? label.toLowerCase() : "value"}`} className="-my-0.5 shrink-0" />
+      <CopyButton value={value} label={`Copy ${typeof label === "string" ? label : "value"}`} className="-my-0.5 shrink-0" />
     </div>
   );
 }

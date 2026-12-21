@@ -1,10 +1,12 @@
 "use client";
 
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { useId, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ActionButton, Choice, CopyButton, Notice, OptionSwitch, Panel, ResultList, ResultRow, Toolbar } from "@/components/kit/ui";
+import { ActionButton, Choice, CopyButton, Notice, OptionSwitch, Panel, ResultList, ResultRow, Toolbar, ValidationMessage } from "@/components/kit/ui";
 import { useClientReady, useNow, useToolState } from "@/components/kit/store";
 import {
   COMMON_TIME_ZONES,
@@ -43,12 +45,13 @@ function NowCell({ label, value }: { label: string; value: string }) {
         <div className="text-xs text-muted-foreground">{label}</div>
         <div className="tabular truncate font-mono text-sm">{value || "…"}</div>
       </div>
-      <CopyButton value={value} label={`Copy ${label.toLowerCase()}`} />
+      <CopyButton value={value} label={`Copy ${label}`} />
     </div>
   );
 }
 
 export default function TimestampTool() {
+  const lang = useLocale();
   const [input, setInput] = useToolState("input", "");
   const [unit, setUnit] = useToolState<UnitChoice>("unit", "auto");
   const [zoneChoice, setZoneChoice] = useToolState("zone", "local");
@@ -60,20 +63,17 @@ export default function TimestampTool() {
 
   const localZone = ready ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC";
   const zone = zoneChoice === "local" ? localZone : zoneChoice;
-  const zoneOptions = useMemo(
-    () => [
-      { value: "local", label: `Your time zone (${localZone})` },
-      ...COMMON_TIME_ZONES.map((z) => ({ value: z, label: z.replace(/_/g, " ") })),
-    ],
-    [localZone],
-  );
+  const zoneOptions = [
+    { value: "local", label: t("Your time zone ({zone})", { zone: localZone }) },
+    ...COMMON_TIME_ZONES.map((z) => ({ value: z, label: z.replace(/_/g, " ") })),
+  ];
 
   const parsed = useMemo(() => {
     if (input.trim() === "") return { time: null, error: null as string | null };
     try {
       return { time: parseTime(input, unit, assumeUtc), error: null };
     } catch (error) {
-      return { time: null, error: error instanceof TimeParseError ? error.message : "This is not a timestamp or a date." };
+      return { time: null, error: error instanceof TimeParseError ? error : "This is not a timestamp or a date." };
     }
   }, [input, unit, assumeUtc]);
 
@@ -149,7 +149,7 @@ export default function TimestampTool() {
             className="h-8 rounded-md border bg-background px-2 font-mono text-[13px] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 dark:[color-scheme:dark]"
           />
         </div>
-        {parsed.error ? <Notice tone="error" className="mt-3">{parsed.error}</Notice> : null}
+        {parsed.error ? <Notice tone="error" className="mt-3"><ValidationMessage error={parsed.error} /></Notice> : null}
         {time?.kind === "unix" && time.guessed && time.unit ? (
           <p className="mt-3 text-xs text-muted-foreground">
             Read as {TIME_UNIT_LABELS[time.unit]}, judging by the number of digits. Pick a unit above if that is wrong.
@@ -159,18 +159,18 @@ export default function TimestampTool() {
 
       {ms !== null && facts ? (
         <ResultList>
-          <ResultRow label="Relative" value={now ? relativeTime(ms, now) : ""} mono={false} />
+          <ResultRow label="Relative" value={now ? relativeTime(ms, now, lang) : ""} mono={false} />
           <ResultRow label="Unix seconds" value={toUnit(ms, "s")} />
           <ResultRow label="Unix milliseconds" value={toUnit(ms, "ms")} />
-          {outUnit === "us" || outUnit === "ns" ? <ResultRow label={`Unix ${TIME_UNIT_LABELS[outUnit]}`} value={time?.exact !== undefined ? time.exact.toString() : toUnit(ms, outUnit)} /> : null}
+          {outUnit === "us" || outUnit === "ns" ? <ResultRow label={`Unix ${t(TIME_UNIT_LABELS[outUnit])}`} value={time?.exact !== undefined ? time.exact.toString() : toUnit(ms, outUnit)} /> : null}
           <ResultRow label="ISO 8601 (UTC)" value={isoInZone(ms, "UTC")} />
-          <ResultRow label={`ISO 8601 (${zone})`} value={isoInZone(ms, zone)} hint={`UTC${formatOffset(offset)} at that moment`} />
-          <ResultRow label={`In ${zone}`} value={humanInZone(ms, zone)} mono={false} />
-          <ResultRow label="In UTC" value={humanInZone(ms, "UTC")} mono={false} />
+          <ResultRow label={`ISO 8601 (${zone})`} value={isoInZone(ms, zone)} hint={t("UTC{offset} at that moment", { offset: formatOffset(offset) })} />
+          <ResultRow label={t("In {zone}", { zone })} value={humanInZone(ms, zone, lang === "en" ? "en-GB" : lang)} mono={false} />
+          <ResultRow label="In UTC" value={humanInZone(ms, "UTC", lang === "en" ? "en-GB" : lang)} mono={false} />
           <ResultRow label="HTTP date (RFC 9110)" value={httpDate(ms)} />
           <ResultRow
             label="Calendar"
-            value={`${facts.weekday}, day ${facts.dayOfYear} of the year, ISO week ${facts.isoWeekYear}-W${String(facts.isoWeek).padStart(2, "0")}, Q${facts.quarter}`}
+            value={t("{weekday}, day {day} of the year, ISO week {week}, Q{quarter}", { weekday: new Intl.DateTimeFormat(lang, { timeZone: zone, weekday: "long" }).format(ms), day: facts.dayOfYear, week: `${facts.isoWeekYear}-W${String(facts.isoWeek).padStart(2, "0")}`, quarter: facts.quarter })}
             mono={false}
             hint={facts.leapYear ? "A leap year." : "Not a leap year."}
           />

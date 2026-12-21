@@ -1,5 +1,7 @@
 "use client";
 
+import { useLocale } from "@/use-locale";
+import { t } from "@/i18n";
 import { useId, useMemo } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -28,14 +30,15 @@ const CLASS_COLOURS: Record<number, string> = {
 };
 
 export default function HttpStatusTool() {
+  const lang = useLocale();
   const [query, setQuery] = useToolState("query", "");
   const [filter, setFilter] = useToolState<ClassFilter>("class", "all");
   const id = useId();
 
   const results = useMemo(() => {
-    const found = searchStatuses(query);
+    const found = searchStatuses(query, lang === "en" ? undefined : t);
     return filter === "all" ? found : found.filter((s) => Math.floor(s.code / 100) === Number(filter));
-  }, [query, filter]);
+  }, [query, filter, lang]);
 
   const groups = useMemo(() => {
     const byClass = new Map<number, typeof results>();
@@ -58,7 +61,7 @@ export default function HttpStatusTool() {
         </div>
         <Segmented label="Status class" value={filter} onChange={setFilter} options={CLASS_OPTIONS} />
         <span className="text-xs text-muted-foreground" aria-live="polite">
-          {results.length} of {HTTP_STATUSES.length} codes
+          {t("{count} of {total} codes", { count: results.length, total: HTTP_STATUSES.length })}
         </span>
       </div>
 
@@ -78,7 +81,7 @@ export default function HttpStatusTool() {
                 <span className={cn("tabular w-10 shrink-0 pt-0.5 font-mono text-base font-semibold", CLASS_COLOURS[statusClass])}>{status.code}</span>
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                    <h3 className="text-sm font-semibold">{status.name}</h3>
+                    <h3 className="text-sm font-semibold" translate="no">{status.name}</h3>
                     {status.unofficial ? <Badge>rare or unofficial</Badge> : null}
                     <span className="text-xs text-muted-foreground">{status.spec}</span>
                   </div>

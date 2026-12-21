@@ -1,10 +1,12 @@
 "use client";
 
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { useId, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { ActionButton, Badge, CodeArea, CopyButton, DownloadButton, FileDrop, Notice, Panel, ResultList, ResultRow } from "@/components/kit/ui";
-import { useToolState } from "@/components/kit/store";
-import { formatByteCount } from "@/lib/bytekit/bytes";
+import { useSampleInput } from "@/components/kit/store";
+import { byteCount, characters } from "@/lib/bytekit/display";
 import {
   ENCODING_LABELS,
   LINE_ENDING_LABELS,
@@ -36,10 +38,13 @@ interface FileInfo {
 }
 
 export default function TextInspectorTool() {
+  const lang = useLocale();
   // The exact characters being inspected, carriage returns included.
-  const [text, setText] = useToolState("text", "");
+  const [text, setText, loadSample] = useSampleInput<"inspector">("text", (_, lang) =>
+    lang === "en" ? SAMPLE : `\uFEFF${t("Name")},${t("Price")}\r\n${t("Dessert & coffee").replace(/ /g, "\u00a0")},3.50  \r\n${t("Zero-width space")}\u200b,1\n\t${t("Indentation")}\t${t("Tab")}\r\n  “${t("Hello, world!")}”\r\n${t("No final newline")}`,
+  );
   const [file, setFile] = useState<FileInfo | null>(null);
-  const [fileError, setFileError] = useState<string | null>(null);
+  const [fileError, setFileError] = useState<string | File | null>(null);
   const [busy, setBusy] = useState(false);
   const id = useId();
 
@@ -69,7 +74,7 @@ export default function TextInspectorTool() {
   const openFile = async (picked: File) => {
     setFileError(null);
     if (picked.size > MAX_FILE) {
-      setFileError(`${picked.name} is ${formatByteCount(picked.size)}. The inspector takes files up to ${formatByteCount(MAX_FILE)}.`);
+      setFileError(picked);
       return;
     }
     setBusy(true);
@@ -88,8 +93,8 @@ export default function TextInspectorTool() {
   const counts = [report.lf ? `${report.lf} LF` : "", report.crlf ? `${report.crlf} CRLF` : "", report.cr ? `${report.cr} CR` : ""].filter(Boolean).join(", ");
   const indent =
     report.tabIndentedLines + report.spaceIndentedLines + report.mixedIndentLines === 0
-      ? "No indented lines"
-      : [report.tabIndentedLines ? `${report.tabIndentedLines} with tabs` : "", report.spaceIndentedLines ? `${report.spaceIndentedLines} with spaces` : "", report.mixedIndentLines ? `${report.mixedIndentLines} mixing both` : ""].filter(Boolean).join(", ");
+      ? t("No indented lines")
+      : [report.tabIndentedLines ? t("{count} with tabs", { count: report.tabIndentedLines }) : "", report.spaceIndentedLines ? t("{count} with spaces", { count: report.spaceIndentedLines }) : "", report.mixedIndentLines ? t("{count} mixing both", { count: report.mixedIndentLines }) : ""].filter(Boolean).join(", ");
   const hiddenTotal = report.hidden.reduce((sum, h) => sum + h.count, 0);
   const convert = (to: LineEnding) => replace(convertLineEndings(text, to));
 
@@ -106,7 +111,8 @@ export default function TextInspectorTool() {
                 icon="sample"
                 onClick={() => {
                   setFile(null);
-                  replace(SAMPLE);
+                  setFileError(null);
+                  loadSample("inspector");
                 }}
               >
                 Sample
@@ -133,6 +139,7 @@ export default function TextInspectorTool() {
               const area = e.currentTarget;
               const wholeBox = area.value === "" || (area.selectionStart === 0 && area.selectionEnd === area.value.length);
               const pasted = e.clipboardData.getData("text/plain");
+              if (!wholeBox) setText(text);
               if (wholeBox && pasted !== "") {
                 e.preventDefault();
                 setFile(null);
@@ -146,7 +153,7 @@ export default function TextInspectorTool() {
         </Panel>
         <div className="space-y-3">
           <FileDrop onFile={(picked) => void openFile(picked)} busy={busy} hint="Read on your device, up to 5 MB. Nothing is uploaded." />
-          {fileError ? <Notice tone="error">{fileError}</Notice> : null}
+          {fileError ? <Notice tone="error">{typeof fileError === "string" ? fileError : <bdi translate="no">{fileError.name} · {t("File size {size} exceeds the {limit} limit.", { size: byteCount(fileError.size), limit: byteCount(MAX_FILE) })}</bdi>}</Notice> : null}
         </div>
       </div>
 
@@ -157,30 +164,30 @@ export default function TextInspectorTool() {
           {report.lineEnding === "mixed" ? <Notice tone="warn">Line endings are mixed ({counts}). Version control and some parsers treat that as a change on every line.</Notice> : null}
           {hiddenTotal > 0 ? (
             <Notice tone="warn">
-              {hiddenTotal} hidden or unusual {hiddenTotal === 1 ? "character" : "characters"} found. They are highlighted below.
+              {t("Hidden or unusual characters highlighted below: {count}.", { count: hiddenTotal })}
             </Notice>
           ) : null}
 
           <ResultList>
-            {file ? <ResultRow label="Encoding" value={ENCODING_LABELS[file.info.encoding]} mono={false} hint={file.info.confidence === "certain" ? "Certain." : file.info.confidence === "likely" ? "Very likely, judging by the bytes." : "A guess: single-byte encodings cannot be told apart reliably."} /> : null}
+            {file ? <ResultRow label="Encoding" value={t(ENCODING_LABELS[file.info.encoding])} mono={false} hint={file.info.confidence === "certain" ? "Certain." : file.info.confidence === "likely" ? "Very likely, judging by the bytes." : "A guess: single-byte encodings cannot be told apart reliably."} /> : null}
             <ResultRow
               label="Byte order mark"
-              value={report.hasBom ? (file?.info.bom ? `${file.info.bom.name} (${file.info.bom.bytes})` : "Yes (U+FEFF at the start)") : "None"}
+              value={report.hasBom ? (file?.info.bom ? `${file.info.bom.name} (${file.info.bom.bytes})` : t("Yes (U+FEFF at the start)")) : t("None")}
               mono={false}
               tone={report.hasBom ? "warn" : undefined}
               hint={report.hasBom ? "A BOM is invisible but breaks shebang lines, JSON parsers and CSV headers." : undefined}
             />
-            <ResultRow label="Line endings" value={lineEndingText} mono={false} tone={report.lineEnding === "mixed" ? "warn" : undefined} hint={counts || undefined} />
-            <ResultRow label="Final newline" value={report.endsWithNewline ? "Yes" : "No"} mono={false} hint={report.endsWithNewline ? undefined : "POSIX tools expect the last line to end with a line break."} />
-            <ResultRow label="Size" value={`${report.characters.toLocaleString("en-US")} ${report.characters === 1 ? "character" : "characters"}, ${formatByteCount(file ? file.info.size : report.utf8Bytes)}${file ? " on disk" : " as UTF-8"}`} mono={false} />
-            <ResultRow label="Lines" value={`${report.lines.toLocaleString("en-US")} (longest: ${report.longestLine.toLocaleString("en-US")} ${report.longestLine === 1 ? "character" : "characters"})`} mono={false} />
+            <ResultRow label="Line endings" value={t(lineEndingText)} mono={false} tone={report.lineEnding === "mixed" ? "warn" : undefined} hint={counts || undefined} />
+            <ResultRow label="Final newline" value={t(report.endsWithNewline ? "Yes" : "No")} mono={false} hint={report.endsWithNewline ? undefined : "POSIX tools expect the last line to end with a line break."} />
+            <ResultRow label="Size" value={`${characters(report.characters)}, ${byteCount(file ? file.info.size : report.utf8Bytes)} ${t(file ? "on disk" : "as UTF-8")}`} mono={false} />
+            <ResultRow label="Lines" value={t("{lines} (longest: {length})", { lines: report.lines.toLocaleString(lang), length: characters(report.longestLine) })} mono={false} />
             <ResultRow label="Indentation" value={indent} mono={false} tone={report.mixedIndentLines > 0 || (report.tabIndentedLines > 0 && report.spaceIndentedLines > 0) ? "warn" : undefined} />
-            <ResultRow label="Trailing whitespace" value={report.trailingWhitespaceLines === 0 ? "None" : `On ${report.trailingWhitespaceLines} ${report.trailingWhitespaceLines === 1 ? "line" : "lines"}`} mono={false} tone={report.trailingWhitespaceLines > 0 ? "warn" : undefined} />
-            <ResultRow label="Non-ASCII characters" value={report.nonAscii.toLocaleString("en-US")} mono={false} />
+            <ResultRow label="Trailing whitespace" value={report.trailingWhitespaceLines === 0 ? t("None") : t("Affected lines: {count}", { count: report.trailingWhitespaceLines })} mono={false} tone={report.trailingWhitespaceLines > 0 ? "warn" : undefined} />
+            <ResultRow label="Non-ASCII characters" value={report.nonAscii.toLocaleString(lang)} mono={false} />
           </ResultList>
 
           {report.hidden.length > 0 ? (
-            <Panel title="Hidden and unusual characters" meta={`${report.hidden.length} ${report.hidden.length === 1 ? "kind" : "kinds"}`}>
+            <Panel title="Hidden and unusual characters" meta={t("Kinds: {count}", { count: report.hidden.length })}>
               <div className="-m-3 overflow-x-auto">
                 <table className="w-full min-w-[30rem] text-left text-sm">
                   <thead className="border-b text-xs text-muted-foreground">
@@ -198,7 +205,7 @@ export default function TextInspectorTool() {
                         <td className="px-3 py-1.5">{hidden.name}</td>
                         <td className="tabular px-3 py-1.5 text-right font-mono text-[13px]">{hidden.count}</td>
                         <td className="px-3 py-1.5 text-muted-foreground">
-                          line {hidden.line}, column {hidden.column}
+                          {t("line {line}, column {column}", { line: hidden.line, column: hidden.column })}
                         </td>
                       </tr>
                     ))}
@@ -228,7 +235,7 @@ export default function TextInspectorTool() {
                       token.type === "text" ? (
                         token.value
                       ) : (
-                        <span key={i} title={token.title} className={cn("select-none", MARK_STYLES[token.kind])}>
+                        <span key={i} title={token.title.replace(/^(U\+[0-9A-F]+ )?(.+)$/, (_, prefix, label) => (prefix ?? "") + t(label))} className={cn("select-none", MARK_STYLES[token.kind])}>
                           {token.label}
                         </span>
                       ),

@@ -229,7 +229,9 @@ function isoOrNull(ms: number): string {
   return Number.isNaN(date.getTime()) ? "out of range" : date.toISOString();
 }
 
-function inspectUuid(bytes: Uint8Array): IdInspection {
+type TranslateId = (key: string, args?: Record<string, string | number>) => string;
+
+function inspectUuid(bytes: Uint8Array, translate?: TranslateId): IdInspection {
   const canonical = formatUuid(bytes);
   const hex = toHex(bytes);
   const fields: IdField[] = [];
@@ -248,7 +250,11 @@ function inspectUuid(bytes: Uint8Array): IdInspection {
   const rfc = (variantBits & 0b1100) === 0b1000;
   const version = rfc ? bytes[6] >> 4 : null;
   let timestamp: number | null = null;
-  let summary = rfc ? (VERSION_NAMES[version!] ?? `Version ${version}: not defined by the RFC`) : `Not an RFC UUID: ${variant}`;
+  let summary = translate
+    ? version !== null
+      ? (VERSION_NAMES[version] ? translate(VERSION_NAMES[version]) : translate("Version {version}: not defined by the RFC", { version }))
+      : translate("Not an RFC UUID: {variant}", { variant: translate(variant) })
+    : rfc ? (VERSION_NAMES[version!] ?? `Version ${version}: not defined by the RFC`) : `Not an RFC UUID: ${variant}`;
   if (rfc && (version === 1 || version === 6)) {
     const big = (i: number) => BigInt(bytes[i]);
     let ticks: bigint;
@@ -267,7 +273,7 @@ function inspectUuid(bytes: Uint8Array): IdInspection {
     fields.push({ label: "Timestamp", value: isoOrNull(timestamp) });
     fields.push({ label: "100 ns ticks since 1582-10-15", value: ticks.toString() });
     fields.push({ label: "Clock sequence", value: String(clockSeq) });
-    fields.push({ label: "Node", value: `${node}${bytes[10] & 1 ? " (random, multicast bit set)" : " (may be a MAC address)"}` });
+    fields.push({ label: "Node", value: node + " " + (translate ?? String)(bytes[10] & 1 ? "(random, multicast bit set)" : "(may be a MAC address)") });
   } else if (rfc && version === 7) {
     timestamp = bytes[0] * 2 ** 40 + bytes[1] * 2 ** 32 + bytes[2] * 2 ** 24 + bytes[3] * 2 ** 16 + bytes[4] * 2 ** 8 + bytes[5];
     fields.push({ label: "Timestamp", value: isoOrNull(timestamp) });
@@ -275,9 +281,9 @@ function inspectUuid(bytes: Uint8Array): IdInspection {
     fields.push({ label: "Random bits", value: "74 (12 after the version, 62 after the variant)" });
   } else if (rfc && version === 4) {
     fields.push({ label: "Random bits", value: "122" });
-    summary += ". It carries no timestamp.";
+    summary += translate ? translate(". It carries no timestamp.") : ". It carries no timestamp.";
   } else if (rfc && (version === 3 || version === 5)) {
-    fields.push({ label: "Derived from", value: `A namespace UUID and a name, hashed with ${version === 3 ? "MD5" : "SHA-1"}. The same input always gives the same UUID.` });
+    fields.push({ label: "Derived from", value: translate ? translate("A namespace UUID and a name, hashed with {hash}. The same input always gives the same UUID.", { hash: version === 3 ? "MD5" : "SHA-1" }) : `A namespace UUID and a name, hashed with ${version === 3 ? "MD5" : "SHA-1"}. The same input always gives the same UUID.` });
   }
   fields.unshift({ label: "Variant", value: variant });
   fields.push({ label: "Hex", value: hex });
@@ -311,8 +317,8 @@ function inspectUlid(text: string): IdInspection | null {
 }
 
 /** Works out what an ID is and what it contains. Returns null if it is neither a UUID nor a ULID. */
-export function inspectId(input: string): IdInspection | null {
+export function inspectId(input: string, translate?: TranslateId): IdInspection | null {
   const bytes = parseUuid(input);
-  if (bytes) return inspectUuid(bytes);
+  if (bytes) return inspectUuid(bytes, translate);
   return inspectUlid(input);
 }

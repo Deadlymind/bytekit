@@ -1,16 +1,24 @@
 "use client";
 
+import { t } from "@/i18n";
+import { durationWords } from "@/lib/bytekit/display";
+import { useLocale } from "@/use-locale";
 import { useId, useMemo } from "react";
 import { Input } from "@/components/ui/input";
-import { ActionButton, Choice, CopyButton, Notice, Panel, ResultList, ResultRow, Toolbar } from "@/components/kit/ui";
-import { useToolState } from "@/components/kit/store";
-import { DURATION_UNITS, UnitParseError, clockDuration, compactDuration, convertDuration, humanDuration, isoDuration, parseDuration } from "@/lib/bytekit/units";
+import { ActionButton, Choice, CopyButton, Notice, Panel, ResultList, ResultRow, Toolbar, ValidationMessage } from "@/components/kit/ui";
+import { useSampleInput, useToolState } from "@/components/kit/store";
+import { DURATION_UNITS, UnitParseError, clockDuration, compactDuration, convertDuration, isoDuration, parseDuration } from "@/lib/bytekit/units";
 
 const UNIT_OPTIONS = DURATION_UNITS.map((u) => ({ value: u.id, label: u.label }));
-const SAMPLES = ["1d 2h 30m", "90 minutes", "PT1H30M", "1:23:45", "86400", "250ms"];
+const SAMPLES = ["1d 2h 30m", "90 minutes", "PT1H30M", "1:23:45", "86400", "250ms"] as const;
+
+function durationSample(value: (typeof SAMPLES)[number]) {
+  return value === "90 minutes" ? t("90 minutes") : value;
+}
 
 export default function DurationTool() {
-  const [input, setInput] = useToolState("input", "");
+  const lang = useLocale();
+  const [input, setInput, loadSample] = useSampleInput("input", durationSample);
   const [unit, setUnit] = useToolState("unit", "s");
   const id = useId();
 
@@ -19,7 +27,7 @@ export default function DurationTool() {
     try {
       return { ns: parseDuration(input, unit), error: null };
     } catch (error) {
-      return { ns: null, error: error instanceof UnitParseError ? error.message : "Enter a duration such as 1h 30m." };
+      return { ns: null, error: error instanceof UnitParseError ? error : "Enter a duration such as 1h 30m." };
     }
   }, [input, unit]);
 
@@ -33,7 +41,7 @@ export default function DurationTool() {
         htmlFor={id}
         actions={
           <>
-            <ActionButton icon="sample" onClick={() => setInput(SAMPLES[(SAMPLES.indexOf(input) + 1) % SAMPLES.length])}>
+            <ActionButton icon="sample" onClick={() => loadSample(SAMPLES[(SAMPLES.findIndex((sample) => durationSample(sample) === input) + 1) % SAMPLES.length])}>
               Sample
             </ActionButton>
             <ActionButton icon="clear" onClick={() => setInput("")} disabled={input === ""}>
@@ -46,6 +54,7 @@ export default function DurationTool() {
           <Input
             id={id}
             value={input}
+            onPaste={() => setInput(input)}
             onChange={(e) => setInput(e.target.value)}
             placeholder="1d 2h 30m, 90 minutes, 1:30:00, PT1H30M or a number"
             spellCheck={false}
@@ -55,13 +64,13 @@ export default function DurationTool() {
           />
           <Choice label="Unit for a bare number" value={unit} onChange={setUnit} options={UNIT_OPTIONS} className="min-w-36" />
         </Toolbar>
-        {parsed.error ? <Notice tone="error" className="mt-3">{parsed.error}</Notice> : null}
+        {parsed.error ? <Notice tone="error" className="mt-3"><ValidationMessage error={parsed.error} /></Notice> : null}
       </Panel>
 
       {ns !== null ? (
         <div className="grid gap-4 lg:grid-cols-2">
           <ResultList className="self-start">
-            <ResultRow label="In words" value={humanDuration(ns)} mono={false} />
+            <ResultRow label="In words" value={durationWords(ns, lang)} mono={false} />
             <ResultRow label="Compact" value={compactDuration(ns)} hint="The form Go, systemd and many config files accept." />
             <ResultRow label="Clock" value={clockDuration(ns)} hint="Hours, minutes and seconds." />
             <ResultRow label="ISO 8601" value={isoDuration(ns)} />

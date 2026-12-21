@@ -1,3 +1,4 @@
+import { InputError } from "./input-error";
 /** Data size and duration conversion. */
 
 // --- Data size -------------------------------------------------------------------------------
@@ -60,7 +61,7 @@ export function resolveSizeUnit(text: string): SizeUnit | null {
   return SIZE_UNITS.find((u) => u.id === `${prefix}${isBits ? "bit" : "B"}`) ?? null;
 }
 
-export class UnitParseError extends Error {}
+export class UnitParseError extends InputError {}
 
 /** Parses "1.5 GiB", "512MB", "100 Mbit" or a bare number (using `defaultUnit`). Returns the size in bits. */
 export function parseSize(input: string, defaultUnit = "B"): { bits: number; unit: SizeUnit; value: number } {
@@ -72,7 +73,7 @@ export function parseSize(input: string, defaultUnit = "B"): { bits: number; uni
   const value = Number(match[1]);
   if (!Number.isFinite(value) || value < 0) throw new UnitParseError("Enter a number that is zero or more.");
   const unit = match[2] === "" ? sizeUnit(defaultUnit) : resolveSizeUnit(match[2]);
-  if (!unit) throw new UnitParseError(`“${match[2]}” is not a unit this tool knows.`);
+  if (!unit) throw new UnitParseError("“{unit}” is not a unit this tool knows.", { unit: match[2] });
   return { bits: value * unit.bits, unit, value };
 }
 
@@ -140,6 +141,10 @@ const DURATION_ALIASES: Record<string, string> = {
   ms: "ms", msec: "ms", millisecond: "ms", milliseconds: "ms",
   s: "s", sec: "s", secs: "s", second: "s", seconds: "s",
   m: "min", min: "min", mins: "min", minute: "min", minutes: "min",
+  // Keep localized minute examples parseable even after editing or changing the UI language.
+  "دقيقة": "min", dakika: "min", minutos: "min", minuten: "min", minuti: "min", minut: "min",
+  "минут": "min", "хвилин": "min", "मिनट": "min", "মিনিট": "min", menit: "min", "phút": "min",
+  "分": "min", "분": "min", "分钟": "min", "منٹ": "min",
   h: "h", hr: "h", hrs: "h", hour: "h", hours: "h",
   d: "d", day: "d", days: "d",
   w: "w", wk: "w", week: "w", weeks: "w",
@@ -180,7 +185,7 @@ export function parseDuration(input: string, defaultUnit = "s"): number {
   }
 
   const negative = text.startsWith("-");
-  const pattern = /((?:\d+\.?\d*|\.\d+))\s*([a-zA-Zµμ]+)/g;
+  const pattern = /((?:\d+\.?\d*|\.\d+))\s*([\p{L}\p{M}]+)/gu;
   let total = 0;
   let count = 0;
   let match: RegExpExecArray | null;
@@ -188,7 +193,7 @@ export function parseDuration(input: string, defaultUnit = "s"): number {
   while ((match = pattern.exec(body))) {
     const raw = match[2];
     const id = DURATION_ALIASES[raw] ?? DURATION_ALIASES[raw.toLowerCase()];
-    if (!id) throw new UnitParseError(`“${raw}” is not a time unit this tool knows.`);
+    if (!id) throw new UnitParseError("“{unit}” is not a time unit this tool knows.", { unit: raw });
     total += Number(match[1]) * durationUnit(id).ns;
     count++;
   }

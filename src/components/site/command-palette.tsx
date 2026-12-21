@@ -1,6 +1,8 @@
 "use client";
 
-import { useEffect, useId, useMemo, useState } from "react";
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
+import { useEffect, useId, useState } from "react";
 import { useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
 import { CornerDownLeft, FileQuestion, House, LayoutGrid, Monitor, Moon, Search, ShieldCheck, Sun, type LucideIcon } from "lucide-react";
@@ -41,11 +43,12 @@ function findEntries(query: string): Entry[] {
   const q = query.trim().toLowerCase();
   if (q === "") return [...TOOLS.map(toolEntry), ...PAGES];
   const words = q.split(/\s+/);
-  const pages = PAGES.filter((p) => words.every((w) => `${p.label} ${p.keywords}`.toLowerCase().includes(w)));
-  return [...searchTools(query).map((tool) => ({ ...toolEntry(tool), group: "Tools" })), ...pages];
+  const pages = PAGES.filter((p) => words.every((w) => `${p.label} ${p.keywords} ${t(p.label)} ${t(p.detail)}`.toLowerCase().includes(w)));
+  return [...searchTools(query, t).map((tool) => ({ ...toolEntry(tool), group: "Tools" })), ...pages];
 }
 
 export function CommandPalette({ className }: { className?: string }) {
+  useLocale();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -53,7 +56,7 @@ export function CommandPalette({ className }: { className?: string }) {
   const { setTheme } = useTheme();
   const listId = useId();
 
-  const entries = useMemo(() => findEntries(query), [query]);
+  const entries = findEntries(query);
   const index = entries.length === 0 ? -1 : Math.min(active, entries.length - 1);
 
   const changeOpen = (next: boolean) => {

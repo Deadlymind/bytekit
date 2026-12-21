@@ -1,3 +1,4 @@
+import { InputError } from "./input-error";
 /** Unix file permission maths: octal, symbolic and a plain-language reading. */
 
 export const SETUID = 0o4000;
@@ -22,7 +23,7 @@ export function setBit(mode: number, who: PermissionClass, bit: PermissionBit, o
   return on ? mode | mask : mode & ~mask;
 }
 
-export class ChmodParseError extends Error {}
+export class ChmodParseError extends InputError {}
 
 /** `755` or `4755`. The special digit is only written when it is not zero, unless `always4` is set. */
 export function toOctal(mode: number, always4 = false): string {
@@ -65,7 +66,7 @@ export function applyClauses(clauses: string, start = 0): number {
   let mode = start;
   for (const clause of clauses.split(",")) {
     const match = /^([ugoa]*)([+\-=])([rwxXst]*)$/.exec(clause.trim());
-    if (!match) throw new ChmodParseError(`“${clause.trim()}” is not a valid clause. Use forms such as u+x, go-w or a=r.`);
+    if (!match) throw new ChmodParseError("“{clause}” is not a valid clause. Use forms such as u+x, go-w or a=r.", { clause: clause.trim() });
     const whoLetters = match[1] === "" || match[1].includes("a") ? "ugo" : match[1];
     const op = match[2];
     const perms = match[3];
@@ -117,12 +118,15 @@ export function toClauses(mode: number): string {
   return [part("owner", "u"), part("group", "g"), part("other", "o")].join(",");
 }
 
-function listPermissions(mode: number, who: PermissionClass): string {
+type PermissionFormatter = (rights: string[]) => string;
+
+function listPermissions(mode: number, who: PermissionClass, format?: PermissionFormatter): string {
   const names: string[] = [];
   if (hasBit(mode, who, "read")) names.push("read");
   if (hasBit(mode, who, "write")) names.push("write");
   if (hasBit(mode, who, "execute")) names.push("execute");
   if (names.length === 0) return "no access";
+  if (format) return format(names);
   if (names.length === 1) return `${names[0]} only`;
   return `${names.slice(0, -1).join(", ")} and ${names.at(-1)}`;
 }
@@ -135,11 +139,11 @@ export interface ModeDescription {
   umask: string;
 }
 
-export function describeMode(mode: number): ModeDescription {
+export function describeMode(mode: number, format?: PermissionFormatter): ModeDescription {
   const lines = [
-    { who: "Owner", text: listPermissions(mode, "owner") },
-    { who: "Group", text: listPermissions(mode, "group") },
-    { who: "Others", text: listPermissions(mode, "other") },
+    { who: "Owner", text: listPermissions(mode, "owner", format) },
+    { who: "Group", text: listPermissions(mode, "group", format) },
+    { who: "Others", text: listPermissions(mode, "other", format) },
   ];
   const special: string[] = [];
   if (mode & SETUID) special.push("setuid: a program runs with the file owner's rights.");

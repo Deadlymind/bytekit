@@ -90,16 +90,16 @@ export default function HomePage() {
               </div>
             ))}
           </div>
-          <div className="mt-12 flex flex-col items-start gap-3 rounded-2xl border bg-background p-6 sm:flex-row sm:items-center sm:justify-between">
-            <div>
+          <div className="mt-12 flex flex-col items-start gap-3 rounded-2xl border bg-background p-6 lg:flex-row lg:items-center lg:justify-between">
+            <div className="min-w-0 [overflow-wrap:anywhere]">
               <div className="font-medium">Want to check for yourself?</div>
               <div className="text-sm text-muted-foreground">Open your browser&apos;s network panel, paste a token, and watch nothing happen. The privacy page explains what to look for.</div>
             </div>
-            <div className="flex shrink-0 gap-2">
-              <Button asChild variant="outline">
+            <div className="flex max-w-full shrink-0 flex-wrap gap-2 lg:max-w-[50%] lg:justify-end">
+              <Button asChild variant="outline" className="h-auto min-h-10 max-w-full whitespace-normal text-center [overflow-wrap:anywhere]">
                 <Link href="/faq/">Read the FAQ</Link>
               </Button>
-              <Button asChild>
+              <Button asChild className="h-auto min-h-10 max-w-full whitespace-normal text-center [overflow-wrap:anywhere]">
                 <Link href="/privacy/">How privacy works</Link>
               </Button>
             </div>

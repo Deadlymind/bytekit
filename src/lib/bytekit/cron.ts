@@ -1,3 +1,4 @@
+import { InputError } from "./input-error";
 /**
  * Cron expressions: parsing, a plain-language description and upcoming run times.
  *
@@ -6,7 +7,7 @@
  * shortcuts. Quartz extensions (`L`, `W`, `#`) are not supported.
  */
 
-export class CronError extends Error {}
+export class CronError extends InputError {}
 
 type FieldName = "second" | "minute" | "hour" | "dayOfMonth" | "month" | "dayOfWeek";
 
@@ -83,25 +84,25 @@ function parseValue(token: string, spec: FieldSpec): number {
     if (index !== -1 && /^[a-z]+$/.test(lower)) return index + (spec.name === "month" ? 1 : 0);
   }
   if (!/^\d+$/.test(token)) {
-    if (/[LW#]/.test(token)) throw new CronError(`“${token}” uses Quartz syntax (L, W or #), which standard cron does not have.`);
-    throw new CronError(`“${token}” is not a valid ${spec.label}.`);
+    if (/[LW#]/.test(token)) throw new CronError("“{token}” uses Quartz syntax (L, W or #), which standard cron does not have.", { token });
+    throw new CronError("“{token}” is not a valid {field}.", { token, field: spec.label });
   }
   const value = Number(token);
-  if (value < spec.min || value > spec.max) throw new CronError(`${spec.label} must be between ${spec.min} and ${spec.max}, but got ${value}.`);
+  if (value < spec.min || value > spec.max) throw new CronError("{field} must be between {min} and {max}, but got {value}.", { field: spec.label, min: spec.min, max: spec.max, value });
   return value;
 }
 
 function parseField(source: string, spec: FieldSpec): CronField {
-  if (source === "") throw new CronError(`The ${spec.label} field is empty.`);
+  if (source === "") throw new CronError("The {field} field is empty.", { field: spec.label });
   const parts: Part[] = [];
   const values = new Set<number>();
   for (const item of source.split(",")) {
-    if (item === "") throw new CronError(`The ${spec.label} field has an empty item (check for a stray comma).`);
+    if (item === "") throw new CronError("The {field} field has an empty item (check for a stray comma).", { field: spec.label });
     const [rangeText, stepText, extra] = item.split("/");
-    if (extra !== undefined) throw new CronError(`“${item}” has more than one “/”.`);
+    if (extra !== undefined) throw new CronError("“{item}” has more than one “/”.", { item });
     let step = 1;
     if (stepText !== undefined) {
-      if (!/^\d+$/.test(stepText) || Number(stepText) === 0) throw new CronError(`The step in “${item}” must be a whole number above zero.`);
+      if (!/^\d+$/.test(stepText) || Number(stepText) === 0) throw new CronError("The step in “{item}” must be a whole number above zero.", { item });
       step = Number(stepText);
     }
     let start: number;
@@ -112,10 +113,10 @@ function parseField(source: string, spec: FieldSpec): CronField {
       end = spec.name === "dayOfWeek" ? 6 : spec.max;
     } else if (rangeText.includes("-")) {
       const [a, b, more] = rangeText.split("-");
-      if (more !== undefined || a === "" || b === "") throw new CronError(`“${rangeText}” is not a valid range.`);
+      if (more !== undefined || a === "" || b === "") throw new CronError("“{range}” is not a valid range.", { range: rangeText });
       start = parseValue(a, spec);
       end = parseValue(b, spec);
-      if (start > end) throw new CronError(`The range “${rangeText}” runs backwards. Write it as two ranges instead.`);
+      if (start > end) throw new CronError("The range “{range}” runs backwards. Write it as two ranges instead.", { range: rangeText });
     } else {
       start = parseValue(rangeText, spec);
       // "5/15" means "from 5 to the end, every 15".
@@ -135,12 +136,12 @@ export function parseCron(input: string): CronExpression {
   if (source.startsWith("@")) {
     const macro = MACROS[source.toLowerCase()];
     if (source.toLowerCase() === "@reboot") throw new CronError("@reboot runs once when the cron daemon starts, so it has no schedule to show.");
-    if (!macro) throw new CronError(`“${source}” is not a known shortcut. Try @hourly, @daily, @weekly, @monthly or @yearly.`);
+    if (!macro) throw new CronError("“{source}” is not a known shortcut. Try @hourly, @daily, @weekly, @monthly or @yearly.", { source });
     expanded = macro;
   }
   const fields = expanded.split(" ");
   if (fields.length !== 5 && fields.length !== 6) {
-    throw new CronError(`A cron expression has 5 fields (minute hour day-of-month month day-of-week), or 6 with seconds first. This has ${fields.length}.`);
+    throw new CronError("A cron expression has 5 fields (minute hour day-of-month month day-of-week), or 6 with seconds first. This has {count}.", { count: fields.length });
   }
   const hasSeconds = fields.length === 6;
   const [sec, min, hour, dom, month, dow] = hasSeconds ? fields : ["0", ...fields];

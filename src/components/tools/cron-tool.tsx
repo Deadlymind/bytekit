@@ -1,11 +1,13 @@
 "use client";
 
+import { describeSchedule } from "@/lib/bytekit/schedule-display";
+import { useLocale } from "@/use-locale";
 import { useId, useMemo } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { ActionButton, CopyButton, Notice, Panel, Segmented } from "@/components/kit/ui";
+import { ActionButton, CopyButton, Notice, Panel, Segmented, ValidationMessage } from "@/components/kit/ui";
 import { useClientReady, useNow, useToolState } from "@/components/kit/store";
-import { CRON_EXAMPLES, CronError, describeCron, explainFields, nextRuns, parseCron, usesDayOr } from "@/lib/bytekit/cron";
+import { CRON_EXAMPLES, CronError, nextRuns, parseCron, usesDayOr } from "@/lib/bytekit/cron";
 import { relativeTime } from "@/lib/bytekit/time";
 
 type Zone = "local" | "utc";
@@ -21,6 +23,7 @@ const SYNTAX: { symbol: string; meaning: string }[] = [
 ];
 
 export default function CronTool() {
+  const lang = useLocale();
   const [input, setInput] = useToolState("input", "");
   const [zone, setZone] = useToolState<Zone>("zone", "local");
   // A coarse clock is enough: run times are shown to the minute or second.
@@ -33,19 +36,19 @@ export default function CronTool() {
     try {
       return { cron: parseCron(input), error: null };
     } catch (error) {
-      const message = error instanceof CronError ? error.message : "This is not a cron expression.";
-      return { cron: null, error: message.charAt(0).toUpperCase() + message.slice(1) };
+      const message = error instanceof CronError ? error : "This is not a cron expression.";
+      return { cron: null, error: message };
     }
   }, [input]);
 
   const cron = parsed.cron;
   const runs = useMemo(() => (cron && now ? nextRuns(cron, new Date(now), 10, zone === "utc") : []), [cron, now, zone]);
-  const fields = useMemo(() => (cron ? explainFields(cron) : []), [cron]);
+  const schedule = useMemo(() => cron ? describeSchedule(cron, lang) : null, [cron, lang]);
   const localZone = ready ? Intl.DateTimeFormat().resolvedOptions().timeZone : "local time";
 
   const format = useMemo(
     () =>
-      new Intl.DateTimeFormat("en-GB", {
+      new Intl.DateTimeFormat(lang === "en" ? "en-GB" : lang, {
         weekday: "short",
         day: "2-digit",
         month: "short",
@@ -56,7 +59,7 @@ export default function CronTool() {
         hour12: false,
         timeZone: zone === "utc" ? "UTC" : undefined,
       }),
-    [zone, cron?.hasSeconds],
+    [zone, cron?.hasSeconds, lang],
   );
 
   return (
@@ -94,13 +97,13 @@ export default function CronTool() {
             </Button>
           ))}
         </div>
-        {parsed.error ? <Notice tone="error" className="mt-3">{parsed.error}</Notice> : null}
+        {parsed.error ? <Notice tone="error" className="mt-3"><ValidationMessage error={parsed.error} /></Notice> : null}
       </Panel>
 
       {cron ? (
         <>
           <div className="rounded-xl border border-brand/30 bg-brand-soft px-4 py-3">
-            <p className="text-lg leading-snug font-medium">{describeCron(cron)}</p>
+            <p translate="no" className="text-lg leading-snug font-medium">{schedule?.summary}</p>
             {cron.expanded !== cron.source.trim() ? (
               <p className="mt-1 font-mono text-xs text-muted-foreground">
                 {cron.source.trim()} is short for {cron.expanded}
@@ -117,12 +120,12 @@ export default function CronTool() {
             <Panel title="Field by field" meta={cron.hasSeconds ? "6 fields, starting with seconds" : "5 fields"}>
               <table className="w-full text-left text-sm">
                 <tbody>
-                  {fields.map((field) => (
+                  {schedule?.fields.map((field) => (
                     <tr key={field.label} className="border-b align-top last:border-b-0">
                       <th scope="row" className="w-28 py-2 pr-3 text-xs font-medium text-muted-foreground">
                         {field.label}
                       </th>
-                      <td className="w-24 py-2 pr-3 font-mono text-[13px] break-all">{field.source}</td>
+                      <td translate="no" dir="ltr" className="w-24 py-2 pr-3 font-mono text-[13px] break-all">{field.source}</td>
                       <td className="py-2">{field.meaning}</td>
                     </tr>
                   ))}
@@ -145,7 +148,7 @@ export default function CronTool() {
                         <span className="mr-2 text-muted-foreground">{String(index + 1).padStart(2, "0")}</span>
                         {format.format(run)}
                       </span>
-                      <span className="shrink-0 text-xs text-muted-foreground">{relativeTime(run.getTime(), now)}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground">{relativeTime(run.getTime(), now, lang)}</span>
                     </li>
                   ))}
                 </ol>

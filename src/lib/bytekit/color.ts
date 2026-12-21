@@ -1,3 +1,4 @@
+import { InputError } from "./input-error";
 /** Colour conversion between HEX, RGB, HSL and OKLCH (CSS Color 4 maths). */
 
 export interface Rgb {
@@ -165,11 +166,11 @@ const NAMED: Record<string, string> = {
   whitesmoke: "f5f5f5", lightgray: "d3d3d3", lightgrey: "d3d3d3", darkgray: "a9a9a9", darkgrey: "a9a9a9", dimgray: "696969", dimgrey: "696969",
 };
 
-export class ColorParseError extends Error {}
+export class ColorParseError extends InputError {}
 
 function parseNumber(token: string, percentScale: number): number {
   const value = parseFloat(token);
-  if (Number.isNaN(value)) throw new ColorParseError(`“${token}” is not a number.`);
+  if (Number.isNaN(value)) throw new ColorParseError("“{token}” is not a number.", { token });
   return token.trim().endsWith("%") ? (value / 100) * percentScale : value;
 }
 
@@ -180,7 +181,7 @@ function parseAlpha(token: string | undefined): number {
 
 function parseHue(token: string): number {
   const value = parseFloat(token);
-  if (Number.isNaN(value)) throw new ColorParseError(`“${token}” is not an angle.`);
+  if (Number.isNaN(value)) throw new ColorParseError("“{token}” is not an angle.", { token });
   const t = token.trim().toLowerCase();
   if (t.endsWith("grad")) return value * 0.9;
   if (t.endsWith("rad")) return (value * 180) / Math.PI;
@@ -230,7 +231,7 @@ export function parseColor(input: string): ParsedColor {
   const fn = /^([a-z]+)\((.*)\)$/.exec(text);
   if (fn) {
     const { args, alpha } = functionArgs(fn[2]);
-    if (args.length !== 3) throw new ColorParseError(`${fn[1]}() needs three values, plus an optional alpha.`);
+    if (args.length !== 3) throw new ColorParseError("{fn}() needs three values, plus an optional alpha.", { fn: fn[1] });
     const a = parseAlpha(alpha);
     switch (fn[1]) {
       case "rgb":
@@ -251,7 +252,7 @@ export function parseColor(input: string): ParsedColor {
         return { rgb, format: "oklch", inGamut };
       }
       default:
-        throw new ColorParseError(`${fn[1]}() is not supported. Use hex, rgb(), hsl() or oklch().`);
+        throw new ColorParseError("{fn}() is not supported. Use hex, rgb(), hsl() or oklch().", { fn: fn[1] });
     }
   }
   const bare = text.split(/[\s,]+/).filter(Boolean);

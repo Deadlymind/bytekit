@@ -1,6 +1,7 @@
+import { InputError } from "./input-error";
 /** Number base conversion with arbitrary-size integers (BigInt), plus a bit-level view. */
 
-export class BaseParseError extends Error {}
+export class BaseParseError extends InputError {}
 
 const DIGITS = "0123456789abcdefghijklmnopqrstuvwxyz";
 
@@ -27,7 +28,7 @@ export function parseInBase(input: string, base: number): bigint {
   for (const char of text) {
     const digit = DIGITS.indexOf(char);
     if (digit === -1 || digit >= base) {
-      throw new BaseParseError(`“${char}” is not a digit in base ${base}.`);
+      throw new BaseParseError("“{char}” is not a digit in base {base}.", { char, base });
     }
     value = value * bigBase + BigInt(digit);
   }

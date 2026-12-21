@@ -1,13 +1,17 @@
 "use client";
 
+import { unit } from "@/lib/bytekit/display";
+import { t } from "@/i18n";
+import { validityText, claimText, algorithmText } from "@/lib/bytekit/jwt-display";
+import { useLocale } from "@/use-locale";
 import { useId, useMemo } from "react";
 import { ShieldCheck } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ActionButton, Badge, Choice, CodeArea, CopyButton, Notice, Panel, type Tone } from "@/components/kit/ui";
+import { ActionButton, Badge, Choice, CodeArea, CopyButton, Notice, Panel, type Tone, ValidationMessage } from "@/components/kit/ui";
 import { useAsync, useNow, useToolState } from "@/components/kit/store";
 import { base64Decode, fromHex, utf8Encode } from "@/lib/bytekit/bytes";
-import { HMAC_ALGORITHMS, JwtError, decodeJwt, describeAlgorithm, explainClaims, signHmacJwt, tokenValidity, verifyHmacSignature, type ClaimStatus } from "@/lib/bytekit/jwt";
+import { HMAC_ALGORITHMS, JwtError, decodeJwt, explainClaims, signHmacJwt, tokenValidity, verifyHmacSignature, type ClaimStatus } from "@/lib/bytekit/jwt";
 
 type SecretEncoding = "text" | "base64" | "hex";
 
@@ -30,6 +34,7 @@ function secretBytes(text: string, encoding: SecretEncoding): { bytes: Uint8Arra
 }
 
 export default function JwtTool() {
+  const lang = useLocale();
   // Tokens and secrets are credentials: neither is ever written to storage.
   const [token, setToken] = useToolState("token", "", { secret: true });
   const [secret, setSecret] = useToolState("secret", "", { secret: true });
@@ -42,12 +47,12 @@ export default function JwtTool() {
     try {
       return { jwt: decodeJwt(token), error: null };
     } catch (error) {
-      return { jwt: null, error: error instanceof JwtError ? error.message : "This token could not be decoded." };
+      return { jwt: null, error: error instanceof JwtError ? error : "This token could not be decoded." };
     }
   }, [token]);
 
   const jwt = decoded.jwt;
-  const isHmac = !!jwt?.algorithm && jwt.algorithm in HMAC_ALGORITHMS;
+  const isHmac = !!jwt?.algorithm && Object.hasOwn(HMAC_ALGORITHMS, jwt.algorithm);
   const parsedSecret = secretBytes(secret, encoding);
   const verification = useAsync(`${jwt?.signingInput ?? ""}|${jwt?.signatureB64 ?? ""}|${encoding}|${secret}`, async () => {
     if (!jwt || !isHmac || !parsedSecret.bytes || parsedSecret.bytes.length === 0) return null;
@@ -97,7 +102,7 @@ export default function JwtTool() {
         }
       >
         <CodeArea id={`${id}-token`} value={token} onChange={(e) => setToken(e.target.value)} invalid={!!decoded.error} placeholder="Paste a JWT (eyJ…). A “Bearer ” prefix is fine." className="min-h-28" />
-        {decoded.error ? <Notice tone="error" className="mt-3">{decoded.error}</Notice> : null}
+        {decoded.error ? <Notice tone="error" className="mt-3"><ValidationMessage error={decoded.error} /></Notice> : null}
         {jwt ? (
           <p className="mt-3 font-mono text-xs leading-relaxed break-all" aria-label="Token with its three parts coloured">
             <span translate="no" className="text-rose-600 dark:text-rose-400">{jwt.segments[0]}</span>
@@ -113,25 +118,25 @@ export default function JwtTool() {
         <>
           {validity ? (
             <Notice tone={validity.state === "valid" ? "ok" : validity.state === "no-expiry" ? "info" : "error"}>
-              <span className="font-medium">{validity.message}</span> This is about the dates only; it says nothing about whether the signature is genuine.
+              <span className="font-medium">{validityText(validity, claims, now, lang)}</span> This is about the dates only; it says nothing about whether the signature is genuine.
             </Notice>
           ) : null}
 
           <div className="grid gap-4 lg:grid-cols-2">
             <Panel title={<span className="text-rose-600 dark:text-rose-400">Header</span>} actions={<CopyButton value={jwt.headerJson} withText />}>
-              <pre className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-[13px] leading-relaxed">{jwt.headerJson}</pre>
+              <pre dir="ltr" className="overflow-x-auto rounded-lg border bg-muted/40 p-3 font-mono text-[13px] leading-relaxed">{jwt.headerJson}</pre>
               <p className="mt-2 text-sm text-muted-foreground">
-                <span translate="no" className="font-mono font-medium text-foreground">{jwt.algorithm ?? "no alg"}</span>: {describeAlgorithm(jwt.algorithm)}
+                <span translate="no" className="font-mono font-medium text-foreground">{jwt.algorithm ?? t("no alg")}</span>: {algorithmText(jwt.algorithm, lang)}
               </p>
             </Panel>
             <Panel title={<span className="text-violet-600 dark:text-violet-400">Payload</span>} actions={<CopyButton value={jwt.payload ? jwt.payloadJson : (jwt.payloadText ?? "")} withText />}>
-              <pre className="max-h-96 overflow-auto rounded-lg border bg-muted/40 p-3 font-mono text-[13px] leading-relaxed">{jwt.payload ? jwt.payloadJson : jwt.payloadText}</pre>
+              <pre dir="ltr" className="max-h-96 overflow-auto rounded-lg border bg-muted/40 p-3 font-mono text-[13px] leading-relaxed">{jwt.payload ? jwt.payloadJson : jwt.payloadText}</pre>
               {!jwt.payload ? <p className="mt-2 text-sm text-muted-foreground">The payload is not a JSON object, so there are no claims to explain.</p> : null}
             </Panel>
           </div>
 
           {claims.length > 0 ? (
-            <Panel title="Claims" meta={`${claims.length} in the payload`}>
+            <Panel title="Claims" meta={t("{count} in the payload", { count: claims.length })}>
               <div className="-m-3 overflow-x-auto">
                 <table className="w-full min-w-[34rem] text-left text-sm">
                   <thead className="border-b text-xs text-muted-foreground">
@@ -151,7 +156,7 @@ export default function JwtTool() {
                           {claim.detail ? (
                             <div className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-muted-foreground">
                               {claim.status !== "info" ? <Badge tone={STATUS_TONE[claim.status]}>{claim.status === "ok" ? "ok" : claim.status === "bad" ? "problem" : "check"}</Badge> : null}
-                              <span>{claim.detail}</span>
+                              <span>{claimText(claim, jwt.payload?.[claim.claim], now, lang)}</span>
                             </div>
                           ) : null}
                         </td>
@@ -163,7 +168,7 @@ export default function JwtTool() {
             </Panel>
           ) : null}
 
-          <Panel title={<span className="text-brand">Signature</span>} meta={`${jwt.signature.length} bytes`}>
+          <Panel title={<span className="text-brand">Signature</span>} meta={unit(jwt.signature.length, "byte", lang)}>
             {isHmac ? (
               <div className="space-y-3">
                 <div className="flex flex-wrap items-end gap-3">
@@ -206,11 +211,11 @@ export default function JwtTool() {
               <Notice tone="warn">This token is unsigned (alg “none”). Anyone can forge one like it, so a server must never accept it.</Notice>
             ) : (
               <p className="text-sm text-muted-foreground">
-                This token is signed with <span translate="no" className="font-mono text-foreground">{jwt.algorithm ?? "an unknown algorithm"}</span>, which uses a public and private key pair. ByteKit decodes it but only verifies the shared-secret algorithms HS256, HS384 and HS512.
+                This token is signed with <span translate="no" className="font-mono text-foreground">{jwt.algorithm ?? t("an unknown algorithm")}</span>, which uses a public and private key pair. ByteKit decodes it but only verifies the shared-secret algorithms HS256, HS384 and HS512.
               </p>
             )}
             <div className="mt-3 flex items-start gap-2">
-              <code className="min-w-0 flex-1 rounded-lg border bg-muted/40 p-2.5 font-mono text-xs break-all">{jwt.signatureB64 || "(empty)"}</code>
+              <code className="min-w-0 flex-1 rounded-lg border bg-muted/40 p-2.5 font-mono text-xs break-all">{jwt.signatureB64 || t("(empty)")}</code>
               <CopyButton value={jwt.signatureB64} label="Copy signature" />
             </div>
           </Panel>

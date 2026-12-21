@@ -1,5 +1,7 @@
 "use client";
 
+import { t, plural } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -33,9 +35,10 @@ function ToolCard({ tool }: { tool: Tool }) {
 
 /** The searchable grid of every tool, grouped by category until you start typing. */
 export function ToolIndex({ autoFocus = false }: { autoFocus?: boolean }) {
+  useLocale();
   const [query, setQuery] = useState("");
   const router = useRouter();
-  const results = searchTools(query);
+  const results = searchTools(query, t);
   const searching = query.trim() !== "";
 
   return (
@@ -58,12 +61,12 @@ export function ToolIndex({ autoFocus = false }: { autoFocus?: boolean }) {
           className="h-11 w-full rounded-xl border bg-card pr-4 pl-10 text-base outline-none placeholder:text-muted-foreground focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 md:text-sm [&::-webkit-search-cancel-button]:appearance-none"
         />
       </div>
-      <p className="mt-2 text-xs text-muted-foreground" aria-live="polite">
+      <p className="mt-2 text-xs text-muted-foreground" aria-live="polite" translate="no">
         {searching
           ? results.length === 0
-            ? `No tool matches “${query.trim()}”.`
-            : `${results.length} ${results.length === 1 ? "tool matches" : "tools match"}. Press Enter to open the first.`
-          : `${TOOLS.length} tools. Press / or Ctrl K anywhere to jump to one.`}
+            ? t("No tool matches “{query}”.", { query: query.trim() })
+            : plural(results.length, "{count} tool matches. Press Enter to open the first.", "{count} tools match. Press Enter to open the first.")
+          : t(`${TOOLS.length} tools. Press / or Ctrl K anywhere to jump to one.`)}
       </p>
 
       {searching ? (

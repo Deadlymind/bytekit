@@ -1,3 +1,4 @@
+import { InputError } from "./input-error";
 /** Query string / form data to JSON, and back. */
 
 import { parseQuery, urlEncode, type QueryParam } from "./url";
@@ -124,7 +125,7 @@ export function queryToJson(input: string, options: QueryToJsonOptions = {}): { 
 
 export type ArrayStyle = "brackets" | "indices" | "repeat" | "comma";
 
-export class QueryJsonError extends Error {}
+export class QueryJsonError extends InputError {}
 
 function flatten(value: Json, prefix: string, style: ArrayStyle, out: QueryParam[]) {
   if (Array.isArray(value)) {
@@ -155,7 +156,7 @@ export function jsonToQuery(json: string, style: ArrayStyle = "brackets", encode
       typeof v === "number" && !Number.isSafeInteger(v) && context?.source && /^-?\d+$/.test(context.source) ? context.source : v;
     value = JSON.parse(json, reviver as (key: string, value: unknown) => unknown) as Json;
   } catch (error) {
-    throw new QueryJsonError(`Not valid JSON: ${error instanceof Error ? error.message : "parse error"}`);
+    throw new QueryJsonError("Not valid JSON: {detail}", { detail: error instanceof Error ? error.message : "parse error" });
   }
   if (value === null || typeof value !== "object" || Array.isArray(value)) throw new QueryJsonError("The JSON must be an object, such as {\"page\": 2}.");
   const pairs: QueryParam[] = [];

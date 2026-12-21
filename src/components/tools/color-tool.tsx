@@ -3,7 +3,7 @@
 import { useId, useMemo } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { ActionButton, Badge, CopyButton, Notice, Panel, ResultList, ResultRow } from "@/components/kit/ui";
+import { ActionButton, Badge, CopyButton, Notice, Panel, ResultList, ResultRow, ValidationMessage } from "@/components/kit/ui";
 import { useToolState } from "@/components/kit/store";
 import { ColorParseError, formatHex, formatHsl, formatRgb, parseColor, summarizeColor, type ColorFormat } from "@/lib/bytekit/color";
 
@@ -36,7 +36,7 @@ export default function ColorTool() {
     try {
       return { color: parseColor(text), error: null };
     } catch (error) {
-      return { color: null, error: error instanceof ColorParseError ? error.message : "This is not a colour ByteKit can read." };
+      return { color: null, error: error instanceof ColorParseError ? error : "This is not a colour ByteKit can read." };
     }
   }, [text]);
 
@@ -99,7 +99,7 @@ export default function ColorTool() {
               );
             })}
           </div>
-          {parsed.error ? <Notice tone="error" className="mt-3">{parsed.error}</Notice> : null}
+          {parsed.error ? <Notice tone="error" className="mt-3"><ValidationMessage error={parsed.error} /></Notice> : null}
           {parsed.color && !parsed.color.inGamut ? (
             <Notice tone="warn" className="mt-3">
               This OKLCH colour is outside the sRGB gamut. HEX, RGB and HSL show the closest colour sRGB can display, reached by lowering the chroma.

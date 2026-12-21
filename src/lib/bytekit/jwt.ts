@@ -1,9 +1,10 @@
+import { InputError } from "./input-error";
 /** JSON Web Token decoding and HMAC signature verification (RFC 7519, RFC 7515). */
 
 import { Base64Error, base64Decode, base64Encode, bytesEqual, utf8Decode, utf8Encode } from "./bytes";
 import { digest } from "./hash";
 
-export class JwtError extends Error {}
+export class JwtError extends InputError {}
 
 export interface DecodedJwt {
   /** The three (or more) raw segments as they appear in the token. */
@@ -24,12 +25,13 @@ export interface DecodedJwt {
 
 function decodeSegment(segment: string, name: string): Uint8Array {
   if (/[^A-Za-z0-9_\-=]/.test(segment)) {
-    throw new JwtError(`The ${name} contains characters that are not Base64URL. Check that the whole token was pasted.`);
+    throw new JwtError("The {part} contains characters that are not Base64URL. Check that the whole token was pasted.", { part: name });
   }
   try {
     return base64Decode(segment);
   } catch (error) {
-    throw new JwtError(`The ${name} is not valid Base64URL${error instanceof Base64Error ? `: ${error.message}` : "."}`);
+    const detail = error instanceof Base64Error ? error : undefined;
+    throw new JwtError("The {part} is not valid Base64URL{detail}", { part: name, detail: detail ? `: ${detail.message}` : "." }, detail);
   }
 }
 
@@ -47,9 +49,9 @@ function parseObject(bytes: Uint8Array, name: string): Record<string, unknown> {
   try {
     value = parseJsonExact(utf8Decode(bytes, true));
   } catch {
-    throw new JwtError(`The ${name} is not valid JSON.`);
+    throw new JwtError("The {part} is not valid JSON.", { part: name });
   }
-  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new JwtError(`The ${name} is not a JSON object.`);
+  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new JwtError("The {part} is not a JSON object.", { part: name });
   return value as Record<string, unknown>;
 }
 
@@ -71,7 +73,7 @@ export function decodeJwt(input: string): DecodedJwt {
     throw new JwtError("This token has five parts, so it is an encrypted JWT (JWE). Its payload cannot be read without the decryption key.");
   }
   if (segments.length !== 3) {
-    throw new JwtError(`A signed JWT has three parts separated by dots (header.payload.signature). This has ${segments.length}.`);
+    throw new JwtError("A signed JWT has three parts separated by dots (header.payload.signature). This has {count}.", { count: segments.length });
   }
   if (segments[0] === "" || segments[1] === "") throw new JwtError("The header or the payload is empty.");
   const header = parseObject(decodeSegment(segments[0], "header"), "header");
@@ -173,7 +175,7 @@ function showValue(value: unknown): string {
 /** Explains each payload claim. Time claims are read as seconds since the Unix epoch (NumericDate). */
 export function explainClaims(payload: Record<string, unknown>, now: number = Date.now()): ClaimExplanation[] {
   return Object.entries(payload).map(([claim, raw]) => {
-    const name = REGISTERED[claim] ?? "Custom claim";
+    const name = Object.hasOwn(REGISTERED, claim) ? REGISTERED[claim] : "Custom claim";
     if (TIME_CLAIMS.has(claim)) {
       if (typeof raw !== "number" || !Number.isFinite(raw)) {
         return { claim, name, value: showValue(raw), detail: "Should be a number of seconds since 1970-01-01 UTC.", status: "warn" as const };

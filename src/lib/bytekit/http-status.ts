@@ -99,14 +99,14 @@ export function findStatus(code: number): HttpStatus | undefined {
 }
 
 /** Filters by code (a prefix such as `40` or a class such as `4xx`) or by words in the name, description and tip. */
-export function searchStatuses(query: string): HttpStatus[] {
+export function searchStatuses(query: string, translate: (text: string) => string = () => ""): HttpStatus[] {
   const q = query.trim().toLowerCase();
   if (q === "") return HTTP_STATUSES;
   if (/^[1-5]xx$/.test(q)) return HTTP_STATUSES.filter((s) => Math.floor(s.code / 100) === Number(q[0]));
   if (/^\d{1,3}$/.test(q)) return HTTP_STATUSES.filter((s) => String(s.code).startsWith(q));
   const words = q.split(/\s+/);
   return HTTP_STATUSES.filter((s) => {
-    const haystack = `${s.code} ${s.name} ${s.description} ${s.tip ?? ""} ${s.spec}`.toLowerCase();
+    const haystack = `${s.code} ${s.name} ${s.description} ${s.tip ?? ""} ${s.spec} ${translate(s.description)} ${translate(s.tip ?? "")} ${translate(s.name)}`.toLowerCase();
     return words.every((w) => haystack.includes(w));
   });
 }

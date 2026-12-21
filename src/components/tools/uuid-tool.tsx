@@ -1,5 +1,7 @@
 "use client";
 
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { useEffect, useId, useMemo } from "react";
 import { RefreshCw } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -91,6 +93,7 @@ function NumberField({ label, value, min, max, onChange }: { label: string; valu
 }
 
 function GenerateTab() {
+  useLocale();
   const [kind, setKind] = useToolState<Kind>("kind", "uuid4");
   const [count, setCount] = useToolState("count", 5);
   const [style, setStyle] = useToolState<UuidStyle>("style", "lower");
@@ -174,12 +177,12 @@ function GenerateTab() {
 
       <p className="text-sm text-muted-foreground">
         {KIND_NOTES[kind]}
-        {kind === "nanoid" ? ` This setting gives about ${Math.round(entropy)} bits of randomness per ID${entropy < 64 ? ", which is low: use it only where a collision is harmless." : "."}` : ""}
+        {kind === "nanoid" ? " " + t("About {bits} random bits per ID.", { bits: Math.round(entropy) }) + (entropy < 64 ? " " + t("Low entropy. Use only where collisions are harmless.") : "") : ""}
       </p>
 
       <Panel
         title="Generated"
-        meta={`${lines} ${lines === 1 ? "ID" : "IDs"}`}
+        meta={t("IDs: {count}", { count: lines })}
         actions={
           <>
             <Button type="button" variant="ghost" size="sm" onClick={() => run()}>
@@ -199,10 +202,11 @@ function GenerateTab() {
 }
 
 function InspectTab() {
+  const lang = useLocale();
   const [input, setInput] = useToolState("inspect", "");
   const now = useNow(1000);
   const ready = useClientReady();
-  const info = useMemo(() => (input.trim() === "" ? null : inspectId(input)), [input]);
+  const info = useMemo(() => (input.trim() === "" ? null : inspectId(input, lang === "en" ? undefined : t)), [input, lang]);
   const zone = ready ? Intl.DateTimeFormat().resolvedOptions().timeZone : "UTC";
 
   return (
@@ -228,9 +232,9 @@ function InspectTab() {
           <ResultList>
             <ResultRow label="Canonical form" value={info.canonical} />
             {info.kind === "uuid" ? <ResultRow label="Version" value={info.version === null ? "" : String(info.version)} /> : null}
-            {info.timestamp !== null ? <ResultRow label={`Created (${zone})`} value={humanInZone(info.timestamp, zone)} mono={false} hint={now ? relativeTime(info.timestamp, now) : undefined} /> : null}
+            {info.timestamp !== null ? <ResultRow label={t("Created ({zone})", { zone })} value={humanInZone(info.timestamp, zone, lang === "en" ? "en-GB" : lang)} mono={false} hint={now ? relativeTime(info.timestamp, now, lang) : undefined} /> : null}
             {info.fields.map((field) => (
-              <ResultRow key={field.label} label={field.label} value={field.value} />
+              <ResultRow key={field.label} label={field.label} value={field.label === "Variant" || field.label === "Meaning" || field.label === "Random bits" || field.value === "out of range" ? t(field.value) : field.value} />
             ))}
           </ResultList>
         </>

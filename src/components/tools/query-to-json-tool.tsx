@@ -1,8 +1,9 @@
 "use client";
 
+import { t, plural } from "@/i18n";
 import { useMemo } from "react";
-import { Choice, InputPanel, Notice, OptionSwitch, OutputPanel, Segmented, SwapButton, Toolbar, TwoPane } from "@/components/kit/ui";
-import { useToolState } from "@/components/kit/store";
+import { Choice, InputPanel, Notice, OptionSwitch, OutputPanel, Segmented, SwapButton, Toolbar, TwoPane, ValidationMessage } from "@/components/kit/ui";
+import { useSampleInput, useToolState } from "@/components/kit/store";
 import { jsonToQuery, queryToJson, type ArrayStyle } from "@/lib/bytekit/query-json";
 
 type Mode = "to-json" | "to-query";
@@ -24,7 +25,11 @@ export default function QueryToJsonTool() {
   const [coerce, setCoerce] = useToolState("coerce", false);
   const [style, setStyle] = useToolState<ArrayStyle>("style", "brackets");
   const [encode, setEncode] = useToolState("encode", true);
-  const [input, setInput] = useToolState("input", "");
+  const [input, setInput, loadSample] = useSampleInput<Mode>("input", (mode, lang) => {
+    const shoes = t("running shoes");
+    const query = SAMPLE_QUERY.replace("running+shoes", () => new URLSearchParams({ q: shoes }).toString().slice(2));
+    return mode === "to-json" ? query : lang === "en" ? SAMPLE_JSON : JSON.stringify({ ...JSON.parse(SAMPLE_JSON), q: shoes }, null, 2);
+  });
 
   const result = useMemo(() => {
     if (input.trim() === "") return { text: "", error: null as string | null, count: 0 };
@@ -35,7 +40,7 @@ export default function QueryToJsonTool() {
       }
       return { text: jsonToQuery(input, style, encode), error: null, count: 0 };
     } catch (error) {
-      return { text: "", error: error instanceof Error ? error.message : "Could not convert this input.", count: 0 };
+      return { text: "", error: error instanceof Error ? error : "Could not convert this input.", count: 0 };
     }
   }, [mode, nested, dots, coerce, style, encode, input]);
 
@@ -63,14 +68,14 @@ export default function QueryToJsonTool() {
           onChange={setInput}
           invalid={!!result.error}
           placeholder={mode === "to-json" ? "Paste a URL, a query string (a=1&b=2), a form body, or “key: value” lines…" : 'Paste a JSON object, such as {"page": 2, "tags": ["a", "b"]}…'}
-          onSample={() => setInput(mode === "to-json" ? SAMPLE_QUERY : SAMPLE_JSON)}
+          onSample={() => loadSample(mode)}
         >
-          {result.error ? <Notice tone="error" className="mt-3">{result.error}</Notice> : null}
+          {result.error ? <Notice tone="error" className="mt-3"><ValidationMessage error={result.error} /></Notice> : null}
         </InputPanel>
         <OutputPanel
           title={mode === "to-json" ? "JSON" : "Query string"}
           value={result.text}
-          meta={mode === "to-json" && result.text ? `${result.count} ${result.count === 1 ? "pair" : "pairs"}` : undefined}
+          meta={mode === "to-json" && result.text ? plural(result.count, "{count} pair", "{count} pairs") : undefined}
           actions={
             <SwapButton
               disabled={result.text === ""}

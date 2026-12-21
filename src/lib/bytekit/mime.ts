@@ -169,7 +169,7 @@ export function mimeForType(type: string): MimeEntry | undefined {
   return MIME_TYPES.find((m) => m.type === canonical);
 }
 
-export function searchMime(query: string): MimeEntry[] {
+export function searchMime(query: string, translate: (text: string) => string = () => ""): MimeEntry[] {
   const q = query.trim().toLowerCase().replace(/^\./, "");
   if (q === "") return MIME_TYPES;
   const byType = mimeForType(q);
@@ -181,7 +181,7 @@ export function searchMime(query: string): MimeEntry[] {
     else if (entry.extensions.some((e) => e.startsWith(q))) score = 60;
     else if (entry.type.includes(q)) score = 50;
     else {
-      const haystack = `${entry.type} ${entry.extensions.join(" ")} ${entry.label} ${entry.category}`.toLowerCase();
+      const haystack = `${entry.type} ${entry.extensions.join(" ")} ${entry.label} ${entry.category} ${translate(entry.label)} ${translate(entry.category)} ${translate(entry.note ?? "")}`.toLowerCase();
       if (words.every((w) => haystack.includes(w))) score = 30;
     }
     return { entry, score };

@@ -420,14 +420,14 @@ export function relatedTools(slug: string, count = 4): Tool[] {
 }
 
 /** Ranks tools against a search query. Every word must match somewhere; matches in the name count most. */
-export function searchTools(query: string): Tool[] {
+export function searchTools(query: string, translate?: (value: string) => string): Tool[] {
   const words = query.trim().toLowerCase().split(/\s+/).filter(Boolean);
   if (words.length === 0) return TOOLS;
   const scored: { tool: Tool; score: number }[] = [];
   for (const tool of TOOLS) {
-    const name = `${tool.name} ${tool.title}`.toLowerCase();
+    const name = `${tool.name} ${tool.title} ${translate?.(tool.name) ?? ""} ${translate?.(tool.title) ?? ""}`.toLowerCase();
     const keywords = tool.keywords.join(" ").toLowerCase();
-    const rest = `${tool.summary} ${tool.slug}`.toLowerCase();
+    const rest = `${tool.summary} ${tool.slug} ${translate?.(tool.summary) ?? ""}`.toLowerCase();
     let score = 0;
     let all = true;
     for (const word of words) {
