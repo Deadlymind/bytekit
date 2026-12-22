@@ -1,6 +1,7 @@
 "use client";
 
 import { describeSchedule } from "@/lib/bytekit/schedule-display";
+import { t, rtl } from "@/i18n";
 import { useLocale } from "@/use-locale";
 import { useId, useMemo } from "react";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,7 @@ const SYNTAX: { symbol: string; meaning: string }[] = [
 
 export default function CronTool() {
   const lang = useLocale();
+  const expression = (value: string) => rtl() ? `\u2066${value}\u2069` : value;
   const [input, setInput] = useToolState("input", "");
   const [zone, setZone] = useToolState<Zone>("zone", "local");
   // A coarse clock is enough: run times are shown to the minute or second.
@@ -106,13 +108,13 @@ export default function CronTool() {
             <p translate="no" className="text-lg leading-snug font-medium">{schedule?.summary}</p>
             {cron.expanded !== cron.source.trim() ? (
               <p className="mt-1 font-mono text-xs text-muted-foreground">
-                {cron.source.trim()} is short for {cron.expanded}
+                {t("{shortcut} is short for {expression}", { shortcut: expression(cron.source.trim()), expression: expression(cron.expanded) })}
               </p>
             ) : null}
           </div>
           {usesDayOr(cron) ? (
             <Notice tone="warn">
-              Both day of month and day of week are restricted. Cron runs the job when <strong>either</strong> matches, not only when both do.
+              Both day fields are restricted. Cron runs the job when either field matches.
             </Notice>
           ) : null}
 

@@ -84,7 +84,7 @@ function Results({ digests, as, expected, pending }: { digests: Digests | null; 
       {wanted && digests ? (
         matched ? (
           <Notice tone="ok">
-            The expected hash matches the <strong>{matched}</strong> result.
+            {t("The expected hash matches the {algorithm} result.", { algorithm: matched })}
             {HASH_INFO[matched].broken ? " " + t("{algorithm} detects accidental corruption only, not deliberate tampering.", { algorithm: matched }) : ""}
           </Notice>
         ) : (
@@ -311,7 +311,7 @@ function FileTab() {
                 <div className="h-full bg-brand transition-[width] duration-100" style={{ width: `${percent}%` }} />
               </div>
               <p className="tabular mt-2 text-xs text-muted-foreground">
-                {percent}% · {byteCount(job.done)} of {byteCount(job.size)}
+                {percent}% · {byteCount(job.done)} / {byteCount(job.size)}
               </p>
             </div>
           ) : job.error ? (
@@ -345,7 +345,7 @@ export default function HashTool() {
         </TabsContent>
       </Tabs>
       <Notice tone="warn">
-        {note} are broken and unsuitable for security: collisions can be manufactured. Use them only to detect accidental corruption or to match a legacy checksum. None of these functions should be used on their own to store passwords.
+        {t("{algorithms} are unsuitable for security because collisions can be created deliberately. Use them only to detect accidental corruption or to match a legacy checksum. Never use any of these functions on their own to store passwords.", { algorithms: note })}
       </Notice>
     </div>
   );

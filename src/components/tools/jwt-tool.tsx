@@ -174,7 +174,7 @@ export default function JwtTool() {
                 <div className="flex flex-wrap items-end gap-3">
                   <div className="min-w-56 flex-1">
                     <Label htmlFor={`${id}-secret`} className="mb-1.5 text-xs font-medium text-muted-foreground">
-                      Secret, to verify the {jwt.algorithm} signature (optional)
+                      {t("Secret to verify the {algorithm} signature (optional)", { algorithm: jwt.algorithm ?? "" })}
                     </Label>
                     <Input
                       id={`${id}-secret`}
@@ -211,7 +211,7 @@ export default function JwtTool() {
               <Notice tone="warn">This token is unsigned (alg “none”). Anyone can forge one like it, so a server must never accept it.</Notice>
             ) : (
               <p className="text-sm text-muted-foreground">
-                This token is signed with <span translate="no" className="font-mono text-foreground">{jwt.algorithm ?? t("an unknown algorithm")}</span>, which uses a public and private key pair. ByteKit decodes it but only verifies the shared-secret algorithms HS256, HS384 and HS512.
+                ByteKit can decode this token. Signature verification is available only for HS256, HS384 and HS512 with a shared secret.
               </p>
             )}
             <div className="mt-3 flex items-start gap-2">

@@ -77,7 +77,7 @@ export default function DataSizeTool() {
           <Choice label="Unit for a bare number" value={unit} onChange={setUnit} options={unitOptions()} className="min-w-44" />
         </Toolbar>
         {parsed.error ? <Notice tone="error" className="mt-3"><ValidationMessage error={parsed.error} /></Notice> : null}
-        {typedUnit ? <p className="mt-3 text-xs text-muted-foreground">Read as {typedUnit.label}, from the unit typed with the number.</p> : null}
+        {typedUnit ? <p className="mt-3 text-xs text-muted-foreground">{t("Read as {unit}, from the unit typed with the number.", { unit: t(typedUnit.label) })}</p> : null}
       </Panel>
 
       {size ? (

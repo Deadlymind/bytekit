@@ -122,7 +122,7 @@ export default function TimestampTool() {
           id={inputId}
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder="1700000000, 1700000000000, 2023-11-14T22:13:20Z, 14 Nov 2023 22:13…"
+          placeholder="1700000000, 1700000000000, 2023-11-14T22:13:20Z, 2023-11-14 22:13…"
           spellCheck={false}
           autoComplete="off"
           aria-invalid={!!parsed.error || undefined}
@@ -135,7 +135,7 @@ export default function TimestampTool() {
         </Toolbar>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Label htmlFor={pickerId} className="text-sm font-normal text-muted-foreground">
-            Or pick a date and time in {zone}
+            {t("Or pick a date and time in {zone}", { zone })}
           </Label>
           <input
             id={pickerId}
@@ -152,7 +152,7 @@ export default function TimestampTool() {
         {parsed.error ? <Notice tone="error" className="mt-3"><ValidationMessage error={parsed.error} /></Notice> : null}
         {time?.kind === "unix" && time.guessed && time.unit ? (
           <p className="mt-3 text-xs text-muted-foreground">
-            Read as {TIME_UNIT_LABELS[time.unit]}, judging by the number of digits. Pick a unit above if that is wrong.
+            {t("Read as {unit}, judging by the number of digits. Pick a unit above if that is wrong.", { unit: t(TIME_UNIT_LABELS[time.unit]) })}
           </p>
         ) : null}
       </Panel>

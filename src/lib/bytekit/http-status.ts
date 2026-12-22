@@ -106,7 +106,7 @@ export function searchStatuses(query: string, translate: (text: string) => strin
   if (/^\d{1,3}$/.test(q)) return HTTP_STATUSES.filter((s) => String(s.code).startsWith(q));
   const words = q.split(/\s+/);
   return HTTP_STATUSES.filter((s) => {
-    const haystack = `${s.code} ${s.name} ${s.description} ${s.tip ?? ""} ${s.spec} ${translate(s.description)} ${translate(s.tip ?? "")} ${translate(s.name)}`.toLowerCase();
+    const haystack = `${s.code} ${s.name} ${s.description} ${s.tip ?? ""} ${s.spec} ${translate(s.description)} ${translate(s.tip ?? "")} ${translate(s.name)} ${translate(STATUS_CLASSES[Math.floor(s.code / 100)].label)}`.toLowerCase();
     return words.every((w) => haystack.includes(w));
   });
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useLocale } from "@/use-locale";
-import { t } from "@/i18n";
+import { t, rtl } from "@/i18n";
 import { useId, useMemo } from "react";
 import { Search } from "lucide-react";
 import { Input } from "@/components/ui/input";
@@ -65,7 +65,7 @@ export default function HttpStatusTool() {
         </span>
       </div>
 
-      {results.length === 0 ? <Notice tone="info">No status code matches “<bdi translate="no">{query}</bdi>”. Try a number, a class such as 5xx, or a word such as “redirect”.</Notice> : null}
+      {results.length === 0 ? <Notice tone="info"><span translate="no">{t("No status code matches “{query}”. Try 404, 5xx or a keyword.", { query: rtl() ? `\u2068${query}\u2069` : query })}</span></Notice> : null}
 
       {groups.map(([statusClass, statuses]) => (
         <section key={statusClass} aria-labelledby={`${id}-${statusClass}`}>

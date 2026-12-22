@@ -49,7 +49,7 @@ function BaseField({ label, value, placeholder, invalid, onChange }: { label: Re
 }
 
 export default function NumberBaseTool() {
-  useLocale();
+  const lang = useLocale();
   // Whichever field was typed in last is the source of truth; the others are derived from it.
   const [sourceBase, setSourceBase] = useToolState("base", 10);
   const [sourceText, setSourceText] = useToolState("text", "");
@@ -140,7 +140,7 @@ export default function NumberBaseTool() {
         <p className="mt-3 text-xs text-muted-foreground">Integers of any size are exact (BigInt). Prefixes such as 0x, 0b and 0o, a leading minus sign, spaces and underscores are accepted.</p>
       </Panel>
 
-      {value !== null && tooWide ? <Notice tone="info">This number needs {bitLength(value).toLocaleString("en-US")} bits. The bit view covers values up to {MAX_BIT_VIEW} bits; the conversions above are still exact.</Notice> : null}
+      {value !== null && tooWide ? <Notice tone="info">{t("This number needs {bits} bits. The bit view covers values up to {max} bits. The conversions above are still exact.", { bits: bitLength(value).toLocaleString(lang), max: MAX_BIT_VIEW })}</Notice> : null}
       {view && value !== null ? (
         <>
           <Panel
@@ -150,7 +150,7 @@ export default function NumberBaseTool() {
           >
             {view.truncated ? (
               <Notice tone="warn" className="mb-3">
-                The value needs more than {view.width} bits, so the high bits are cut off in this view.
+                {t("The value needs more than {width} bits, so the high bits are cut off in this view.", { width: view.width })}
               </Notice>
             ) : null}
             <div className="flex flex-wrap gap-x-3 gap-y-2" role="group" aria-label="Bits, most significant first">

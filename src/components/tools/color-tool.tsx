@@ -1,5 +1,7 @@
 "use client";
 
+import { t } from "@/i18n";
+import { useLocale } from "@/use-locale";
 import { useId, useMemo } from "react";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -26,6 +28,7 @@ function wcag(ratio: number): { label: string; tone: "ok" | "warn" | "error" } {
 }
 
 export default function ColorTool() {
+  useLocale();
   // The field typed in last is the source; every other notation is derived from it.
   const [source, setSource] = useToolState<Field>("field", "hex");
   const [text, setText] = useToolState("text", "");
@@ -105,7 +108,7 @@ export default function ColorTool() {
               This OKLCH colour is outside the sRGB gamut. HEX, RGB and HSL show the closest colour sRGB can display, reached by lowering the chroma.
             </Notice>
           ) : null}
-          {detected && detected !== source && detected !== "named" ? <p className="mt-3 text-xs text-muted-foreground">Read as {detected.toUpperCase()}.</p> : null}
+          {detected && detected !== source && detected !== "named" ? <p className="mt-3 text-xs text-muted-foreground">{t("Read as {format}.", { format: detected.toUpperCase() })}</p> : null}
           {detected === "named" ? <p className="mt-3 text-xs text-muted-foreground">Read as a CSS colour name.</p> : null}
         </Panel>
 
@@ -149,10 +152,10 @@ export default function ColorTool() {
                   <div key={pair.name} className="overflow-hidden rounded-lg border">
                     <div className="grid grid-cols-2 text-center text-sm font-medium">
                       <div className="px-2 py-3" style={{ background: pair.other, color: opaqueHex }}>
-                        Text on {pair.name}
+                        {pair.name === "white" ? "Text on white" : "Text on black"}
                       </div>
                       <div className="px-2 py-3" style={{ background: opaqueHex, color: pair.other }}>
-                        {pair.name === "white" ? "White" : "Black"} text on it
+                        {pair.name === "white" ? "White text on it" : "Black text on it"}
                       </div>
                     </div>
                     <div className="flex items-center justify-between gap-2 border-t px-3 py-2 text-sm">
