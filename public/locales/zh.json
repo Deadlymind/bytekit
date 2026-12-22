@@ -1373,5 +1373,6 @@
   "Page not found · ByteKit": "找不到页面 · ByteKit",
   "ByteKit can decode this token. Signature verification is available only for HS256, HS384 and HS512 with a shared secret.": "ByteKit 可以解码此令牌。仅支持使用共享密钥验证 HS256、HS384 和 HS512 签名。",
   "{algorithms} are unsuitable for security because collisions can be created deliberately. Use them only to detect accidental corruption or to match a legacy checksum. Never use any of these functions on their own to store passwords.": "{algorithms}可人为制造碰撞，已不安全。仅用于检测意外损坏或核对旧校验和。请勿单独使用这里的任何函数存储密码。",
-  "Mobile menu": "移动端菜单"
+  "Mobile menu": "移动端菜单",
+  "RFC 2324 (April Fools')": "RFC 2324（愚人节玩笑）"
 }

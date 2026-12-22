@@ -1373,5 +1373,6 @@
   "Page not found · ByteKit": "Nie znaleziono strony · ByteKit",
   "ByteKit can decode this token. Signature verification is available only for HS256, HS384 and HS512 with a shared secret.": "ByteKit może zdekodować ten token. Weryfikacja podpisu za pomocą wspólnego tajnego klucza jest dostępna tylko dla HS256, HS384 i HS512.",
   "{algorithms} are unsuitable for security because collisions can be created deliberately. Use them only to detect accidental corruption or to match a legacy checksum. Never use any of these functions on their own to store passwords.": "{algorithms} są niebezpieczne, bo można wywołać kolizje. Używaj ich tylko do wykrywania przypadkowych uszkodzeń lub sprawdzania starych sum kontrolnych. Żadna z tych funkcji sama nie nadaje się do przechowywania haseł.",
-  "Mobile menu": "Menu mobilne"
+  "Mobile menu": "Menu mobilne",
+  "RFC 2324 (April Fools')": "RFC 2324 (żart primaaprilisowy)"
 }

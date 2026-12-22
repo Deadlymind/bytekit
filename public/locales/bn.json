@@ -1373,5 +1373,6 @@
   "Page not found · ByteKit": "পৃষ্ঠা খুঁজে পাওয়া যায়নি · ByteKit",
   "ByteKit can decode this token. Signature verification is available only for HS256, HS384 and HS512 with a shared secret.": "ByteKit এই টোকেন ডিকোড করতে পারে। শেয়ার করা গোপন কী দিয়ে শুধু HS256, HS384 ও HS512 স্বাক্ষর যাচাই করা যায়।",
   "{algorithms} are unsuitable for security because collisions can be created deliberately. Use them only to detect accidental corruption or to match a legacy checksum. Never use any of these functions on their own to store passwords.": "{algorithms} নিরাপদ নয়, কারণ ইচ্ছাকৃতভাবে সংঘর্ষ ঘটানো যায়। শুধু অনিচ্ছাকৃত ক্ষতি শনাক্ত করতে বা পুরোনো চেকসাম মেলাতে ব্যবহার করুন। পাসওয়ার্ড রাখতে এই ফাংশনগুলোর কোনোটিই একা ব্যবহার করবেন না।",
-  "Mobile menu": "মোবাইল মেনু"
+  "Mobile menu": "মোবাইল মেনু",
+  "RFC 2324 (April Fools')": "RFC 2324 (এপ্রিল ফুলের মজা)"
 }

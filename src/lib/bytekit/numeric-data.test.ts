@@ -447,6 +447,8 @@ describe("HTTP status codes", () => {
   it("looks up and searches", () => {
     expect(findStatus(404)?.name).toBe("Not Found");
     expect(findStatus(418)?.name).toBe("I'm a teapot");
+    const translate = (text: string) => text === "RFC 2324 (April Fools')" ? "RFC 2324 (poisson d’avril)" : text;
+    expect(searchStatuses("poisson", translate).map((s) => s.code)).toEqual([418]);
     expect(findStatus(299)).toBeUndefined();
     expect(searchStatuses("40").map((s) => s.code)).toEqual([400, 401, 402, 403, 404, 405, 406, 407, 408, 409]);
     expect(searchStatuses("3xx").every((s) => s.code >= 300 && s.code < 400)).toBe(true);

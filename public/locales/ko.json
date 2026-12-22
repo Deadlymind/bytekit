@@ -1373,5 +1373,6 @@
   "Page not found · ByteKit": "페이지를 찾을 수 없습니다 · ByteKit",
   "ByteKit can decode this token. Signature verification is available only for HS256, HS384 and HS512 with a shared secret.": "ByteKit에서 이 토큰을 디코딩할 수 있습니다. 공유 비밀 키를 사용한 서명 검증은 HS256, HS384, HS512만 지원합니다.",
   "{algorithms} are unsuitable for security because collisions can be created deliberately. Use them only to detect accidental corruption or to match a legacy checksum. Never use any of these functions on their own to store passwords.": "{algorithms}은 충돌을 의도적으로 만들 수 있어 안전하지 않습니다. 우발적인 손상 감지나 기존 체크섬 비교에만 사용하세요. 비밀번호 저장에 이 함수들을 단독으로 사용하지 마세요.",
-  "Mobile menu": "모바일 메뉴"
+  "Mobile menu": "모바일 메뉴",
+  "RFC 2324 (April Fools')": "RFC 2324 (만우절 농담)"
 }

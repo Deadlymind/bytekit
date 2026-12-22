@@ -1373,5 +1373,6 @@
   "Page not found · ByteKit": "Không tìm thấy trang · ByteKit",
   "ByteKit can decode this token. Signature verification is available only for HS256, HS384 and HS512 with a shared secret.": "ByteKit có thể giải mã token này. Bạn chỉ có thể xác minh chữ ký HS256, HS384 và HS512 bằng khóa bí mật dùng chung.",
   "{algorithms} are unsuitable for security because collisions can be created deliberately. Use them only to detect accidental corruption or to match a legacy checksum. Never use any of these functions on their own to store passwords.": "{algorithms} không an toàn vì có thể tạo va chạm có chủ ý. Chỉ dùng để phát hiện lỗi ngoài ý muốn hoặc so khớp tổng kiểm tra cũ. Không dùng riêng bất kỳ hàm nào ở đây để lưu mật khẩu.",
-  "Mobile menu": "Menu trên điện thoại"
+  "Mobile menu": "Menu trên điện thoại",
+  "RFC 2324 (April Fools')": "RFC 2324 (trò đùa Cá tháng Tư)"
 }
