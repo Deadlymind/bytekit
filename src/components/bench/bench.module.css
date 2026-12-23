@@ -813,3 +813,26 @@ div.passOn {
     padding-inline: 0.4rem;
   }
 }
+
+/* On small phones the words on the buttons are longer in other languages than the room beside their names. */
+@media (max-width: 420px) {
+  html:not([lang="en"]) .label .actions > button {
+    min-width: auto;
+    max-width: 100%;
+    line-height: 1.2;
+    text-align: start;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  html:not([lang="en"]) .ways li {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding-block-end: 0.35rem;
+  }
+  html:not([lang="en"]) .ways li b {
+    padding-block: 0.6rem 0;
+  }
+  html:not([lang="en"]) .ways li span {
+    margin-inline-start: -0.6rem;
+  }
+}
