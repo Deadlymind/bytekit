@@ -166,3 +166,10 @@
     background-color: color-mix(in oklch, var(--brand) 30%, transparent);
   }
 }
+
+/* Long words in the headline stay whole on the smallest phones. */
+@media (max-width: 345px) {
+  html:not([lang="en"]) h1.text-4xl {
+    font-size: 2rem;
+  }
+}
