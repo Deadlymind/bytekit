@@ -233,6 +233,16 @@ export function compactDuration(length: Exact): string {
   return `${negative ? "-" : ""}${parts.join(" ") || "0s"}`;
 }
 
+/**
+ * Who reads the compact form. nginx takes whole numbers down to milliseconds. systemd also takes decimals, drops what is
+ * finer than a microsecond, and has 64 bits for the microseconds. Neither of them knows a minus.
+ */
+export function compactReaders(length: Exact): "both" | "systemd" | null {
+  const microseconds = plain(moved(length, -3));
+  if (/[-.]/.test(microseconds) || BigInt(microseconds) >= 2n ** 64n - 1n) return null;
+  return /^(\d+([dhms]|ms) ?)+$/.test(compactDuration(length)) ? "both" : "systemd";
+}
+
 /** What Go writes for a time.Duration and also reads: "26h30m0s", no days and no spaces. Null for what does not fit into its 64 bits. */
 export function goDuration(length: Exact): string | null {
   const { negative, days, hours, minutes, seconds, small } = splitDuration(length);

@@ -1,3 +1,5 @@
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { asciiOf, bitLength, bitView, fitWidth, formatInBase, parseInBase, toggleBit } from "./bases";
 import { utf8Encode } from "./bytes";
@@ -5,13 +7,14 @@ import { applyClauses, describeMode, parseMode, toClauses, toOctal, toSymbolic }
 import { contrastRatio, formatHex, formatHsl, formatOklch, formatRgb, hslToRgb, oklchToRgb, parseColor, rgbToHsl, rgbToOklch, summarizeColor } from "./color";
 import { CRON_EXAMPLES, describeCron, explainFields, nextRuns, parseCron, usesDayOr } from "./cron";
 import { durationWords } from "./display";
-import { plain, toNumber } from "./exact";
+import { moved, plain, toNumber } from "./exact";
 import { HTTP_STATUSES, findStatus, searchStatuses } from "./http-status";
 import { convertLineEndings, inspectBytes, inspectText, stripBom, stripHidden, trimTrailingWhitespace, visualize } from "./inspect";
 import { MIME_TYPES, contentTypeHeader, mimeForExtension, mimeForType, searchMime } from "./mime";
 import {
   clockDuration,
   compactDuration,
+  compactReaders,
   convertDuration,
   convertSize,
   formatNumber,
@@ -240,6 +243,35 @@ describe("durations", () => {
     const length = parseDuration(text, unit);
     return [compactDuration(length), goDuration(length), clockDuration(length), isoDuration(length)];
   };
+
+  it("says that systemd and nginx read the compact form only where they do", () => {
+    const readers = (text: string) => [compactDuration(parseDuration(text)), compactReaders(parseDuration(text))];
+    expect(readers("1d 2h 30m")).toEqual(["1d 2h 30m", "both"]);
+    expect(readers("250 ms")).toEqual(["250ms", "both"]);
+    expect(readers("0")).toEqual(["0s", "both"]);
+    // nginx knows no decimals and nothing below a millisecond.
+    expect(readers("1m 3.5s")).toEqual(["1m 3.5s", "systemd"]);
+    expect(readers("1.5 ms")).toEqual(["1.5ms", "systemd"]);
+    expect(readers("40 µs")).toEqual(["40µs", "systemd"]);
+    // systemd counts microseconds, in 64 bits, and forwards only.
+    expect(readers("1.0000001s")[1]).toBeNull();
+    expect(readers("300 ns")[1]).toBeNull();
+    expect(readers("-45s")[1]).toBeNull();
+    expect(readers("600000 years")[1]).toBeNull();
+    expect(readers("500000 years")[1]).toBe("both");
+  });
+
+  const analyze = "/usr/bin/systemd-analyze";
+  it.skipIf(!existsSync(analyze))("systemd reads the compact form as the same length", () => {
+    const texts = ["0", "1ms", "250 ms", "40 µs", "1.5 ms", "3.5s", "1m 3.000001s", "1d 2h 30m", "365d 0.123456s", "1234567890123", "500000 years"];
+    // Some numbers that nobody picked: 0.000007 s, 0.00049 s and so on up to 9 years.
+    for (let n = 7n; n < 3n * 10n ** 14n; n = n * 7n + 3n) texts.push(`${n} µs`);
+    const lengths = texts.map((text) => parseDuration(text));
+    expect(lengths.map(compactReaders)).not.toContain(null);
+    const printed = execFileSync(analyze, ["timespan", ...lengths.map(compactDuration)], { encoding: "utf8" });
+    const read = [...printed.matchAll(/(?:[μµu]s): (\d+)/g)].map(([, microseconds]) => microseconds);
+    expect(read).toEqual(lengths.map((length) => plain(moved(length, -3))));
+  });
 
   it("parses unit lists, clock time and ISO 8601", () => {
     expect(ns("90")).toBe(90e9);
@@ -611,10 +643,19 @@ describe("line-ending and encoding inspector", () => {
   });
 
   it("makes whitespace visible", () => {
-    const { lines, truncated } = visualize("a b\t\r\nc\u200b\n");
-    expect(truncated).toBe(false);
-    expect(lines.map((line) => line.map((t) => (t.type === "text" ? t.value : `[${t.label}]`)).join(""))).toEqual(["a[·]b[→][CRLF]", "c[ZWSP][LF]", ""]);
-    expect(visualize("x".repeat(50), 10).truncated).toBe(true);
+    const seen = (text: string, ...most: number[]) => {
+      const { lines, shown } = visualize(text, ...most);
+      return [...lines.map((line) => line.map((t) => (t.type === "text" ? t.value : `[${t.label}]`)).join("")), shown];
+    };
+    expect(seen("a b\t\r\nc\u200b\n")).toEqual(["a[·]b[→][CRLF]", "c[ZWSP][LF]", "", 9]);
+    expect(seen("\r\r\n\n")).toEqual(["[CR]", "[CRLF]", "[LF]", "", 4]);
+    // A row of spaces or tabs is one mark, hidden characters stand one by one.
+    expect(seen("    a\t\t b\u200b\u200b")).toEqual(["[····]a[→→][·]b[ZWSP][ZWSP]", 11]);
+    expect(seen("x".repeat(50), 10)).toEqual(["x".repeat(10), 10]);
+    expect(seen("\n".repeat(50), 40, 3)).toEqual(["[LF]", "[LF]", "[LF]", "", 3]);
+    // Neither an emoji nor a line break is cut in two.
+    expect(seen("ab😀c", 3)).toEqual(["ab😀", 4]);
+    expect(seen("ab\r\nc", 3)).toEqual(["ab[CRLF]", "", 4]);
   });
 
   it("converts and cleans", () => {

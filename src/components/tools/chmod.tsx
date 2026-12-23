@@ -11,6 +11,8 @@ import { COMMON_MODES, describeMode, parseMode, SETGID, SETUID, shellPath, STICK
 import { useLocale } from "@/use-locale";
 import own from "./tools.module.css";
 
+const SPECIAL = SETUID | SETGID | STICKY;
+
 /** Four columns with three holes each: the digits of the octal number, from left to right. */
 const columns = [
   { name: "Special", holes: [{ bit: SETUID, label: "setuid" }, { bit: SETGID, label: "setgid" }, { bit: STICKY, label: "sticky" }] },
@@ -107,11 +109,16 @@ export default function Chmod() {
           facts={[
             { label: "Octal", value: octal },
             { label: "Symbolic", value: toSymbolic(mode), hint: t("As shown by ls -l, after the file type character.") },
-            { label: "Symbolic command", value: `chmod ${toClauses(mode)} ${target}`, hint: t("Sets the same mode whatever it was before.") },
+            { label: "Symbolic command", value: `chmod ${toClauses(mode)} ${target}`, hint: t("Does the same as the number.") },
             { label: "Recursive", value: `chmod -R ${octal} ${target}`, hint: t("Applies to a directory and everything inside it.") },
-            { label: "umask", value: info.umask, hint: t("The umask that gives new directories this mode (and new files the same without execute).") },
+            {
+              label: "umask",
+              value: info.umask,
+              hint: mode & SPECIAL ? t("No umask gives the special bits. This one gives the rest.") : t("The umask that gives new directories this mode (and new files the same without execute)."),
+            },
           ]}
         />
+        {mode & (SETUID | SETGID) ? null : <Remark>{t("On most Linux systems a directory keeps the setuid and setgid bits it already has. {command} clears them.", { command: `chmod 0${digits} ${target}` })}</Remark>}
       </Pane>
     </Panes>
   );

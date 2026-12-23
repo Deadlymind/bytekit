@@ -292,52 +292,42 @@ const MARK_LABELS: Record<number, string> = {
 };
 
 /**
- * Splits text into lines of tokens in which every whitespace and invisible character is an explicit
- * mark. Only the first `maxChars` characters are processed, to keep rendering quick.
+ * Splits text into lines of tokens in which every whitespace and invisible character is an explicit mark; a row of
+ * spaces or tabs is one. Only so many characters and marks are taken, to keep drawing quick: `shown` says how far that is.
  */
-export function visualize(text: string, maxChars = 20000): { lines: VisibleToken[][]; truncated: boolean } {
-  const truncated = text.length > maxChars;
-  const source = truncated ? text.slice(0, maxChars) : text;
+export function visualize(text: string, maxChars = 20_000, maxMarks = 5_000): { lines: VisibleToken[][]; shown: number } {
   const lines: VisibleToken[][] = [[]];
-  let buffer = "";
-  const current = () => lines[lines.length - 1];
-  const flush = () => {
-    if (buffer !== "") {
-      current().push({ type: "text", value: buffer });
-      buffer = "";
+  let marks = 0;
+  const add = (token: VisibleToken) => {
+    const line = lines[lines.length - 1];
+    const last = line.at(-1);
+    if (last?.type === "text" && token.type === "text") last.value += token.value;
+    else if (last?.type === "mark" && token.type === "mark" && last.kind === token.kind && /^(space|tab)$/.test(token.kind)) last.label += token.label;
+    else {
+      line.push(token);
+      if (token.type === "mark") marks++;
+      if (token.type === "mark" && token.kind === "eol") lines.push([]);
     }
   };
-  const mark = (label: string, kind: "space" | "tab" | "eol" | "hidden", title: string) => {
-    flush();
-    current().push({ type: "mark", label, kind, title });
-  };
-  for (let i = 0; i < source.length; i++) {
-    const code = source.codePointAt(i)!;
+  const mark = (label: string, kind: "space" | "tab" | "eol" | "hidden", title: string) => add({ type: "mark", label, kind, title });
+  let at = 0;
+  while (at < Math.min(text.length, maxChars) && marks < maxMarks) {
+    const code = text.codePointAt(at)!;
     const char = String.fromCodePoint(code);
-    if (code > 0xffff) i++;
-    if (code === 13 && source.charCodeAt(i + 1) === 10) {
+    if (text.startsWith("\r\n", at)) {
       mark("CRLF", "eol", "Carriage return + line feed (Windows)");
-      i++;
-      lines.push([]);
-    } else if (code === 13) {
-      mark("CR", "eol", "Carriage return (classic Mac OS)");
-      lines.push([]);
-    } else if (code === 10) {
-      mark("LF", "eol", "Line feed (Unix)");
-      lines.push([]);
-    } else if (code === 32) {
-      mark("·", "space", "Space");
-    } else if (code === 9) {
-      mark("→", "tab", "Tab");
-    } else if (isHidden(code) && !isNeeded(code, source, code > 0xffff ? i - 1 : i)) {
+      at++;
+    } else if (code === 13) mark("CR", "eol", "Carriage return (classic Mac OS)");
+    else if (code === 10) mark("LF", "eol", "Line feed (Unix)");
+    else if (code === 32) mark("·", "space", "Space");
+    else if (code === 9) mark("→", "tab", "Tab");
+    else if (isHidden(code) && !isNeeded(code, text, at)) {
       const notation = `U+${code.toString(16).toUpperCase().padStart(4, "0")}`;
       mark(MARK_LABELS[code] ?? notation, "hidden", `${notation} ${categorize(code)}`);
-    } else {
-      buffer += char;
-    }
+    } else add({ type: "text", value: char });
+    at += char.length;
   }
-  flush();
-  return { lines, truncated };
+  return { lines, shown: at };
 }
 
 export function convertLineEndings(text: string, to: LineEnding): string {

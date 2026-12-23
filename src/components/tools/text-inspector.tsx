@@ -17,7 +17,8 @@ import own from "./tools.module.css";
 const titleOf = (title: string) => title.replace(/^(U\+[0-9A-F]+ )?(.+)$/, (_, code: string | undefined, name: string) => (code ?? "") + t(name));
 
 function Visible({ text }: { text: string }) {
-  const { lines, truncated } = useMemo(() => {
+  const lang = useLocale();
+  const { lines, shown } = useMemo(() => {
     const seen = visualize(text);
     // A text that ends with a line break has no further line to show.
     return { ...seen, lines: seen.lines.length > 1 && seen.lines.at(-1)?.length === 0 ? seen.lines.slice(0, -1) : seen.lines };
@@ -43,7 +44,7 @@ function Visible({ text }: { text: string }) {
           <p>{t("The text appears here with its spaces, line ends and hidden characters.")}</p>
         )}
       </div>
-      {truncated ? <Remark>{t("Here you see the first {count} characters. Copy and Save take all of them.", { count: "20,000" })}</Remark> : null}
+      {shown < text.length ? <Remark>{t("Here you see the first {count} characters. Copy and Save take all of them.", { count: shown.toLocaleString(lang) })}</Remark> : null}
     </>
   );
 }

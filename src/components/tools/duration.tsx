@@ -8,7 +8,7 @@ import { attempt } from "@/components/bench/use-outcome";
 import { errorText } from "@/components/say/said";
 import { t } from "@/i18n";
 import { durationWords } from "@/lib/bytekit/display";
-import { clockDuration, compactDuration, convertDuration, durationDoubt, goDuration, isoDuration, parseDuration } from "@/lib/bytekit/units";
+import { clockDuration, compactDuration, compactReaders, convertDuration, durationDoubt, goDuration, isoDuration, parseDuration } from "@/lib/bytekit/units";
 import { useLocale } from "@/use-locale";
 import { Doubt } from "./doubt";
 
@@ -19,6 +19,7 @@ export default function Duration() {
   const length = result?.length ?? null;
   const words = length ? durationWords(length, lang) : "";
   const go = length ? goDuration(length) : null;
+  const readers = length ? compactReaders(length) : null;
   return (
     <Panes>
       <Line label="Duration" value={state.input} placeholder="1d 2h 30m, 90 minutes, 1:30:00, PT1H30M or a number" error={error ? errorText(error) : null} onChange={(input) => set({ input })}>
@@ -35,7 +36,7 @@ export default function Duration() {
             <Facts
               long
               facts={[
-                { label: "Compact", value: compactDuration(length), hint: t("The form systemd, nginx and many config files accept.") },
+                { label: "Compact", value: compactDuration(length), hint: readers === "both" ? t("The form systemd, nginx and many config files accept.") : readers && t("systemd accepts this form, nginx only whole numbers.") },
                 ...(go ? [{ label: "Go (time.Duration)", value: go, hint: t("Go knows no days and no spaces.") }] : []),
                 { label: "Clock", value: clockDuration(length), hint: t("Hours, minutes and seconds.") },
                 { label: "ISO 8601", value: isoDuration(length) },
