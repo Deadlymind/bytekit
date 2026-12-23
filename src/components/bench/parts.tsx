@@ -275,6 +275,9 @@ export type Fact = {
   copies?: string | false;
 };
 
+/** A signature in Base64url has hyphens in it. No line ends there early. */
+const SOLID = /^[\w-]{40,}$/;
+
 /** Names and values, each with a button to copy it. Long values stand below their names. */
 export function Facts({ facts, columns = 1, long, pending }: { facts: Fact[]; columns?: 1 | 2; long?: boolean; pending?: boolean }) {
   useLocale();
@@ -284,7 +287,7 @@ export function Facts({ facts, columns = 1, long, pending }: { facts: Fact[]; co
         <div key={label} data-level={level}>
           <dt>{t(label)}</dt>
           <dd>
-            {words ? <span data-user-content={words === "written" ? "" : undefined}>{value}</span> : <span className="print" data-user-content="" dir="ltr">{loose(value)}</span>}
+            {words ? <span data-user-content={words === "written" ? "" : undefined}>{value}</span> : <span className="print" data-solid={SOLID.test(value) || undefined} data-user-content="" dir="ltr">{loose(value)}</span>}
             {hint ? <small>{hint}</small> : null}
           </dd>
           {copies === false || !value ? null : (

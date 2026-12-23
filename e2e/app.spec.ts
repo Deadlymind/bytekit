@@ -661,7 +661,7 @@ test("the samples fit beside each other, and where they do not, a press brings t
 test("every card in the drawer shows its whole name and its whole text, however narrow the wallet is", async ({ page }) => {
   test.slow();
   const found: string[] = [];
-  for (const lang of ["en", "fr", "es", "pl", "vi", "ur", "bn"]) {
+  for (const lang of ["en", "fr", "es", "pl", "ru", "vi", "ur", "bn"]) {
     await page.goto(`/?lang=${lang}`);
     await page.waitForFunction((wanted) => document.documentElement.lang === wanted && document.documentElement.dataset.loadout === "ready", lang);
     await calm(page);
@@ -691,6 +691,25 @@ test("every card in the drawer shows its whole name and its whole text, however 
     }
   }
   expect(found).toEqual([]);
+});
+
+test("a card turns over in its wallet, one at a time, and the wallet keeps its height", async ({ page }) => {
+  await open(page, "/");
+  const wallet = page.locator('section[aria-labelledby="family-web"] > ul');
+  const height = async () => (await wallet.boundingBox())?.height ?? 0;
+  const turn = (name: string) => button(wallet, `Turn over the card “${name}”`);
+  const before = await height();
+  for (const [name, other] of [["JWT decoder", "Subnet calculator"], ["Subnet calculator", "JWT decoder"]]) {
+    await turn(name).click();
+    await expect(turn(name)).toHaveAttribute("aria-expanded", "true");
+    await expect(turn(other)).toHaveAttribute("aria-expanded", "false");
+    await expect(wallet.getByRole("link", { name: `Open ${name}`, exact: true })).toBeVisible();
+    await settle(page);
+    expect(Math.abs((await height()) - before)).toBeLessThan(1.5);
+  }
+  await turn("Subnet calculator").click();
+  await wallet.getByRole("link", { name: "Subnet calculator" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("IPv4 and IPv6 subnet calculator");
 });
 
 test("no word of an answer is torn on a phone, in the languages with the longest words", async ({ page }) => {

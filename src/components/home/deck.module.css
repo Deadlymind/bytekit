@@ -51,8 +51,7 @@
 .stack {
   --strip: 3.25rem;
   --whole: 11.25rem;
-  height: calc((var(--cards) - 1) * var(--strip) + var(--whole) + 1.4rem);
-  padding: 0.7rem 0.7rem 0;
+  padding: 0.7rem;
   overflow: clip;
   background: var(--bed);
 }
@@ -65,6 +64,14 @@
 .place[data-turned] {
   height: calc(var(--whole) + 0.35rem);
 }
+/* The front card is as high as its text, in every language and typeface. What it moves down it takes from the end of the wallet, which keeps its height. */
+.place:last-child {
+  height: auto;
+  transition: margin-bottom var(--calm) var(--ease);
+}
+.stack:has(> .place[data-turned]:not(:last-child)) > .place:last-child {
+  margin-bottom: calc(var(--strip) - var(--whole) - 0.35rem);
+}
 .card {
   position: absolute;
   inset: 0 0 auto;
@@ -75,6 +82,11 @@
 }
 .place[data-turned] .card {
   transform: rotateX(180deg);
+}
+.place:last-child :is(.card, .face, .open) {
+  position: relative;
+  height: auto;
+  min-height: var(--whole);
 }
 .face,
 .back {
@@ -118,6 +130,9 @@
   padding-inline: 1.35rem 8.75rem;
   text-decoration: none;
 }
+.place:last-child .open {
+  padding-bottom: 0.9rem;
+}
 /* Of a card that stands behind another one only the strip above that one can be pressed. */
 .place:not(:last-child) .open {
   bottom: auto;
@@ -152,7 +167,7 @@
   inset-inline-end: 3rem;
   top: 0.55rem;
   width: auto;
-  height: calc(100% - 1.1rem);
+  height: calc(var(--whole) - 1.1rem);
   pointer-events: none;
 }
 .turn {

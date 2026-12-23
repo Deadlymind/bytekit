@@ -2,7 +2,7 @@
 
 import { FlipVertical2, Search } from "lucide-react";
 import Link from "next/link";
-import { type CSSProperties, useState } from "react";
+import { useState } from "react";
 import { Holes } from "@/components/card/holes";
 import { Reading } from "@/components/card/reading";
 import { whole } from "@/components/say/whole";
@@ -58,7 +58,7 @@ export function Deck() {
           {wallets.map(({ id, label, tools }) => (
             <section key={id} data-family={id} className={s.wallet} aria-labelledby={`family-${id}`}>
               <h3 id={`family-${id}`}>{t(label)}</h3>
-              <ul className={`${s.stack} on-bed`} style={{ "--cards": tools.length } as CSSProperties}>
+              <ul className={`${s.stack} on-bed`}>
                 {tools.map((tool) => (
                   <Card key={tool.slug} tool={tool} turned={turned[id] === tool.slug} onTurn={() => setTurned((all) => ({ ...all, [id]: all[id] === tool.slug ? undefined : tool.slug }))} />
                 ))}

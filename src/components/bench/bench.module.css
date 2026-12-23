@@ -429,6 +429,9 @@ html:global(.dark) .trouble {
   white-space: pre-wrap;
   text-align: start;
 }
+.facts dd > [data-solid] {
+  word-break: break-all;
+}
 .facts small {
   font-size: 0.9375rem;
   color: var(--muted);
