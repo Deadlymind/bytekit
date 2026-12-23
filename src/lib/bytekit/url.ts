@@ -197,6 +197,12 @@ function safeDecode(text: string): string {
   return urlDecode(text).text;
 }
 
+/** An address in which one part was typed anew, written as a browser sends it. */
+export function withPart(parts: UrlParts, key: keyof UrlParts, typed: string): string {
+  const value = key === "protocol" ? typed.replace(/[:/\s]/g, "") : key === "pathname" || key === "hash" ? typed.replace(/\P{ASCII}+/gu, (letters) => urlEncode(letters, "component")) : typed;
+  return buildUrl({ ...parts, [key]: value });
+}
+
 /** Rebuilds a URL from its parts. Parts are written as given, apart from the escaping a URL needs. */
 export function buildUrl(parts: UrlParts): string {
   const protocol = parts.protocol.endsWith(":") || parts.protocol === "" ? parts.protocol : `${parts.protocol}:`;
@@ -214,6 +220,6 @@ export function buildUrl(parts: UrlParts): string {
   if (path !== "" && !path.startsWith("/") && (hasAuthority || protocol === "file:")) path = `/${path}`;
   out += path.replace(/[\s"<>`{}]/g, (c) => urlEncode(c, "all")).replace(/[?#]/g, (c) => urlEncode(c, "all"));
   if (parts.query !== "") out += `?${parts.query.replace(/#/g, "%23").replace(/ /g, "+")}`;
-  if (parts.hash !== "") out += `#${parts.hash.replace(/ /g, "%20")}`;
+  if (parts.hash !== "") out += `#${parts.hash.replace(/[\s"<>`]/g, (c) => urlEncode(c, "all"))}`;
   return out;
 }

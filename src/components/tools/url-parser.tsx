@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/fields";
 import { plural, t } from "@/i18n";
 import { queryToJson } from "@/lib/bytekit/query-json";
-import { buildQuery, buildUrl, type ParsedUrl, parseUrl, type QueryParam, type UrlParts } from "@/lib/bytekit/url";
+import { buildQuery, buildUrl, type ParsedUrl, parseUrl, type QueryParam, type UrlParts, withPart } from "@/lib/bytekit/url";
 import { useLocale } from "@/use-locale";
 import own from "./tools.module.css";
 
@@ -62,9 +62,7 @@ export default function UrlParser() {
   const { state, set } = useTool("url-parser");
   const { result: url, error } = useMemo(() => attempt(() => (state.input.trim() ? parseUrl(state.input) : null)), [state.input]);
   const setPart = (key: keyof UrlParts, value: string) => {
-    if (!url) return;
-    const clean = key === "protocol" ? value.replace(/[:/\s]/g, "") : value;
-    set({ input: buildUrl({ ...partsOf(url), [key]: clean }) }, key);
+    if (url) set({ input: withPart(partsOf(url), key, value) }, key);
   };
   const setParams = (params: QueryParam[], label: string) => {
     if (url) set({ input: buildUrl({ ...partsOf(url), query: buildQuery(params) }) }, label);

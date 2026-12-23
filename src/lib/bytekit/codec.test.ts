@@ -5,7 +5,7 @@ import { EscapeError, escapeString, unescapeString } from "./escape";
 import { ESCAPE_TARGETS } from "./lists";
 import { jsonToQuery, keyPath, queryToJson, splitPairs } from "./query-json";
 import { decodeHexDump, describeCodePoints, unicodeDecode, unicodeEncode } from "./unicode";
-import { buildQuery, buildUrl, parseQuery, parseUrl, urlDecode, urlEncode } from "./url";
+import { buildQuery, buildUrl, parseQuery, parseUrl, urlDecode, urlEncode, withPart } from "./url";
 
 describe("Base64", () => {
   it("matches the RFC 4648 test vectors", () => {
@@ -169,6 +169,22 @@ describe("URL parser", () => {
     const rebuilt = buildUrl({ ...url, query: buildQuery(params) });
     expect(rebuilt).toBe("https://example.com/search?q=cats&page=3&sort+by=newest+%26+best#top");
     expect(parseUrl(rebuilt).params).toEqual(params);
+  });
+
+  it("writes a part that was typed as a browser sends it", () => {
+    const base = "https://cards.example:8443/drawer/nine?hole=12#card-29";
+    for (const typed of ["/drawer 9/größe?", "/洞/👋🏽/x", '/a"b<c>d`e{f}#g', "/already%20done", "/"]) {
+      const wanted = new URL(base);
+      wanted.pathname = typed;
+      expect(withPart(parseUrl(base), "pathname", typed)).toBe(wanted.href);
+    }
+    for (const typed of ["größe 9", 'a"b<c>`d', "洞#洞", ""]) {
+      const wanted = new URL(base);
+      wanted.hash = typed;
+      expect(withPart(parseUrl(base), "hash", typed)).toBe(wanted.href);
+    }
+    expect(withPart(parseUrl("https://cards.example/größe?a=1"), "port", "99")).toBe("https://cards.example:99/gr%C3%B6%C3%9Fe?a=1");
+    expect(withPart(parseUrl(base), "protocol", "http://")).toBe("http://cards.example:8443/drawer/nine?hole=12#card-29");
   });
 
   it("parses and builds query strings", () => {

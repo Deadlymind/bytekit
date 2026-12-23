@@ -586,9 +586,16 @@ html[dir="rtl"] .next {
     margin-inline: calc(-1 * var(--side));
   }
 }
+/* On the smallest phones the holes make room for the longest names, such as “Decodificatore”. */
 @media (max-width: 350px) {
+  .answer header {
+    column-gap: 0.75rem;
+  }
   .answer h2,
   .answer[data-best] h2 {
     font-size: 1.12rem;
+  }
+  .name {
+    width: 4.9rem;
   }
 }
