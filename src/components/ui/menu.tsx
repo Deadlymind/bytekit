@@ -1,7 +1,7 @@
 "use client";
 
 import { ChevronDown, type LucideIcon } from "lucide-react";
-import { type KeyboardEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
+import { type KeyboardEvent, type MouseEvent, type ReactNode, useId, useLayoutEffect, useRef, useState } from "react";
 import s from "./ui.module.css";
 
 /** Below the button when there is room, above it when there is not, and never outside the window. */
@@ -40,7 +40,7 @@ export function Menu({ label, name, icon: Icon, kind = "plain", className = "", 
   title?: string;
   /** Somebody is about to press the button: time to fetch what the sheet will need. */
   onNear?: () => void;
-  /** A function is only asked once the sheet opens, for contents that take some work. */
+  /** A function is only asked once the sheet opens, for contents that take some work. Links close the sheet by themselves. */
   children: ReactNode | ((close: () => void) => ReactNode);
 }) {
   const id = useId();
@@ -55,6 +55,10 @@ export function Menu({ label, name, icon: Icon, kind = "plain", className = "", 
     panel.current.querySelector<HTMLElement>("a[href], button:not(:disabled), input")?.focus({ preventScroll: true });
   }, [shown]);
 
+  // Within the app a link changes the page and leaves the rest as it is, the open sheet too.
+  const follow = (event: MouseEvent<HTMLDivElement>) => {
+    if (event.target instanceof Element && event.target.closest("a[href]")) close();
+  };
   const press = (event: KeyboardEvent<HTMLDivElement>) => {
     const by = { ArrowDown: 1, ArrowUp: -1 }[event.key];
     if (!by || !(event.target instanceof HTMLElement) || event.target.matches("input, select, textarea")) return;
@@ -85,7 +89,7 @@ export function Menu({ label, name, icon: Icon, kind = "plain", className = "", 
         <span className={s.label}>{label}</span>
         {caret ? <ChevronDown size={16} strokeWidth={2.25} aria-hidden="true" className={s.caret} /> : null}
       </button>
-      <div ref={panel} id={id} popover="auto" className={`${s.menu} ${panelClass}`} data-placed={shown || undefined} onKeyDown={press} onToggle={(event) => setShown(event.newState === "open")}>
+      <div ref={panel} id={id} popover="auto" className={`${s.menu} ${panelClass}`} data-placed={shown || undefined} onKeyDown={press} onClick={follow} onToggle={(event) => setShown(event.newState === "open")}>
         {typeof children === "function" ? (shown ? children(close) : null) : children}
       </div>
     </>

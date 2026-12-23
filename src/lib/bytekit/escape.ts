@@ -191,9 +191,10 @@ export function unescapeString(text: string, target: EscapeTarget): string {
     case "sql":
       return stripWrap(text, "'").replace(/''/g, "'");
     case "sql-mysql":
+      // MySQL leaves \% and \_ as they stand, because LIKE wants to see them.
       return stripWrap(text, "'")
         .replace(/''/g, "'")
-        .replace(/\\([\s\S])/g, (_, c: string) => ({ "0": "\0", b: "\b", t: "\t", n: "\n", r: "\r", Z: "\x1a" })[c] ?? c);
+        .replace(/\\([\s\S])/g, (both, c: string) => ({ "0": "\0", b: "\b", t: "\t", n: "\n", r: "\r", Z: "\x1a", "%": both, _: both })[c] ?? c);
     case "shell-posix":
       return stripWrap(text, "'").replace(/'\\''/g, "'").replace(/'"'"'/g, "'");
     case "shell-ansi":

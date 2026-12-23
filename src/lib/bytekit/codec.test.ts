@@ -319,6 +319,8 @@ describe("string escaper", () => {
   it("escapes SQL strings", () => {
     expect(escapeString("O'Reilly", "sql")).toBe("'O''Reilly'");
     expect(escapeString("a\\b'c\n", "sql-mysql")).toBe("'a\\\\b''c\\n'");
+    // The manual of MySQL, chapter "String Literals": \% and \_ stay two characters, any other backslash goes.
+    expect(unescapeString("'50\\% of my\\_table, \\x41, it\\'s \\\\ and \\Z'", "sql-mysql")).toBe("50\\% of my\\_table, x41, it's \\ and \x1a");
     expect(unescapeString("'O''Reilly'", "sql")).toBe("O'Reilly");
     expect(() => escapeString("a\0b", "sql")).toThrow(EscapeError);
   });

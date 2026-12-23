@@ -91,7 +91,9 @@ export function PassOn({ text, why, pending, here, passed }: { text: string; why
     <Menu kind="quiet" icon={CornerUpRight} caret={false} label={t("Pass on")} disabled={!text} title={text ? t("Open this result in another tool") : why} panelClass={s.passOn} onNear={callRecogniser}>
       {(close) =>
         pending ? (
-          <p>{t("Looking…")}</p>
+          <div className={s.ways}>
+            <p>{t("Looking…")}</p>
+          </div>
         ) : (
           <Ways
             text={text}

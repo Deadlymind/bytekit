@@ -491,7 +491,7 @@ test.describe("chains", () => {
     await pick(page, "Decode");
     await field(page, "Encoded").fill(encodeURIComponent(Buffer.from("Do not fold, spindle or mutilate. Drawer 9.").toString("base64")));
     await button(page, "Pass on").click();
-    const sheet = page.locator("[popover]:popover-open");
+    const sheet = page.locator("header [popover]:popover-open");
     await expect(sheet.getByText("Fits this result")).toBeVisible();
     await expect(sheet.getByRole("button").first()).toContainText("Base64");
     expect(await sheet.evaluate((one) => one.scrollWidth - one.clientWidth)).toBeLessThanOrEqual(0);
@@ -539,6 +539,27 @@ test("code stays in letters of one width, also where the words need a typeface o
   expect(found).toEqual([]);
 });
 
+test("the menu of a phone is there with the first press, and closes behind the visitor", async ({ page }) => {
+  await page.setViewportSize(sizes.phone);
+  await open(page, "/");
+  const menu = page.getByRole("button", { name: "Menu", exact: true });
+  const sheet = page.locator("header [popover]:popover-open");
+  // Asked in the moment of the press, and not a little later.
+  const rows = await menu.evaluate((button) => {
+    (button as HTMLElement).click();
+    return [...document.querySelectorAll<HTMLElement>("header [popover]:popover-open a")].map((row) => row.innerText.trim());
+  });
+  expect(rows).toEqual(["All tools", "Chains", "FAQ", "Privacy", "Classic design"]);
+  await sheet.getByRole("link", { name: "Chains" }).click();
+  await expect(page).toHaveURL(/\/chains\/$/);
+  await expect(sheet).toHaveCount(0);
+  await menu.click();
+  await expect(sheet.getByRole("link", { name: "All tools" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toHaveCount(0);
+  await expect(menu).toBeFocused();
+});
+
 test("the names in the header stay whole in every language", async ({ page }) => {
   test.slow();
   const found: string[] = [];
@@ -546,7 +567,7 @@ test("the names in the header stay whole in every language", async ({ page }) =>
     await page.goto(`/faq/?lang=${lang}`);
     await page.waitForFunction((wanted) => document.documentElement.lang === wanted && document.documentElement.dataset.loadout === "ready", lang);
     await calm(page);
-    for (const width of [1440, 1280, 1024, 900, 861]) {
+    for (const width of [1440, 1280, 1024, 900, 861, 768, 560]) {
       await page.setViewportSize({ width, height: 800 });
       const { high, wide } = await page.evaluate(() => ({ high: document.querySelector("header")?.offsetHeight ?? 0, wide: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
       if (high > 72 || wide > 0) found.push(`${lang} ${width}: ${high} px high, ${wide} px too wide`);

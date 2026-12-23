@@ -91,7 +91,8 @@ html:global(.dark) .menu {
 }
 /* It has its place a moment after it opens. Until then nobody sees it. */
 .menu:not([data-placed]) {
-  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
 }
 .menu a,
 .menu button {

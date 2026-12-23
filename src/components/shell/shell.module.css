@@ -63,7 +63,17 @@
   gap: 0.15rem;
   margin-inline-start: auto;
 }
+/* These two come with round corners. Everything here is cut from card. */
+.right > :global(.ld-lang) {
+  border-radius: 2px;
+}
+.right > :global(.ld-lang.ld-design) {
+  height: 40px;
+  border-color: var(--line);
+}
+/* Outside English the shared style sheet lets the buttons of the header grow with their words, and shrink as well. */
 .right .palette {
+  min-height: 40px;
   margin-inline-end: 0.5rem;
 }
 button.iconButton {
@@ -141,8 +151,7 @@ div.themeMenu {
     min-height: 3.75rem;
     padding-block: 0.3rem;
   }
-  .nav,
-  .right > :global(.ld-lang.ld-design) {
+  .nav {
     display: none;
   }
   .pages {
@@ -158,6 +167,12 @@ div.themeMenu {
   }
   .right {
     gap: 0;
+  }
+}
+@media (max-width: 540px) {
+  /* The menu has a row for it. */
+  .right > :global(.ld-lang.ld-design) {
+    display: none;
   }
 }
 @media print {

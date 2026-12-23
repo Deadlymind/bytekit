@@ -14,7 +14,24 @@ const isKept = (page: Page) => expect(page.getByText("Kept in this browser, and 
 const sample = "Do not fold, spindle or mutilate.";
 /** What the classic design has written, name by name and letter by letter. */
 const classicSaves = async (page: Page) => Object.fromEntries(Object.entries(await stored(page)).filter(([name]) => name.startsWith("local bytekit:")));
-const everything = async (page: Page) => JSON.stringify(await stored(page));
+/** All that this browser holds for the address, in one text. What `stored` leaves out is looked at as well: the new design keeps its texts in the database of the kit. */
+const everything = (page: Page) =>
+  page.evaluate(async () => {
+    const all: unknown[] = [{ ...localStorage }, { ...sessionStorage }];
+    const wait = <T>(request: IDBRequest<T>) =>
+      new Promise<T>((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error);
+      });
+    for (const { name = "" } of await indexedDB.databases()) {
+      const base = await wait(indexedDB.open(name));
+      for (const table of base.objectStoreNames) all.push(await wait(base.transaction(table).objectStore(table).getAll()));
+      base.close();
+    }
+    return JSON.stringify(all);
+  });
+/** What is typed is written a moment later. */
+const holds = (page: Page, words: string) => expect.poll(() => everything(page)).toContain(words);
 
 /** Types into a tool of the classic design and waits until it has stored it. */
 async function write(page: Page, words: string): Promise<void> {
@@ -80,7 +97,7 @@ test("what people did not want kept is kept in neither design, and does not turn
   await expect(text(page)).toHaveValue(note);
   await text(page).fill("Here as well, 0815");
   await isKept(page);
-  expect(await everything(page)).toContain("0815");
+  await holds(page, "0815");
   await open(page, "/tools/base64/", "classic");
   await remember(page).click();
   await expect.poll(() => classicSaves(page)).toEqual({});
@@ -114,9 +131,8 @@ test("keys and tokens are stored by neither design", async ({ page }) => {
   await key.fill("hunter3-hunter3");
   await text(page).fill("Deck ten");
   await isKept(page);
-  const saved = await everything(page);
-  expect(saved).toContain("Deck ten");
-  expect(saved).not.toMatch(/hunter[23]/);
+  await holds(page, "Deck ten");
+  expect(await everything(page)).not.toMatch(/hunter[23]/);
   expect(faults).toEqual([]);
 });
 
@@ -128,6 +144,7 @@ test("“Clear saved work” empties both designs, says so, and can be taken bac
   await open(page, "/tools/base64/", "new");
   await text(page).fill("Card 32");
   await isKept(page);
+  await holds(page, "Card 32");
   const before = await classicSaves(page);
   await open(page, "/privacy/", "new");
   await expect(page.getByText("in the classic design", { exact: false }).first()).toBeVisible();
@@ -137,7 +154,7 @@ test("“Clear saved work” empties both designs, says so, and can be taken bac
   await expect.poll(() => everything(page)).not.toContain("Card 32");
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect.poll(() => classicSaves(page)).toEqual(before);
-  await expect.poll(() => everything(page)).toContain("Card 32");
+  await holds(page, "Card 32");
   expect(faults).toEqual([]);
 });
 

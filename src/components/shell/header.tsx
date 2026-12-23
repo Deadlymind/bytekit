@@ -38,16 +38,12 @@ export function Header() {
         <ThemeButton />
         <div className={s.pages}>
           <Menu kind="quiet" caret={false} className={s.iconButton} name={t("Menu")} title={t("Menu")} label={<Lines size={22} aria-hidden="true" />}>
-            {(close) => (
-              <>
-                {navLinks.map((link) => (
-                  <Link key={link.href} href={link.href} aria-current={here(link.href)} onClick={close}>
-                    {t(link.label)}
-                  </Link>
-                ))}
-                <DesignSwitch here="new" row />
-              </>
-            )}
+            {navLinks.map((link) => (
+              <Link key={link.href} href={link.href} aria-current={here(link.href)}>
+                {t(link.label)}
+              </Link>
+            ))}
+            <DesignSwitch here="new" row />
           </Menu>
         </div>
         <LoadoutButton />
