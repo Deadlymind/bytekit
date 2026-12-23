@@ -287,6 +287,19 @@ describe("timestamps", () => {
     expect(parseTime("2023-11-14 22:13:20", "auto", true).ms).toBe(1_700_000_000_000);
     expect(parseTime("Tue, 14 Nov 2023 22:13:20 GMT").ms).toBe(1_700_000_000_000);
     expect(parseTime("2023-11-14").ms).toBe(Date.UTC(2023, 10, 14));
+    // Dots mean that the day comes first, whatever the engine thinks. 14/11/2023 can only be a day in November.
+    expect(parseTime("11.12.2023", "auto", true).ms).toBe(Date.UTC(2023, 11, 11));
+    expect(parseTime("14.11.2023 22:13:20", "auto", true).ms).toBe(1_700_000_000_000);
+    expect(parseTime("14/11/2023", "auto", true).ms).toBe(Date.UTC(2023, 10, 14));
+    // Logs: Python and Log4j, Go, Apache and nginx.
+    expect(parseTime("2023-11-14 22:13:20,123", "auto", true).ms).toBe(1_700_000_000_123);
+    expect(parseTime("2023-11-14 22:13:20.5 +0000 UTC").ms).toBe(1_700_000_000_500);
+    expect(parseTime("[14/Nov/2023:23:13:20 +0100]").ms).toBe(1_700_000_000_000);
+    for (const text of ["14 Nov 2023", "Nov 14, 23", "20231114", "2023-W46-2", "2023-318"]) expect(parseTime(text, "auto", true).ms).toBe(Date.UTC(2023, 10, 14));
+    // Without a zone it is the zone of the browser that counts.
+    for (const text of ["14.11.2023", "2023/11/14", "14 Nov 2023"]) expect(parseTime(text).ms).toBe(new Date(2023, 10, 14).getTime());
+    // Engines move the first two into March, and make up a year for the others.
+    for (const text of ["2023/02/30", "30 Feb 2023", "Room 7", "Nov 14 22:13:20", "12/25"]) expect(() => parseTime(text)).toThrow();
     expect(() => parseTime("not a date")).toThrow();
     expect(() => parseTime("")).toThrow();
   });
