@@ -698,17 +698,21 @@ test("a card turns over in its wallet, one at a time, and the wallet keeps its h
   const wallet = page.locator('section[aria-labelledby="family-web"] > ul');
   const height = async () => (await wallet.boundingBox())?.height ?? 0;
   const turn = (name: string) => button(wallet, `Turn over the card “${name}”`);
+  const usable = () => wallet.evaluate((list) => [...list.querySelectorAll("a")].filter((link) => !link.closest("[inert]")).map((link) => link.querySelector("b")?.textContent ?? link.textContent));
   const before = await height();
   for (const [name, other] of [["JWT decoder", "Subnet calculator"], ["Subnet calculator", "JWT decoder"]]) {
     await turn(name).click();
     await expect(turn(name)).toHaveAttribute("aria-expanded", "true");
     await expect(turn(other)).toHaveAttribute("aria-expanded", "false");
-    await expect(wallet.getByRole("link", { name: `Open ${name}`, exact: true })).toBeVisible();
+    // The link on its back can be used now, and the one on its face cannot.
+    expect(await usable()).toContain(`Open ${name}`);
+    expect(await usable()).not.toContain(name);
+    expect(await usable()).toContain(other);
     await settle(page);
     expect(Math.abs((await height()) - before)).toBeLessThan(1.5);
   }
   await turn("Subnet calculator").click();
-  await wallet.getByRole("link", { name: "Subnet calculator" }).click();
+  await wallet.locator("a > b", { hasText: "Subnet calculator" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("IPv4 and IPv6 subnet calculator");
 });
 
