@@ -41,7 +41,7 @@ export function Menu({ label, name, icon: Icon, kind = "plain", className = "", 
   const [shown, setShown] = useState(false);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
-  const close = () => panel.current?.hidePopover();
+  const close = () => document.getElementById(id)?.hidePopover();
 
   useLayoutEffect(() => {
     if (!shown || !button.current || !panel.current) return;

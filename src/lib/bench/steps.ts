@@ -251,13 +251,13 @@ export const isStep = (slug: string): slug is StepSlug => Object.hasOwn(STEPS, s
 
 const stepOf = (slug: StepSlug): Step<StepSlug> => STEPS[slug] as unknown as Step<StepSlug>;
 export const runStep = <S extends StepSlug>(slug: S, state: States[S]): Result | Promise<Result> => stepOf(slug).run(state as never);
-export const doesStep = <S extends StepSlug>(slug: S, state: States[S]): Say => stepOf(slug).does(state as never);
+export const doesStep = (slug: StepSlug, state: object): Say => stepOf(slug).does(state as never);
 export const waysOf = (slug: StepSlug): { does: Say; state: AnyState }[] => stepOf(slug).ways as { does: Say; state: AnyState }[];
 
 /** The settings of a step without the text and without anything secret: this is what a chain keeps. */
-export function settingsOf<S extends Slug>(slug: S, state: States[S]): Partial<States[S]> {
+export function settingsOf(slug: Slug, state: object): AnyState {
   const left = new Set<string>([INPUT[slug], ...(SECRET[slug] ?? []), ...(slug === "hash" ? ["expected"] : [])]);
-  return Object.fromEntries(Object.entries(state).filter(([key]) => !left.has(key))) as Partial<States[S]>;
+  return Object.fromEntries(Object.entries(state as AnyState).filter(([key]) => !left.has(key)));
 }
 
 /** Only the browser's own parser knows all 2,231 names of HTML. */

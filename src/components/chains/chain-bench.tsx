@@ -37,6 +37,14 @@ function tidied(steps: ChainStep[]): ChainStep[] {
   return steps.map(({ slug, settings }) => ({ slug, settings: settingsOf(slug, settle(slug, settings)) }));
 }
 const sameDesk = (a: Desk, b: Desk): boolean => a.input === b.input && a.kept === b.kept && sameSteps(a.steps, b.steps);
+/** Every step with the text that goes into it, for the tools that the result is handed to. */
+function passedBy(input: string, steps: ChainStep[], runs: StepRun[]): Passed[] {
+  return steps.map(({ slug, settings }, index) => {
+    const before = runs[index - 1];
+    const text = index === 0 ? input : before?.state === "done" ? before.result.text : "";
+    return { slug, state: { ...(settle(slug, settings) as AnyState), [INPUT[slug]]: text } };
+  });
+}
 const isReadyInput = (text: string): boolean => READY_CHAINS.some(({ input }) => input === text);
 
 /** The colours of the cards a chain is made of. */
@@ -102,7 +110,7 @@ function Step({ step, index, count, run, onChange, onMove, onRemove, onOpen }: S
           {index + 1}
         </b>
         <h3>
-          {name} <span>{inWords(doesStep(slug, state as never), lang)}</span>
+          {name} <span>{inWords(doesStep(slug, state), lang)}</span>
         </h3>
         <div>
           <Button kind="quiet" bare icon={SquareArrowOutUpRight} onClick={onOpen}>
@@ -120,7 +128,7 @@ function Step({ step, index, count, run, onChange, onMove, onRemove, onOpen }: S
         </div>
       </header>
       <div className={s.settings}>
-        <StepOptions inChain slug={slug} state={state} set={(patch) => onChange({ slug, settings: settingsOf(slug, { ...state, ...patch } as never) })} />
+        <StepOptions inChain slug={slug} state={state} set={(patch) => onChange({ slug, settings: settingsOf(slug, { ...state, ...patch }) })} />
       </div>
       {!run || run.state === "waiting" ? (
         <p className={s.waits}>{t("Waits for the step before it.")}</p>
@@ -167,15 +175,7 @@ export function ChainBench() {
   const last = runs.at(-1);
   const [stop] = runs.flatMap((run, index) => (run.state === "failed" ? [{ number: index + 1, error: run.error }] : []));
   const result = !steps.length ? input : last?.state === "done" ? last.result.text : "";
-  const passed = useMemo<Passed[]>(() => {
-    let text = input;
-    return steps.map(({ slug, settings }, index) => {
-      const state = { ...(settle(slug, settings) as AnyState), [INPUT[slug]]: text };
-      const run = runs[index];
-      text = run?.state === "done" ? run.result.text : "";
-      return { slug, state };
-    });
-  }, [input, steps, runs]);
+  const passed = useMemo(() => passedBy(input, steps, runs), [input, steps, runs]);
 
   const untouched = sameDesk(desk, start);
   const secret = useMemo(() => looksSecret(input), [input]);

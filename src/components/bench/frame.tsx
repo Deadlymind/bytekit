@@ -108,7 +108,7 @@ function Trail() {
               }}
             >
               <b>{t(getTool(one.slug).name)}</b>
-              <span>{inWords(doesStep(one.slug, one.state as never), lang)}</span>
+              <span>{inWords(doesStep(one.slug, one.state), lang)}</span>
             </button>
           </li>
         ))}
