@@ -693,6 +693,38 @@ test("every card in the drawer shows its whole name and its whole text, however 
   expect(found).toEqual([]);
 });
 
+test("no word of an answer is torn on a phone, in the languages with the longest words", async ({ page }) => {
+  test.slow();
+  const found: string[] = [];
+  await page.setViewportSize({ width: 360, height: 800 });
+  for (const lang of ["de", "fr", "pl", "ru"]) {
+    for (const [slug] of samples) {
+      await page.goto(`/tools/${slug}/?lang=${lang}`);
+      await page.waitForFunction((wanted) => document.documentElement.lang === wanted && document.documentElement.dataset.loadout === "ready", lang);
+      await calm(page);
+      const words = await page.evaluate(() => {
+        const range = document.createRange();
+        const walk = document.createTreeWalker(document.querySelector("main")!, NodeFilter.SHOW_TEXT);
+        const split: string[] = [];
+        for (let text = walk.nextNode() as Text | null; text; text = walk.nextNode() as Text | null) {
+          const holder = text.parentElement;
+          // Names of files and other data may break anywhere.
+          if (!holder?.closest("td, th, dt, dd, p, small") || holder.closest(".print, [data-user-content], [translate=no]") || !holder.checkVisibility()) continue;
+          for (const { 0: word, index } of text.data.matchAll(/\p{L}{3,}/gu)) {
+            range.setStart(text, index);
+            range.setEnd(text, index + word.length);
+            const lines = new Set([...range.getClientRects()].filter(({ width }) => width > 0).map(({ top }) => Math.round(top)));
+            if (lines.size > 1 && getComputedStyle(holder).hyphens !== "auto") split.push(word);
+          }
+        }
+        return split;
+      });
+      found.push(...words.map((word) => `${lang} ${slug}: ${word}`));
+    }
+  }
+  expect(found).toEqual([]);
+});
+
 test("the header has one line, a search and the names of the pages in every language", async ({ page }) => {
   test.slow();
   const found: string[] = [];
