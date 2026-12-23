@@ -60,7 +60,7 @@ export default function Color() {
   const { result: second, error: secondError } = useMemo(() => attempt(() => (state.other.trim() ? parseColor(state.other) : null)), [state.other]);
   const summary = useMemo(() => (parsed ? summarizeColor(parsed.rgb) : null), [parsed]);
   // What was typed stays as it was typed, in the field it was typed into.
-  const source: Way = typing ?? (parsed && parsed.format !== "named" ? parsed.format : "hex");
+  const source: Way = typing ?? ways.find(({ id }) => id === parsed?.format)?.id ?? "hex";
   const solid = summary ? formatHex({ ...summary.rgb, a: 1 }) : "#ffffff";
   const otherSolid = second ? formatHex({ ...second.rgb, a: 1 }) : "#1b2026";
   const name = summary ? nameOfColor(summary.rgb) : null;
@@ -99,7 +99,7 @@ export default function Color() {
           })}
         </div>
         {error ? <Trouble>{errorText(error)}</Trouble> : null}
-        {parsed && !parsed.inGamut ? <Remark level="warn">{t("This OKLCH colour is outside the sRGB gamut. HEX, RGB and HSL show the closest colour sRGB can display, reached by lowering the chroma.")}</Remark> : null}
+        {parsed && !parsed.inGamut ? <Remark level="warn">{t("This colour is outside the sRGB gamut. HEX, RGB and HSL show the closest colour sRGB can display, reached by lowering the chroma.")}</Remark> : null}
         {name ? <Remark>{t("CSS calls it “{name}”.", { name })}</Remark> : null}
       </Pane>
       <Pane

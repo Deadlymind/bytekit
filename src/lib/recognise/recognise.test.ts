@@ -1,3 +1,4 @@
+import { execFileSync } from "node:child_process";
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
 import { errorText, inWords } from "@/components/say/said";
@@ -176,8 +177,105 @@ describe("what a text is", () => {
   });
 
   it.each([
-    ["60 * * * *", "cron", "minute must be between 0 and 59, but got 60."],
-    ["0 0 32 * *", "cron", "day of month must be between 1 and 31, but got 32."],
+    // A terminal
+    ["*/5 * * * * /usr/bin/backup.sh --full", "cron", "cron */5 * * * *"],
+    ["# m h dom mon dow command\nMAILTO=nora\n0 5 * * 1 tar -zcf /var/home.tgz /home/\n@daily true", "cron", "cron 0 5 * * 1"],
+    ["17 *\t* * *\troot    cd / && run-parts /etc/cron.hourly", "cron", "cron 17 * * * *"],
+    ["-rwxr-x--- 1 nora staff 1024 Nov 14 22:13 my deck.txt", "chmod", "750"],
+    ["  File: deck.txt\nAccess: (0644/-rw-r--r--)  Uid: ( 1000/    nora)", "chmod", "rw-r--r--"],
+    ["SHA256 (deck.tar) = e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "hash", "SHA-256"],
+    ["SHA2-512(deck.tar)= " + "0a".repeat(64), "hash", "SHA-512"],
+    ["MD5             D41D8CD98F00B204E9800998ECF8427E                       C:\\deck.tar", "hash", "MD5"],
+    ["nginx@sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "hash", "SHA-256"],
+    ["inet 192.168.1.10/24 brd 192.168.1.255 scope global eth0", "subnet", "192.168.1.0 – 192.168.1.255"],
+    ["inet 10.1.2.3 netmask 0xffffff00 broadcast 10.1.2.255", "subnet", "10.1.2.0 – 10.1.2.255"],
+    ["4.0K\tdeck.txt", "data-size", "4,096 bytes"],
+    // A style sheet, a program, a settings file
+    ["--accent: #b3261e;", "color", "rgb(179 38 30)"],
+    ["color: rgb(179 38 30 / 80%);", "color", "#b3261ecc"],
+    ["lab(46.2775% -47.5621 48.5837)", "color", "#008000"],
+    ['"createdAt": "2023-11-14T22:13:20.123Z",', "timestamp", "2023-11-14T22:13:20.123Z"],
+    ['"exp":1700000000', "timestamp", "2023-11-14T22:13:20.000Z"],
+    [`TOKEN=${sampleToken}`, "jwt", "Nora Punch"],
+    ["- cron: '30 5 * * 1,3'", "cron", "cron 30 5 * * 1,3"],
+    ["status: 404", "http-status", "404 Not Found"],
+    ["IPv4 Address. . . . . . . . . . . : 192.168.1.10", "subnet", "Private network"],
+    ["Subnet Mask . . . . . . . . . . . : 255.255.255.0", "subnet", "As a netmask this is /24, a block of 256 addresses."],
+  ])("finds the part that counts in %s", (text, slug, answer) => {
+    expect(first(text).slug).toBe(slug);
+    expect(main(first(text))).toBe(answer);
+  });
+
+  // The program itself, where the tests run on Linux
+  it.skipIf(process.platform !== "linux")("reads what ls prints for every file", { timeout: 30_000 }, () => {
+    const run = (program: string, ...rest: string[]) => execFileSync(program, rest, { encoding: "utf8", maxBuffer: 2e7, env: { ...process.env, LC_ALL: "C" } }).split("\n").filter(Boolean);
+    let read = 0;
+    for (const folder of ["/usr/bin", "/dev", "/etc"]) {
+      const rights = new Map(run("/usr/bin/find", folder, "-mindepth", "1", "-maxdepth", "1", "-printf", "%f\\t%m\\n").map((line) => line.split("\t") as [string, string]));
+      for (const style of ["locale", "long-iso", "full-iso"]) {
+        for (const line of run("/usr/bin/ls", "-l", `--time-style=${style}`, folder).slice(1, 200)) {
+          const guess = first(line);
+          expect(guess.slug, line).toBe("chmod");
+          const name = String((guess.state as { file?: string }).file);
+          expect(String(Number(guess.main)), line).toBe(rights.get(name));
+          read += 1;
+        }
+      }
+    }
+    expect(read).toBeGreaterThan(300);
+  });
+
+  it("says what keeps an object of JavaScript or Python from being JSON", () => {
+    for (const [text, mistake] of [
+      ["{a: 1, b: 'x'}", "A key in double quotes is expected here."],
+      ["{'a': 1, 'b': None}", "Texts need double quotes in JSON, not single ones."],
+      ['{"a": 1, "b": None}', "“None” is not a JSON value. JSON writes null."],
+      ['{\n  // the target\n  "target": "ES2022"\n}', "JSON has no comments. Remove this one."],
+      ["['a', 'b']", "Texts need double quotes in JSON, not single ones."],
+    ]) {
+      expect(first(text).slug, text).toBe("json");
+      expect(main(first(text)), text).toBe(mistake);
+    }
+    for (const text of ["{{name}}", "{name}", "[14/Nov/2023:22:13:20 +0000]", "[1] A footnote", "[link](https://cards.example)", "[[Page]]", "{ return deck; }"]) expect(slugs(text), text).not.toContain("json");
+  });
+
+  it("finds the address and the headers in a curl command", () => {
+    const copied = "curl 'https://cards.example/api?deck=9' \\\n  -H 'accept: application/json' \\\n  -H $'x-name: it\\'s' \\\n  --header \"cache-control: no-cache\" \\\n  -b 'theme=dark; deck=9' \\\n  --compressed";
+    const guesses = recognise(copied, { now: NOW });
+    expect(guesses.slice(0, 2).map(({ slug }) => slug)).toEqual(["url-parser", "http-headers"]);
+    expect(guesses[0].state).toEqual({ input: "https://cards.example/api?deck=9" });
+    expect(guesses[1].state).toEqual({ input: "accept: application/json\nx-name: it's\ncache-control: no-cache\ncookie: theme=dark; deck=9" });
+    expect(slugs("curl -I https://cards.example/")[0]).toBe("url-parser");
+    expect(slugs("curl --help")).not.toContain("url-parser");
+  });
+
+  it("counts only the lines that are like the first", () => {
+    const more = (text: string) => first(text).rows?.find(({ label }) => label === "More lines like it")?.value;
+    expect(more("0 5 * * 1 tar -c cards\n# at night\n30 2 * * * true\nnot a job\n@daily true")).toEqual({ number: 2 });
+    expect(more("total 8\n-rw-r--r-- 1 nora staff 12 Nov 14 22:13 a\ndrwxr-xr-x 2 nora staff 64 Nov 14 22:13 b\nand so on")).toEqual({ number: 1 });
+    expect(more("0 5 * * 1 tar -c cards\nnot a job")).toBeUndefined();
+  });
+
+  it("hands over only that part, and the name of the file", () => {
+    expect(first("*/5 * * * * /usr/bin/backup.sh --full").state).toEqual({ input: "*/5 * * * *" });
+    expect(first("-rwxr-x--- 1 nora staff 1024 2023-11-14 22:13 my deck.txt").state).toEqual({ text: "-rwxr-x---", file: "my deck.txt" });
+    // ls -lF, a device, a link, and the date as it is written in Germany
+    expect(first("-rwxr-xr-x 1 nora 197609 72418 Mar 17  2025 punch.sh*").state).toEqual({ text: "-rwxr-xr-x", file: "punch.sh" });
+    expect(first("crw-rw-rw- 1 root root 1,   3 Dec 23 10:30 null").state).toEqual({ text: "crw-rw-rw-", file: "null" });
+    expect(first("lrwxrwxrwx 1 root root 7 Nov 14 2023 bin -> usr/bin").state).toEqual({ text: "lrwxrwxrwx", file: "bin" });
+    expect(first("drwxr-xr-x. 2 nora nora 4,0K 14. Nov 22:13 Meine Karten").state).toEqual({ text: "drwxr-xr-x", file: "Meine Karten" });
+    expect(first("inet 192.168.1.10  netmask 255.255.255.0  broadcast 192.168.1.255").state).toEqual({ input: "192.168.1.10 255.255.255.0" });
+  });
+
+  it("leaves names and numbers alone that only look like something", () => {
+    for (const text of ["Room: 755", "Bus: 418", "Name: Tan", "version: 1.2.3.4", "* one * two * three", "9-17 * * * lunch", "60 * 60 * 24 * 7", "SHA3-256(x)= e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "Note: see below", "const x = 5;"]) {
+      expect(isClear(recognise(text, { now: NOW })), text).toBe(false);
+    }
+  });
+
+  it.each([
+    ["60 * * * *", "cron", "Minute must be between 0 and 59, but got 60."],
+    ["0 0 32 * *", "cron", "Day of month must be between 1 and 31, but got 32."],
     ["0 9 * * mon-fre", "cron", "“fre” is not a valid day of week."],
     ["0 0 L * *", "cron", "“L” uses Quartz syntax (L, W or #), which standard cron does not have."],
     ["@reboot", "cron", "@reboot runs once when the cron daemon starts, so it has no schedule to show."],

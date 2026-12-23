@@ -7,7 +7,11 @@ import { JsonError, readJson } from "../bytekit/json";
 import { say, sayMany } from "../bytekit/say";
 import { urlEncode } from "../bytekit/url";
 import { cut, type Detector, type Guess, type Row } from "./guess";
+import { address } from "./values";
 // Whole texts, and the tools that take any text at all.
+
+/** How JSON starts, and what JavaScript, Python and settings files with notes in them make of it. */
+const LIKE_JSON = /^(?:\[\s*(?:["'{]|\/[/*]|\[\s*["'[{\d-])|\{\s*(?:["']|\/[/*]|[\w$]+\s*:))/;
 
 export const json: Detector = ({ text }) => {
   if (!/^[[{]/.test(text)) return null;
@@ -19,7 +23,7 @@ export const json: Detector = ({ text }) => {
     if (names.length) rows.unshift({ label: "Keys", value: cut(names.join(", "), 60) });
     return { slug: "json", sure: text.length > 2 ? 96 : 70, why: list ? say("It starts with [ and reads as JSON to the end.") : say("It starts with { and reads as JSON to the end."), main: list ? sayMany(facts.size, "A list with {count} entry", "A list with {count} entries") : sayMany(facts.size, "An object with {count} key", "An object with {count} keys"), rows, state: { input: text } };
   } catch (error) {
-    if (!(error instanceof JsonError) || !/^[[{]\s*["[{]/.test(text)) return null;
+    if (!(error instanceof JsonError) || !LIKE_JSON.test(text)) return null;
     return { slug: "json", sure: 74, why: say("It starts like JSON, but something is wrong in it."), main: { error }, rows: [{ label: "Line", value: String(error.line) }], state: { input: text } };
   }
 };
@@ -41,6 +45,19 @@ export const headers: Detector = ({ text }) => {
     rows: worst ? [{ label: "Worth a look", value: String(worst) }] : [],
     state: { input: text },
   };
+};
+
+/** One word of a command: in quotes, or up to the next space. A quote that is never closed goes to the end. */
+const WORD = /\$?'((?:[^'\\]|\\.)*)'?|"((?:[^"\\]|\\.)*)"?|([^\s'"]+)/gs;
+
+/** What a browser copies as a curl command: the address, the headers behind -H and the cookies behind -b. */
+export const curl: Detector = (look) => {
+  if (!/^curl\s/.test(look.text) || look.text.length > 100_000) return null;
+  const words = [...look.text.matchAll(WORD)].map(([, one, two, plain]) => plain ?? (one ?? two).replace(/\\(.)/gs, "$1"));
+  const behind = (option: RegExp) => words.filter((_, index) => option.test(words[index - 1]));
+  const lines = [...behind(/^(?:-H|--header)$/), ...behind(/^(?:-b|--cookie)$/).map((cookies) => `cookie: ${cookies}`)];
+  const called = words.find((word) => /^https?:\/\//i.test(word));
+  return [called ? address({ ...look, text: called }) : null, headers({ ...look, text: lines.join("\n") })].flat().filter((guess) => guess !== null);
 };
 
 export const hidden: Detector = ({ raw }) => {

@@ -9,7 +9,7 @@ import { inspectId } from "../bytekit/ids";
 import { InputError } from "../bytekit/input-error";
 import { mimeForExtension, mimeForType } from "../bytekit/mime";
 import { type Say, say, sayMany } from "../bytekit/say";
-import { describeBlock, readBlock } from "../bytekit/subnet";
+import { asNetmask, describeBlock, readBlock } from "../bytekit/subnet";
 import { type DateOrder, isoOf, parseTime } from "../bytekit/time";
 import { compactDuration, inBytes, isoDuration, parseDuration, parseSize } from "../bytekit/units";
 import { parseUrl } from "../bytekit/url";
@@ -79,13 +79,14 @@ export const time: Detector = ({ text }) => {
 };
 
 export const hash: Detector = ({ text }) => {
+  if (text.includes("\n")) return null;
   const integrity = /^(sha(?:256|384|512))-([A-Za-z0-9+/]{43,88}={0,2})$/.exec(text);
-  const listed = /^(?:(?:md5|sha-?\d{1,3})\s*[:=]\s*)?([0-9a-f]{32,128})(?:\s+[*]?\S.*)?$/i.exec(text);
+  const listed = /^(?:[0-9a-f]{32,128}(?:\s+[*]?\S.*)?$|(?:\S+@)?(?:md5|sha-?\d))/i.test(text);
   if (!integrity && !listed) return null;
   const expected = normalizeExpectedHash(integrity ? integrity[2] : text);
-  const fits = algorithmsForHash(expected);
+  const fits = integrity || /^[0-9a-f]+$/.test(expected) ? algorithmsForHash(expected) : [];
   if (!fits.length) return null;
-  const named = integrity !== null || /^(?:md5|sha)/i.test(text) || /\s/.test(text);
+  const named = integrity !== null || !/^[0-9a-f]+$/i.test(text);
   return {
     slug: "hash",
     sure: named ? 94 : expected.length === 32 ? 70 : 87,
@@ -102,13 +103,14 @@ const usualWords = new Set(["add", "bad", "bed", "bee", "cab", "dad", "dab", "eb
 export const color: Detector = ({ text }) => {
   const lower = text.toLowerCase().replace(/;$/, "");
   const marked = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.test(lower);
-  const written = /^(?:rgba?|hsla?|oklch)\(.+\)$/.test(lower);
+  const written = /^(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color)\([^()]+\)$/.test(lower);
   const clear = lower === "transparent";
   const named = clear || colorNames().includes(lower);
   const bare = /^[0-9a-f]{6}$|^([0-9a-f])\1\1$/.test(lower) && !/^\d+$/.test(lower) && !usualWords.has(lower);
   if (!marked && !written && !named && !bare) return null;
-  const found = attempt(() => parseColor(lower));
+  const found = tried(() => parseColor(lower));
   if (!found) return null;
+  if (found instanceof InputError) return written ? { slug: "color", sure: 64, why: say("A colour as CSS writes it."), main: { error: found }, state: { text } } : null;
   const facts = summarizeColor(found.rgb);
   const name = nameOfColor(found.rgb);
   return {
@@ -122,7 +124,18 @@ export const color: Detector = ({ text }) => {
   };
 };
 
-export const network: Detector = ({ text }) => {
+/** The address in a line of "ip addr" or "ifconfig", as in inet 192.168.1.10 netmask 0xffffff00 broadcast 192.168.1.255. */
+function fromInterface(text: string): string {
+  const found = /^inet6?\s+(?:addr:\s?)?([\da-f.:]+)(?:%\w+)?(\/\d{1,3})?(?:\s.*?(?:netmask|mask:|prefixlen)\s*(0x[\da-f]{8}|[\d.]+))?/i.exec(text);
+  if (!found || text.includes("\n")) return text;
+  const [, ip, size, mask = ""] = found;
+  if (size || !mask) return ip + (size ?? "");
+  const dotted = mask.startsWith("0x") ? [2, 4, 6, 8].map((at) => parseInt(mask.slice(at, at + 2), 16)).join(".") : mask;
+  return dotted.includes(".") ? `${ip} ${dotted}` : `${ip}/${dotted}`;
+}
+
+export const network: Detector = ({ text: pasted }) => {
+  const text = fromInterface(pasted);
   const shape = /^\[?((?:\d{1,3}\.){3}\d{1,3}|[0-9a-f]*:[0-9a-f:.]*(?:%\w+)?)\]?((?::\d{1,5})?)(\/\d{1,3}|[\s/]\s*(?:\d{1,3}\.){3}\d{1,3})?$/i.exec(text);
   if (!shape || (shape[1].includes(":") && (shape[1].match(/:/g)?.length ?? 0) < 2)) return null;
   if (shape[2] && shape[1].includes(":") && !text.startsWith("[")) return null;
@@ -140,7 +153,7 @@ export const network: Detector = ({ text }) => {
     slug: "subnet",
     sure: 96,
     why: block ? say("An IPv{version} address with the size of its network.", { version }) : say("An IPv{version} address.", { version }),
-    main: block ? `${found.network} – ${found.last}` : found.purpose.name === "Public address" ? say("Public address") : say(found.purpose.name),
+    main: block ? `${found.network} – ${found.last}` : asNetmask(found.block) ?? (found.purpose.name === "Public address" ? say("Public address") : say(found.purpose.name)),
     rows: [
       ...(block ? [{ label: "Machines", value: found.hosts > 10n ** 15n ? `2^${(version === 4 ? 32 : 128) - prefix}` : { number: Number(found.hosts) } }, { label: "Mask", value: found.mask }] : [{ label: "Reverse lookup", value: found.reverse.length > 60 ? `…${found.reverse.slice(-40)}` : found.reverse }]),
       ...(shape[2] ? [{ label: "Port", value: shape[2].slice(1) }] : []),
@@ -186,26 +199,45 @@ export const query: Detector = ({ text }) => {
 };
 
 export const cron: Detector = ({ text }) => {
-  const line = text.replace(/\s+/g, " ");
-  const fields = line.split(" ");
-  const macro = /^@(?:yearly|annually|monthly|weekly|daily|midnight|hourly|reboot)$/i.test(line);
-  // Five plain numbers are far more often just five numbers.
-  if (!macro && ((fields.length !== 5 && fields.length !== 6) || !/[*/]|\d-\d|,/.test(line) || !fields.every((field) => /^[\d*?/,a-z#-]+$/i.test(field)))) return null;
-  // And 60 * 60 * 24 is the number of seconds in a day.
-  const product = /^\d+ \* \d+ \* \d+$/.test(line);
+  // A crontab has notes, variables and one job in each line.
+  const [job, ...others] = text.split("\n").filter((line) => line.trim() && !/^\s*(?:#|\w+\s*=)/.test(line));
+  const line = job?.trim() ?? "";
+  const macro = /^@(?:yearly|annually|monthly|weekly|daily|midnight|hourly|reboot)(?:\s|$)/i.test(line);
+  const fields = line.split(/\s+/).slice(0, 5);
+  // Five plain numbers are far more often just five numbers, and 60 * 60 * 24 is the number of seconds in a day.
+  if (!macro && (fields.length < 5 || !/[*/]|\d-\d|,/.test(fields.join(" ")) || !fields.every((field) => /^[\d*?/,a-z#-]+$/i.test(field)))) return null;
+  const product = /^\d+(?:\s\*\s\d+)+$/.test(line);
   const found = tried(() => parseCron(line));
   if (!found) return null;
   if (found instanceof InputError) {
-    if (product || (!macro && !fields.every((field) => /^(?:[\d*?]|L|[a-z]{3}(?![a-z]))/i.test(field)))) return null;
-    return { slug: "cron", sure: 64, why: macro ? say("One of the shortcuts of cron.") : say("It is written like a line of a crontab, but one of its fields is wrong."), main: { error: found }, state: { input: text } };
+    if (product || (!macro && !fields.every((field) => /^(?:[\d*?]|L$|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|sun|mon|tue|wed|thu|fri|sat)(?![a-z]))/i.test(field)))) return null;
+    return { slug: "cron", sure: 64, why: macro ? say("One of the shortcuts of cron.") : say("It is written like a line of a crontab, but one of its fields is wrong."), main: { error: found }, state: { input: line } };
   }
-  const sure = macro || (line.includes("*") && !product) ? 95 : 55;
-  return { slug: "cron", sure, why: macro ? say("One of the shortcuts of cron.") : say("{count} fields of numbers and stars, as in a crontab.", { count: fields.length }), main: { cron: line }, state: { input: text } };
+  const more = others.filter((one) => attempt(() => parseCron(one)) !== null).length;
+  return {
+    slug: "cron",
+    sure: macro || (fields.some((field) => field.includes("*")) && !product) ? 95 : 55,
+    why: macro ? say("One of the shortcuts of cron.") : say("{count} fields of numbers and stars, as in a crontab.", { count: found.hasSeconds ? 6 : 5 }),
+    main: { cron: found.source },
+    rows: [...(found.command ? [{ label: "Command", value: cut(found.command, 60) }] : []), ...(more ? [{ label: "More lines like it", value: { number: more } }] : [])],
+    state: { input: found.source },
+  };
 };
+
+/** The rights at the start of a line of "ls -l", and behind them the number of links. */
+const LISTED = /^([-dlcbps](?:[r-][w-][xsS-]){2}[r-][w-][xtT-])[@+.]?\s+\d+\s+(\S.*)$/;
+/** Owner, group, size and date, and then the name. With -F a program has a star behind it. */
+const NAMED = /^\S+\s+\S+\s+(?:\d+,\s+)?[\d.,]+[KMGT]?\s+(?:(?:[^\s\d]{3,5}\s+\d{1,2}|\d{1,2}\.?\s+[^\s\d]{3,5})\s+[\d:]{4,5}|\d{4}-\d\d-\d\d\s+\d\d:\d\d(?::\d\d\S*)?(?:\s+[+-]\d{4})?)\s+(\S.*?)(?:\*|\s->\s.*)?$/i;
 
 export const mode: Detector = ({ text }) => {
   const command = /^(?:sudo\s+)?chmod\s+(?:-R\s+)?(\S+)(?:\s+(\S.*))?$/.exec(text);
-  const body = command?.[1] ?? text;
+  const [line, ...others] = text.replace(/^total \S+\s*\n/, "").split("\n");
+  const listed = LISTED.exec(line);
+  const more = listed ? others.filter((one) => LISTED.test(one)).length : 0;
+  // stat prints both forms: (0644/-rw-r--r--)
+  const stat = /\(([0-7]{3,4})\/[-dlcbps][-rwxsStT]{9}\)/.exec(text);
+  const body = command?.[1] ?? listed?.[1] ?? stat?.[1] ?? text;
+  const file = command?.[2] ?? NAMED.exec(listed?.[2] ?? "")?.[1];
   const letters = /^[-dlcbps]?(?:[r-][w-][xsS-]){2}[r-][w-][xtT-]$/.test(body) && /[rwx]/.test(body);
   const clauses = /^[ugoa]*[+=-][rwxXst]+(?:,[ugoa]*[+=-][rwxXst]*)*$/.test(body) && (command !== null || /^[ugoa]/.test(body));
   const octal = /^[0-7]{3,4}$/.test(body);
@@ -219,10 +251,14 @@ export const mode: Detector = ({ text }) => {
   return {
     slug: "chmod",
     sure,
-    why: letters ? say("Nine letters as ls prints them for the rights of a file.") : clauses ? say("Rights as chmod takes them in letters.") : say("Three digits from 0 to 7, as chmod takes them."),
+    why: letters ? say("Nine letters as ls prints them for the rights of a file.") : clauses ? say("Rights as chmod takes them in letters.") : say("Three or four digits from 0 to 7, as chmod takes them."),
     main: letters ? toOctal(value) : toSymbolic(value),
-    rows: common ? [{ label: "Usual for", value: say(common.label) }] : [],
-    state: { text: body, ...(command?.[2] ? { file: command[2] } : {}) },
+    rows: [
+      ...(file && !command ? [{ label: "File", value: cut(file, 60) }] : []),
+      ...(common ? [{ label: "Usual for", value: say(common.label) }] : []),
+      ...(more ? [{ label: "More lines like it", value: { number: more } }] : []),
+    ],
+    state: { text: body, ...(file ? { file } : {}) },
   };
 };
 
@@ -260,7 +296,9 @@ export const mime: Detector = ({ text }) => {
   };
 };
 
-export const size: Detector = ({ text }) => {
+export const size: Detector = ({ text: pasted }) => {
+  // du -h prints the size, a tab and the name.
+  const text = /^([\d.,]+[KMGTP])\t\S[^\n]*$/.exec(pasted)?.[1] ?? pasted;
   const shape = /^[\d.,'\s\u00a0\u202f]*\d\s*([\p{L}/]+)$/u.exec(text);
   if (!shape || (/^[a-z/]+$/i.test(shape[1]) && !/^(?:[kmgtp]i?)?(?:b|bits?|bytes?|o|octets?)?(?:ps|\/s)?$/i.test(shape[1]))) return null;
   const found = attempt(() => parseSize(text));

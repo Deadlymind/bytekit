@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contains, describeBlock, readAddress, readBlock, splitBlock, writeAddress, writeFull } from "./subnet";
+import { asNetmask, contains, describeBlock, readAddress, readBlock, splitBlock, writeAddress, writeFull } from "./subnet";
 
 const facts = (text: string) => describeBlock(readBlock(text));
 
@@ -36,6 +36,15 @@ describe("IPv4 blocks", () => {
     expect(readBlock("172.16.5.4/255.255.240.0").prefix).toBe(20);
     expect(readBlock("172.16.5.4 0.0.15.255").prefix).toBe(20);
     expect(() => readBlock("172.16.5.4 255.0.255.0")).toThrow("not a netmask");
+  });
+
+  it("knows a netmask on its own", () => {
+    const mask = (text: string) => asNetmask(readBlock(text))?.values;
+    expect(mask("255.255.255.0")).toEqual({ prefix: 24, count: 256 });
+    expect(mask("255.255.240.0")).toEqual({ prefix: 20, count: 4096 });
+    expect(mask("255.0.0.0")).toEqual({ prefix: 8, count: 16777216 });
+    // The address of everybody, a gap in the ones, a machine, a block
+    for (const text of ["255.255.255.255", "255.0.255.0", "192.168.1.10", "255.255.255.0/24", "ff00::"]) expect(mask(text), text).toBeUndefined();
   });
 
   it.each([

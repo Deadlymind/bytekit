@@ -198,6 +198,16 @@ describe("expected hash helpers", () => {
       "ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad",
     );
     expect(normalizeExpectedHash("d41d8cd98f00b204e9800998ecf8427e  empty.txt")).toBe("d41d8cd98f00b204e9800998ecf8427e");
+    // BSD, openssl, PowerShell and docker
+    for (const line of ["MD5 (empty (1).txt) = d41d8cd98f00b204e9800998ecf8427e", "MD5(empty.txt)= d41d8cd98f00b204e9800998ecf8427e", "MD5             D41D8CD98F00B204E9800998ECF8427E                       C:\\empty.txt"]) {
+      expect(normalizeExpectedHash(line), line).toBe("d41d8cd98f00b204e9800998ecf8427e");
+    }
+    const sha256 = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
+    for (const line of [`SHA2-256(empty.txt)= ${sha256}`, `SHA256 (empty.txt) = ${sha256}`, `nginx@sha256:${sha256}`, `registry.example:5000/deck/nginx@sha256:${sha256}`]) {
+      expect(normalizeExpectedHash(line), line).toBe(sha256);
+    }
+    // Another kind of hash of the same length must not pass as this one.
+    expect(normalizeExpectedHash(`SHA3-256(empty.txt)= ${sha256}`)).not.toBe(sha256);
     expect(normalizeExpectedHash("ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=")).toBe("ungWv48Bz+pBQUDeXa4iI7ADYaOWF3qctBD/YfIAFa0=");
   });
 

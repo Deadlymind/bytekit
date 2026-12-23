@@ -1,5 +1,5 @@
 import { InputError } from "./input-error";
-/** Colour conversion between HEX, RGB, HSL and OKLCH (CSS Color 4 maths). */
+/** Colour conversion between HEX, RGB, HSL and OKLCH (CSS Color 4 maths). Reads the other notations of CSS as well. */
 
 export interface Rgb {
   /** 0–255, may be fractional. */
@@ -30,12 +30,13 @@ export interface Oklch {
   a: number;
 }
 
-export type ColorFormat = "hex" | "rgb" | "hsl" | "oklch" | "named";
+/** "other" is one that can be read but is not written: hwb(), lab(), lch(), oklab() and color(). */
+export type ColorFormat = "hex" | "rgb" | "hsl" | "oklch" | "named" | "other";
 
 export interface ParsedColor {
   rgb: Rgb;
   format: ColorFormat;
-  /** False when an OKLCH colour lies outside sRGB and had to be clipped to fit. */
+  /** False when a colour lies outside sRGB and had to be changed to fit. */
   inGamut: boolean;
 }
 
@@ -119,6 +120,46 @@ export function oklchToRgb(color: Oklch): { rgb: Rgb; inGamut: boolean } {
   return { rgb: { r: clamp(mapped[0], 0, 255), g: clamp(mapped[1], 0, 255), b: clamp(mapped[2], 0, 255), a: color.a }, inGamut: false };
 }
 
+type Triple = [number, number, number];
+const through = (rows: [Triple, Triple, Triple], [x, y, z]: Triple) => rows.map(([a, b, c]) => a * x + b * y + c * z) as Triple;
+const polar = (l: number, x: number, y: number, a: number): Oklch => ({ l, c: Math.hypot(x, y), h: (Math.atan2(y, x) * 180) / Math.PI, a });
+
+/** The matrices of CSS Color 4: Lab has the white of D50, everything else here that of D65. */
+const D50_TO_D65: [Triple, Triple, Triple] = [
+  [0.955473421488075, -0.02309845494876471, 0.06325924320057072],
+  [-0.0283697093338637, 1.0099953980813041, 0.021041441191917323],
+  [0.012314014864481998, -0.020507649298898964, 1.330365926242124],
+];
+const XYZ_TO_SRGB: [Triple, Triple, Triple] = [
+  [12831 / 3959, -329 / 214, -1974 / 3959],
+  [-851781 / 878810, 1648619 / 878810, 36519 / 878810],
+  [705 / 12673, -2585 / 12673, 705 / 667],
+];
+const P3_TO_XYZ: [Triple, Triple, Triple] = [
+  [608311 / 1250200, 189793 / 714400, 198249 / 1000160],
+  [35783 / 156275, 247089 / 357200, 198249 / 2500400],
+  [0, 32229 / 714400, 5220557 / 5000800],
+];
+
+function labToLinear(l: number, a: number, b: number): Triple {
+  const [e, k] = [216 / 24389, 24389 / 27];
+  const y = (l + 16) / 116;
+  const [x, z] = [y + a / 500, y - b / 200].map((v) => (v ** 3 > e ? v ** 3 : (116 * v - 16) / k));
+  return through(XYZ_TO_SRGB, through(D50_TO_D65, [(x * 0.3457) / 0.3585, l > 8 ? y ** 3 : l / k, (z * 0.2958) / 0.3585]));
+}
+
+/** Any colour in linear sRGB, also one that lies outside of it. */
+const fitted = (linear: Triple, a: number) => ({ ...oklchToRgb(polar(...linearToOklab(...linear), a)), format: "other" as const });
+
+function hwbToRgb(hue: number, white: number, black: number, a: number): Rgb {
+  const [w, k] = [clamp(white, 0, 100), clamp(black, 0, 100)];
+  // White and black that make more than 100 % are a grey.
+  const whole = Math.max(100, w + k);
+  const pure = hslToRgb({ h: hue, s: 100, l: 50, a });
+  const mixed = (v: number) => (v * (whole - w - k) + 255 * w) / whole;
+  return { r: mixed(pure.r), g: mixed(pure.g), b: mixed(pure.b), a };
+}
+
 // --- HSL -------------------------------------------------------------------------------------
 
 export function rgbToHsl(rgb: Rgb): Hsl {
@@ -192,6 +233,7 @@ export function nameOfColor(rgb: Rgb): string | null {
 export class ColorParseError extends InputError {}
 
 function parseNumber(token: string, percentScale: number): number {
+  if (token === "none") return 0;
   const value = parseFloat(token);
   if (Number.isNaN(value)) throw new ColorParseError("“{token}” is not a number.", { token });
   return token.trim().endsWith("%") ? (value / 100) * percentScale : value;
@@ -203,6 +245,7 @@ function parseAlpha(token: string | undefined): number {
 }
 
 function parseHue(token: string): number {
+  if (token === "none") return 0;
   const value = parseFloat(token);
   if (Number.isNaN(value)) throw new ColorParseError("“{token}” is not an angle.", { token });
   const t = token.trim().toLowerCase();
@@ -239,7 +282,7 @@ function functionArgs(body: string): { args: string[]; alpha?: string } {
   return { args };
 }
 
-/** Parses any of: `#rgb`, `#rrggbb[aa]`, `rgb()`, `hsl()`, `oklch()`, bare `r, g, b`, or a CSS colour name. */
+/** Parses any of: `#rgb`, `#rrggbb[aa]`, `rgb()`, `hsl()`, `hwb()`, `oklch()`, `oklab()`, `lab()`, `lch()`, `color()`, bare `r, g, b`, or a CSS colour name. */
 export function parseColor(input: string): ParsedColor {
   const text = input.trim().toLowerCase().replace(/;$/, "");
   if (text === "") throw new ColorParseError("Enter a colour.");
@@ -254,7 +297,8 @@ export function parseColor(input: string): ParsedColor {
   }
   const fn = /^([a-z]+)\((.*)\)$/.exec(text);
   if (fn) {
-    const { args, alpha } = functionArgs(fn[2]);
+    const [first, space] = (fn[1] === "color" && /^\s*([a-z][a-z\d-]*)\s/.exec(fn[2])) || ["", ""];
+    const { args, alpha } = functionArgs(fn[2].slice(first.length));
     if (args.length !== 3) throw new ColorParseError("{fn}() needs three values, plus an optional alpha.", { fn: fn[1] });
     const a = parseAlpha(alpha);
     switch (fn[1]) {
@@ -271,9 +315,26 @@ export function parseColor(input: string): ParsedColor {
       case "oklch": {
         const l = clamp(parseNumber(args[0], 1), 0, 1);
         const c = Math.max(0, parseNumber(args[1], 0.4));
-        const h = args[2] === "none" ? 0 : parseHue(args[2]);
-        const { rgb, inGamut } = oklchToRgb({ l, c, h, a });
+        const { rgb, inGamut } = oklchToRgb({ l, c, h: parseHue(args[2]), a });
         return { rgb, format: "oklch", inGamut };
+      }
+      case "hwb":
+        return { rgb: hwbToRgb(parseHue(args[0]), parseNumber(args[1], 100), parseNumber(args[2], 100), a), format: "other", inGamut: true };
+      case "oklab":
+        return { ...oklchToRgb(polar(clamp(parseNumber(args[0], 1), 0, 1), parseNumber(args[1], 0.4), parseNumber(args[2], 0.4), a)), format: "other" };
+      case "lab":
+        return fitted(labToLinear(clamp(parseNumber(args[0], 100), 0, 100), parseNumber(args[1], 125), parseNumber(args[2], 125)), a);
+      case "lch": {
+        const [c, h] = [Math.max(0, parseNumber(args[1], 150)), (parseHue(args[2]) * Math.PI) / 180];
+        return fitted(labToLinear(clamp(parseNumber(args[0], 100), 0, 100), c * Math.cos(h), c * Math.sin(h)), a);
+      }
+      case "color": {
+        const values = args.map((arg) => parseNumber(arg, 1)) as Triple;
+        if (space === "srgb-linear") return fitted(values, a);
+        const linear = values.map((value) => Math.sign(value) * toLinear(Math.abs(value) * 255)) as Triple;
+        if (space === "srgb") return fitted(linear, a);
+        if (space === "display-p3") return fitted(through(XYZ_TO_SRGB, through(P3_TO_XYZ, linear)), a);
+        throw new ColorParseError("Of the colour spaces for color() this tool reads srgb, srgb-linear and display-p3.");
       }
       default:
         throw new ColorParseError("{fn}() is not supported. Use hex, rgb(), hsl() or oklch().", { fn: fn[1] });
@@ -295,7 +356,9 @@ const round = (v: number, places: number) => {
   return Object.is(r, -0) ? 0 : r;
 };
 
-const byteHex = (v: number) => Math.round(clamp(v, 0, 255)).toString(16).padStart(2, "0");
+/** To whole steps of a channel. A half that comes out of a calculation as 25.4999999999 is still a half. */
+const step = (v: number) => Math.round(clamp(v, 0, 255) + 1e-9);
+const byteHex = (v: number) => step(v).toString(16).padStart(2, "0");
 
 export function formatHex(rgb: Rgb, uppercase = false): string {
   let out = `#${byteHex(rgb.r)}${byteHex(rgb.g)}${byteHex(rgb.b)}`;
@@ -306,9 +369,7 @@ export function formatHex(rgb: Rgb, uppercase = false): string {
 const alphaSuffix = (a: number) => (a < 1 ? ` / ${round(a, 3)}` : "");
 
 export function formatRgb(rgb: Rgb, legacy = false): string {
-  const r = Math.round(rgb.r);
-  const g = Math.round(rgb.g);
-  const b = Math.round(rgb.b);
+  const [r, g, b] = [rgb.r, rgb.g, rgb.b].map(step);
   if (legacy) return rgb.a < 1 ? `rgba(${r}, ${g}, ${b}, ${round(rgb.a, 3)})` : `rgb(${r}, ${g}, ${b})`;
   return `rgb(${r} ${g} ${b}${alphaSuffix(rgb.a)})`;
 }

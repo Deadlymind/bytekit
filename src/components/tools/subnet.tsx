@@ -5,10 +5,10 @@ import { useTool } from "@/components/bench/bench";
 import s from "@/components/bench/bench.module.css";
 import { CopyBit, Facts, Line, Pane, Panes, Remark, ResultActions, Trouble } from "@/components/bench/parts";
 import { attempt } from "@/components/bench/use-outcome";
-import { errorText } from "@/components/say/said";
+import { errorText, inWords } from "@/components/say/said";
 import { Field } from "@/components/ui/fields";
 import { plural, t } from "@/i18n";
-import { type Block, contains, describeBlock, readBlock, splitBlock, type SubnetFacts, writeAddress, writeFull } from "@/lib/bytekit/subnet";
+import { asNetmask, type Block, contains, describeBlock, readBlock, splitBlock, type SubnetFacts, writeAddress, writeFull } from "@/lib/bytekit/subnet";
 import { useLocale } from "@/use-locale";
 import own from "./tools.module.css";
 
@@ -98,11 +98,13 @@ export default function Subnet() {
   const { state, set } = useTool("subnet");
   const { result: facts, error } = useMemo(() => attempt(() => (state.input.trim() ? describeBlock(readBlock(state.input)) : null)), [state.input]);
   const block = facts?.block;
+  const mask = block ? asNetmask(block) : null;
   const report = facts ? [facts.cidr, `${facts.firstHost} – ${facts.lastHost}`, facts.mask].join("\n") : "";
   return (
     <Panes>
       <Line label="Address and size" value={state.input} placeholder="10.29.80.0/22 or 2001:db8::/48" error={error ? errorText(error) : null} actions={<ResultActions text={facts?.cidr ?? ""} />} onChange={(input) => set({ input })}>
         {block ? <Bits block={block} onPrefix={(prefix) => set({ input: `${writeAddress(block.value, block.version)}/${prefix}` }, "prefix")} /> : null}
+        {mask ? <Remark>{inWords(mask, lang)}</Remark> : null}
       </Line>
       {facts && block ? (
         <>

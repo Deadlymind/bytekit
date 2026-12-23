@@ -206,6 +206,11 @@ test.describe("the slot on the front page", () => {
       ['{"deck": 9, "cards": [29]}', "JSON formatter"],
       ["#b3261e", "Colour converter"],
       ["rwxr-x---", "chmod"],
+      // As a terminal, a style sheet and a program write it
+      ["*/5 * * * * /usr/bin/backup.sh --full", "Cron explainer"],
+      ["-rwxr-xr-x 1 nora staff 1024 Nov 14 22:13 deck.txt", "chmod"],
+      ["--accent: #b3261e;", "Colour converter"],
+      ['"createdAt": "2023-11-14T22:13:20.123Z",', "Timestamps"],
     ]) {
       await slot.fill(text);
       await expect(page.getByRole("article").first().getByRole("heading"), text).toHaveText(card);
@@ -222,7 +227,7 @@ test.describe("the slot on the front page", () => {
     await open(page, "/");
     const slot = page.getByRole("textbox", { name: "Paste a text here" });
     for (const [text, card, mistake] of [
-      ["60 * * * *", "Cron explainer", "minute must be between 0 and 59, but got 60."],
+      ["60 * * * *", "Cron explainer", "Minute must be between 0 and 59, but got 60."],
       ["192.168.4.0/33", "Subnet calculator", "The number after the slash goes up to 32 here."],
       ["2024-02-30", "Timestamps", "2024-02-30 is not a day that exists."],
       ['{"deck": 9,}', "JSON formatter", "There is a comma, but no value after it."],
@@ -234,7 +239,7 @@ test.describe("the slot on the front page", () => {
     await slot.fill("60 * * * *");
     await page.getByRole("article").first().getByRole("button", { name: /^Open/ }).click();
     await expect(page).toHaveURL(/\/tools\/cron\/$/);
-    await expect(page.getByText("minute must be between 0 and 59, but got 60.").first()).toBeVisible();
+    await expect(page.getByText("Minute must be between 0 and 59, but got 60.").first()).toBeVisible();
   });
 
   test("a date that can be read in two ways says so on the card and in the tool", async ({ page }) => {

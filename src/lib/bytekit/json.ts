@@ -38,6 +38,8 @@ const DEEPEST = 1500;
 
 const word = /(?:true|false|null)(?![\w$])/y;
 const number = /-?(?:0|[1-9]\d*)(?:\.\d+)?(?:[eE][+-]?\d+)?/y;
+/** What JavaScript, Python and other languages print where JSON has a word of its own. */
+const MEANT = new Map([["true", "true"], ["false", "false"], ...["null", "none", "nil", "undefined", "nan", "infinity"].map((one) => [one, "null"] as [string, string])]);
 const text = /"(?:[^"\\\u0000-\u001f]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*"/y;
 
 export function placeOf(source: string, at: number): { line: number; column: number } {
@@ -107,13 +109,15 @@ export function readJson(source: string): JsonDocument {
     const start = at;
     const digits = match(number);
     if (digits !== null) {
-      if (/[\d.eExX_]/.test(source[at] ?? "")) fail(digits === "0" || digits === "-0" ? "A number cannot start with an extra 0." : "This is not a number as JSON writes them.", {}, start);
+      if (/[\d.eExX_]/.test(source[at] ?? "")) fail(/^-?0$/.test(digits) && /\d/.test(source[at]) ? "A number cannot start with an extra 0." : "This is not a number as JSON writes them.", {}, start);
       return { type: "number", raw: digits };
     }
     const fixed = match(word);
     if (fixed !== null) return { type: "word", raw: fixed };
     if (letter === "]" || letter === "}") return fail("There is a comma, but no value after it.");
     const name = /^[\p{L}_$][\p{L}\p{N}_$]*/u.exec(source.slice(at, at + 60))?.[0];
+    const meant = name && MEANT.get(name.toLowerCase());
+    if (meant) return fail("“{word}” is not a JSON value. JSON writes {instead}.", { word: name, instead: meant });
     if (name) return fail("“{word}” is not a JSON value. A text needs double quotes.", { word: name });
     return fail("“{letter}” cannot stand here. A value is expected.", { letter: shown() });
   };

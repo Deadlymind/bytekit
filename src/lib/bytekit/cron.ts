@@ -13,7 +13,9 @@ type FieldName = "second" | "minute" | "hour" | "dayOfMonth" | "month" | "dayOfW
 
 interface FieldSpec {
   name: FieldName;
+  /** Inside a sentence, and at its beginning. */
   label: string;
+  title: string;
   min: number;
   max: number;
   names?: string[];
@@ -25,12 +27,12 @@ const MONTH_FULL = ["January", "February", "March", "April", "May", "June", "Jul
 const DAY_FULL = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 const SPECS: Record<FieldName, FieldSpec> = {
-  second: { name: "second", label: "second", min: 0, max: 59 },
-  minute: { name: "minute", label: "minute", min: 0, max: 59 },
-  hour: { name: "hour", label: "hour", min: 0, max: 23 },
-  dayOfMonth: { name: "dayOfMonth", label: "day of month", min: 1, max: 31 },
-  month: { name: "month", label: "month", min: 1, max: 12, names: MONTH_NAMES },
-  dayOfWeek: { name: "dayOfWeek", label: "day of week", min: 0, max: 7, names: DAY_NAMES },
+  second: { name: "second", label: "second", title: "Second", min: 0, max: 59 },
+  minute: { name: "minute", label: "minute", title: "Minute", min: 0, max: 59 },
+  hour: { name: "hour", label: "hour", title: "Hour", min: 0, max: 23 },
+  dayOfMonth: { name: "dayOfMonth", label: "day of month", title: "Day of month", min: 1, max: 31 },
+  month: { name: "month", label: "month", title: "Month", min: 1, max: 12, names: MONTH_NAMES },
+  dayOfWeek: { name: "dayOfWeek", label: "day of week", title: "Day of week", min: 0, max: 7, names: DAY_NAMES },
 };
 
 interface Part {
@@ -56,6 +58,8 @@ export interface CronField {
 
 export interface CronExpression {
   source: string;
+  /** What a line of a crontab runs. */
+  command: string;
   /** The expression after expanding a shortcut such as `@daily`. */
   expanded: string;
   hasSeconds: boolean;
@@ -81,14 +85,14 @@ function parseValue(token: string, spec: FieldSpec): number {
   const lower = token.toLowerCase();
   if (spec.names) {
     const index = spec.names.indexOf(lower.slice(0, 3));
-    if (index !== -1 && /^[a-z]+$/.test(lower)) return index + (spec.name === "month" ? 1 : 0);
+    if (index !== -1 && (lower.length === 3 || lower === (spec.name === "month" ? MONTH_FULL : DAY_FULL)[index].toLowerCase())) return index + spec.min;
   }
   if (!/^\d+$/.test(token)) {
     if (/[LW#]/.test(token)) throw new CronError("“{token}” uses Quartz syntax (L, W or #), which standard cron does not have.", { token });
     throw new CronError("“{token}” is not a valid {field}.", { token, field: spec.label });
   }
   const value = Number(token);
-  if (value < spec.min || value > spec.max) throw new CronError("{field} must be between {min} and {max}, but got {value}.", { field: spec.label, min: spec.min, max: spec.max, value });
+  if (value < spec.min || value > spec.max) throw new CronError("{field} must be between {min} and {max}, but got {value}.", { field: spec.title, min: spec.min, max: spec.max, value: token });
   return value;
 }
 
@@ -129,9 +133,15 @@ function parseField(source: string, spec: FieldSpec): CronField {
   return { name: spec.name, source, any, parts, values: [...values].sort((a, b) => a - b) };
 }
 
+/** What a field can begin with. Behind five of them anything else is the command in a line of a crontab. */
+const FIELD = /^(?:[*?]|\d+(?:\s|$|[-/,#L])|(?:mon|tue|wed|thu|fri|sat|sun)(?:\s|$|[-/,#])|L(?:\s|$))/i;
+
 export function parseCron(input: string): CronExpression {
-  const source = input.trim().replace(/\s+/g, " ");
-  if (source === "") throw new CronError("Enter a cron expression, such as */15 9-17 * * 1-5.");
+  const line = input.trim();
+  if (line === "") throw new CronError("Enter a cron expression, such as */15 9-17 * * 1-5.");
+  const behind = (line.startsWith("@") ? /^\S+\s+(\S[\s\S]*)$/ : /^(?:\S+\s+){5}(\S[\s\S]*)$/).exec(line)?.[1] ?? "";
+  const command = line.startsWith("@") || !FIELD.test(behind) ? behind : "";
+  const source = line.slice(0, line.length - command.length).trim().replace(/\s+/g, " ");
   let expanded = source;
   if (source.startsWith("@")) {
     const macro = MACROS[source.toLowerCase()];
@@ -147,6 +157,7 @@ export function parseCron(input: string): CronExpression {
   const [sec, min, hour, dom, month, dow] = hasSeconds ? fields : ["0", ...fields];
   return {
     source,
+    command,
     expanded,
     hasSeconds,
     second: parseField(sec, SPECS.second),

@@ -150,6 +150,8 @@ describe("colour converter", () => {
     expect(mapped.h).toBeCloseTo(150, 0);
     expect(mapped.c).toBeLessThan(0.4);
     expect(parseColor("oklch(70% 0.1 200)").inGamut).toBe(true);
+    expect(parseColor("color(display-p3 0 1 0)").inGamut).toBe(false);
+    expect(parseColor("color(display-p3 0.5 0.5 0.5)").inGamut).toBe(true);
     expect(parseColor("oklch(0.7 25% 200)").rgb).toEqual(parseColor("oklch(0.7 0.1 200)").rgb);
   });
 
@@ -161,8 +163,25 @@ describe("colour converter", () => {
     expect(contrastRatio(parseColor("#777").rgb, white)).toBeCloseTo(4.48, 2);
   });
 
+  it("rounds a half up, as browsers do", () => {
+    // 229.5, 25.5 and 76.5, which a double makes a little smaller
+    for (const [text, hex] of [["hsl(0 100% 95%)", "#ffe6e6"], ["hsl(0 80% 50%)", "#e61a1a"], ["hsl(0 75% 60%)", "#e64d4d"], ["hwb(355 5% 35%)", "#a60d1a"]]) expect(formatHex(parseColor(text).rgb), text).toBe(hex);
+    expect(formatRgb(parseColor("hsl(0 100% 95%)").rgb)).toBe("rgb(255 230 230)");
+  });
+
+  it("reads the other notations of CSS", () => {
+    // The same green and the same blue in all of them, after the examples in CSS Color 4
+    const green = ["lab(46.2775% -47.5621 48.5837)", "lch(46.2775% 67.9892 134.3912)", "oklab(51.975% -0.1403 0.10768)", "hwb(120 0% 49.8039%)", "color(srgb 0 0.50196 0)", "color(srgb-linear 0 21.586% 0)", "color(display-p3 0.21604 0.49418 0.13151)"];
+    for (const text of green) expect(formatHex(parseColor(text).rgb), text).toBe("#008000");
+    expect(formatHex(parseColor("hwb(210deg 20% 30%)").rgb)).toBe("#3373b3");
+    expect(formatHex(parseColor("hwb(210 80% 80%)").rgb)).toBe("#808080");
+    expect(formatHex(parseColor("LAB(none none none)").rgb)).toBe("#000000");
+    expect(parseColor("color(display-p3 1 1 1 / 25%)").rgb.a).toBe(0.25);
+    expect(() => parseColor("color(red)")).toThrow();
+  });
+
   it("rejects nonsense", () => {
-    for (const bad of ["", "#12", "#12345", "rgb(1,2)", "blurple", "lab(50 20 30)", "300, 0, 0"]) expect(() => parseColor(bad), bad).toThrow();
+    for (const bad of ["", "#12", "#12345", "rgb(1,2)", "blurple", "color(rec2020 1 0 0)", "300, 0, 0"]) expect(() => parseColor(bad), bad).toThrow();
   });
 });
 
@@ -515,6 +534,23 @@ describe("cron", () => {
     for (const [expression, expected] of cases) expect(describeCron(parseCron(expression)), expression).toBe(expected);
   });
 
+  it("tells the times in a line of a crontab from the command", () => {
+    for (const [line, source, command] of [
+      ["30 5 * * 1  tar -zcf /var/home.tgz /home/", "30 5 * * 1", "tar -zcf /var/home.tgz /home/"],
+      ["17 *\t* * *\troot    cd / && run-parts", "17 * * * *", "root    cd / && run-parts"],
+      ["*/5 * * * * 7z a deck.7z cards", "*/5 * * * *", "7z a deck.7z cards"],
+      ["@daily /usr/bin/true", "@daily", "/usr/bin/true"],
+      ["0 30 5 * * 1", "0 30 5 * * 1", ""],
+      ["0 30 5 * * MON-FRI", "0 30 5 * * MON-FRI", ""],
+    ]) {
+      const cron = parseCron(line);
+      expect([cron.source, cron.command], line).toEqual([source, command]);
+    }
+    // Seven fields are a schedule of Quartz with a year, not a command called 2026.
+    expect(() => parseCron("0 0 12 ? * MON-FRI 2026")).toThrow(/This has 7/);
+    expect(() => parseCron("60 * * * * /usr/bin/true")).toThrow(/between 0 and 59/);
+  });
+
   it("describes every built-in example without throwing", () => {
     for (const example of CRON_EXAMPLES) expect(describeCron(parseCron(example.expression))).toMatch(/\.$/);
   });
@@ -527,11 +563,16 @@ describe("cron", () => {
     expect(() => parseCron("* * 0 * *")).toThrow();
     expect(() => parseCron("* * * 13 *")).toThrow();
     expect(() => parseCron("* * * * 8")).toThrow();
+    // Names are three letters or whole, and what was typed is said as it was typed.
+    expect(parseCron("0 0 * march monday").dayOfWeek.values).toEqual([1]);
+    for (const line of ["0 0 * marzipan *", "0 0 * * mond", "0 0 * * mo"]) expect(() => parseCron(line), line).toThrow(/is not a valid/);
+    expect(() => parseCron("0 5 * * 1 2026")).toThrow("got 2026.");
     expect(() => parseCron("*/0 * * * *")).toThrow(/step/);
     expect(() => parseCron("5-1 * * * *")).toThrow(/backwards/);
     expect(() => parseCron("1,,2 * * * *")).toThrow();
     expect(() => parseCron("* * L * *")).toThrow(/Quartz/);
     expect(() => parseCron("@reboot")).toThrow(/startup|starts/);
+    expect(() => parseCron("@reboot /usr/bin/true")).toThrow(/startup|starts/);
     expect(() => parseCron("@fortnightly")).toThrow();
   });
 

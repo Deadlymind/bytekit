@@ -63,6 +63,8 @@ export default function Cron() {
           </output>
           {cron && cron.expanded !== cron.source.trim() ? <p>{t("{shortcut} is short for {expression}", { shortcut: apart(cron.source.trim()), expression: apart(cron.expanded) })}</p> : null}
         </div>
+        {cron?.command ? <Remark>{t("The rest of the line is the command, so it is left out here.")}</Remark> : null}
+        {cron && !cron.source.startsWith("@") && /[a-z]{4}/i.test(cron.source) ? <Remark level="warn">{t("Most programs know months and days only by their first three letters, such as mon or jan.")}</Remark> : null}
         {cron && usesDayOr(cron) ? <Remark level="warn">{t("Both day fields are restricted. Cron runs the job when either field matches.")}</Remark> : null}
       </Pane>
       {cron && schedule ? (

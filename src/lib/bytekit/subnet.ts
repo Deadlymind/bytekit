@@ -1,4 +1,5 @@
 import { InputError } from "./input-error";
+import { type Say, say } from "./say";
 // IPv4 and IPv6 blocks. Addresses are whole numbers (BigInt), so both kinds use the same arithmetic.
 
 export class SubnetError extends InputError {}
@@ -56,6 +57,12 @@ export function prefixOfMask(value: bigint): number | null {
   for (let prefix = 0; prefix <= 32; prefix += 1) if (value === maskOf(4, prefix)) return prefix;
   for (let prefix = 0; prefix <= 32; prefix += 1) if (value === ones(32 - prefix)) return prefix;
   return null;
+}
+
+/** 255.255.255.0 on its own is hardly ever the address of a machine: what it stands for as a netmask. */
+export function asNetmask({ version, value, prefix }: Block): Say | null {
+  const length = version === 4 && prefix === 32 && value >> 24n === 255n ? (prefixOfMask(value) ?? 32) : 32;
+  return length === 32 ? null : say("As a netmask this is /{prefix}, a block of {count} addresses.", { prefix: length, count: 2 ** (32 - length) });
 }
 
 /** Reads "10.1.2.3/24", "10.1.2.3 255.255.255.0", "2001:db8::/32" or a bare address. */

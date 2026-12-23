@@ -554,10 +554,15 @@ export async function hashFile(
   return result;
 }
 
-/** Tidies a pasted hash so it can be compared: strips spaces, a `sha256:` style prefix and a trailing file name. */
+/** "SHA256 (deck.tar) = …" from BSD, "SHA2-256(deck.tar)= …" from openssl, and PowerShell with the algorithm in front and the path behind. */
+const PRINTED = /^(?:md5|sha-?1|sha(?:2-|-)?(?:256|384|512))(?:\s*\(.*\)\s*=\s*|\s+)([0-9a-f]{32,128})(?:\s|$)/i;
+
+/** Tidies a pasted hash so it can be compared: strips spaces, a `sha256:` style prefix, the name of an image and a trailing file name. */
 export function normalizeExpectedHash(input: string): string {
   let text = input.trim();
-  const prefix = /^(md5|sha-?1|sha-?256|sha-?384|sha-?512)\s*[:=-]\s*/i.exec(text);
+  const printed = PRINTED.exec(text);
+  if (printed) return printed[1].toLowerCase();
+  const prefix = /^(?:\S+@)?(md5|sha-?1|sha-?256|sha-?384|sha-?512)\s*[:=-]\s*/i.exec(text);
   if (prefix) text = text.slice(prefix[0].length);
   // `sha256sum` output: "<hash>  filename"
   const firstToken = text.split(/\s+/)[0] ?? "";
