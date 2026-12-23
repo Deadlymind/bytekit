@@ -141,21 +141,60 @@ div.themeMenu {
     white-space: nowrap;
   }
 }
+/* On a narrower window the search is as small as its neighbours. */
 @media (max-width: 1240px) {
   .right .palette {
+    justify-content: center;
+    width: 40px;
+    margin: 0;
+    padding: 0;
+    border-color: transparent;
+  }
+  .palette > svg {
+    width: 19px;
+    height: 19px;
+  }
+  .right .palette > svg + span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+  .palette > :global(.k-keys) {
     display: none;
+  }
+}
+/* The names of the pages stand in one line, or in the menu. How much room they need depends on the language. */
+@media (max-width: 1180px) {
+  html:is([lang="es"], [lang="pt"], [lang="ru"], [lang="uk"], [lang="vi"]) .nav {
+    display: none;
+  }
+  html:is([lang="es"], [lang="pt"], [lang="ru"], [lang="uk"], [lang="vi"]) .pages {
+    display: block;
+  }
+}
+@media (max-width: 1020px) {
+  html:is([lang="ar"], [lang="fr"], [lang="ja"], [lang="ko"], [lang="nl"], [lang="pl"]) .nav {
+    display: none;
+  }
+  html:is([lang="ar"], [lang="fr"], [lang="ja"], [lang="ko"], [lang="nl"], [lang="pl"]) .pages {
+    display: block;
+  }
+}
+@media (max-width: 940px) {
+  .nav {
+    display: none;
+  }
+  .pages {
+    display: block;
   }
 }
 @media (max-width: 860px) {
   .header {
     min-height: 3.75rem;
     padding-block: 0.3rem;
-  }
-  .nav {
-    display: none;
-  }
-  .pages {
-    display: block;
   }
   .brand {
     gap: 0.5rem;
@@ -170,7 +209,8 @@ div.themeMenu {
   }
 }
 @media (max-width: 540px) {
-  /* The menu has a row for it. */
+  /* The menu has a row for the design, and every page a way to all tools. */
+  .right .palette,
   .right > :global(.ld-lang.ld-design) {
     display: none;
   }

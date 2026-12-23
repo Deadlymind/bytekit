@@ -6,6 +6,7 @@ import { type CSSProperties, useDeferredValue, useEffect, useEffectEvent, useId,
 import { lay } from "@/components/bench/lying";
 import { useNow } from "@/components/say/use-now";
 import { Button } from "@/components/ui/button";
+import { toMiddle } from "@/components/ui/to-middle";
 import { plural, t } from "@/i18n";
 import { toast, useCommands, useIntake } from "@/kit";
 import { handOver } from "@/lib/bench/handover";
@@ -161,7 +162,10 @@ export function Entry() {
         <div className={s.guides}>
           <div className={s.tabs} role="group" aria-label={t("Samples")}>
             {samples.map(({ id, label }) => (
-              <button key={id} type="button" className={s.tab} aria-pressed={active === id} onClick={() => choose(id)}>
+              <button key={id} type="button" className={s.tab} aria-pressed={active === id} onClick={(event) => {
+                  toMiddle(event.currentTarget);
+                  choose(id);
+                }}>
                 {t(label)}
               </button>
             ))}

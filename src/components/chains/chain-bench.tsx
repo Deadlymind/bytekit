@@ -12,6 +12,7 @@ import { changeChains, draftName, followClassic, keepsWork, useChains, useKeep }
 import { errorText, inWords } from "@/components/say/said";
 import { Button } from "@/components/ui/button";
 import { Menu } from "@/components/ui/menu";
+import { toMiddle } from "@/components/ui/to-middle";
 import { t } from "@/i18n";
 import { toast, useCommands, useDraft, useHistory, useIntake } from "@/kit";
 import { type Chain, type Desk, MOST_STEPS, moved, READY_CHAINS, readDesk, sameSteps } from "@/lib/bench/chains";
@@ -69,7 +70,14 @@ function Shelf({ now, onReady, onKept }: { now: Desk; onReady: (index: number) =
         <ul>
           {chains.map((chain) => (
             <li key={chain.id}>
-              <button type="button" aria-pressed={now.kept === chain.id} onClick={() => onKept(chain)}>
+              <button
+                type="button"
+                aria-pressed={now.kept === chain.id}
+                onClick={(event) => {
+                  toMiddle(event.currentTarget);
+                  onKept(chain);
+                }}
+              >
                 <span data-user-content="">
                   <bdi>{chain.name}</bdi>
                 </span>
@@ -85,7 +93,14 @@ function Shelf({ now, onReady, onKept }: { now: Desk; onReady: (index: number) =
       <ul>
         {READY_CHAINS.map((chain, index) => (
           <li key={chain.id}>
-            <button type="button" aria-pressed={now.kept === null && sameSteps(now.steps, tidied(chain.steps))} onClick={() => onReady(index)}>
+            <button
+              type="button"
+              aria-pressed={now.kept === null && sameSteps(now.steps, tidied(chain.steps))}
+              onClick={(event) => {
+                toMiddle(event.currentTarget);
+                onReady(index);
+              }}
+            >
               <span>{inWords(chain.name, lang)}</span>
               <Strip steps={chain.steps} />
             </button>

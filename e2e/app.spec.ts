@@ -582,17 +582,53 @@ test("the menu of a phone is there with the first press, and closes behind the v
   await expect(menu).toBeFocused();
 });
 
-test("the names in the header stay whole in every language", async ({ page }) => {
+test("the samples fit beside each other, and where they do not, a press brings the next ones", async ({ page }) => {
+  await open(page, "/");
+  const strip = page.getByRole("group", { name: "Samples" });
+  for (const width of [1440, 1280, 1240, 1100, 1024]) {
+    await page.setViewportSize({ width, height: 800 });
+    expect(await strip.evaluate((one) => one.scrollWidth - one.clientWidth), `${width} px`).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize({ width: 768, height: 1000 });
+  const last = button(strip, "Certificate");
+  await expect(last).not.toBeInViewport({ ratio: 0.5 });
+  await button(strip, "Network").click();
+  await expect(last).toBeInViewport({ ratio: 0.95 });
+  // The ready-made chains share the width in the same way.
+  await open(page, "/chains/");
+  for (const width of [1240, 1100, 1024, 900]) {
+    await page.setViewportSize({ width, height: 800 });
+    for (const one of await page.getByRole("navigation", { name: "Chains" }).getByRole("button").all()) await expect(one, `${width} px`).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test("the header has one line, a search and the names of the pages in every language", async ({ page }) => {
   test.slow();
   const found: string[] = [];
   for (const lang of "ar bn de en es fr hi id it ja ko nl pl pt ru tr uk ur vi zh".split(" ")) {
     await page.goto(`/faq/?lang=${lang}`);
     await page.waitForFunction((wanted) => document.documentElement.lang === wanted && document.documentElement.dataset.loadout === "ready", lang);
     await calm(page);
-    for (const width of [1440, 1280, 1024, 900, 861, 768, 560]) {
+    for (const width of [1440, 1280, 1240, 1100, 1024, 941, 900, 768, 560]) {
       await page.setViewportSize({ width, height: 800 });
-      const { high, wide } = await page.evaluate(() => ({ high: document.querySelector("header")?.offsetHeight ?? 0, wide: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+      const { high, wide, folded, lost } = await page.evaluate(() => {
+        const seen = (one: Element) => one.getClientRects().length > 0;
+        const range = document.createRange();
+        const links = [...document.querySelectorAll("header > nav a")].filter(seen);
+        const lines = (link: Element) => {
+          range.selectNodeContents(link);
+          return new Set([...range.getClientRects()].map(({ top }) => Math.round(top))).size;
+        };
+        const menu = [...document.querySelectorAll("header button[popovertarget]")].some((one) => seen(one) && document.getElementById(one.getAttribute("popovertarget") ?? "")?.querySelector('a[href="/faq/"]'));
+        return {
+          high: document.querySelector("header")?.offsetHeight ?? 0,
+          wide: document.documentElement.scrollWidth - document.documentElement.clientWidth,
+          folded: links.filter((link) => lines(link) > 1).map(({ textContent }) => `${textContent} on two lines`),
+          lost: [links.length > 0 || menu ? "" : "no way to the pages", [...document.querySelectorAll(".k-palette-button")].some(seen) ? "" : "no search"].filter(Boolean),
+        };
+      });
       if (high > 72 || wide > 0) found.push(`${lang} ${width}: ${high} px high, ${wide} px too wide`);
+      if (folded.length || lost.length) found.push(`${lang} ${width}: ${[...folded, ...lost].join(", ")}`);
       const broken = await torn(page);
       if (broken.length) found.push(`${lang} ${width}: ${broken.join(", ")}`);
     }

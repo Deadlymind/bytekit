@@ -2,7 +2,7 @@
 // only for those who have switched "Remember input" on, and never a key or a token. Runs with both designs behind
 // the real web server, with real clicks and typing.
 import { expect, type Page, test } from "@playwright/test";
-import { button, listen, open, press, stored } from "./both/steps";
+import { button, listen, open, press, shows, stored } from "./both/steps";
 
 const note = "Kärtchen 29:\nnot folded, not spindled. 👋🏽";
 /** Both designs call it the same. */
@@ -158,16 +158,22 @@ test("“Clear saved work” empties both designs, says so, and can be taken bac
   expect(faults).toEqual([]);
 });
 
-test("a text that is kept nowhere is still there after a look at the other design", async ({ page, context }) => {
-  await open(page, "/tools/base64/", "new");
-  await text(page).fill("Only here, 1234");
-  const tab = context.waitForEvent("page");
-  await button(page, "new").filter({ visible: true }).first().click();
-  const other = await tab;
-  await expect(button(other, "classic").first()).toBeAttached();
-  await expect(text(page)).toHaveValue("Only here, 1234");
-  await other.close();
-});
+for (const here of ["classic", "new"] as const) {
+  test(`a text that is kept nowhere is still there after a look at the other design, from the ${here} one`, async ({ page, context }) => {
+    await open(page, "/tools/base64/", here);
+    await text(page).fill("Only here, 1234");
+    const tab = context.waitForEvent("page");
+    await button(page, here).filter({ visible: true }).first().click();
+    const beside = await tab;
+    await shows(beside, here === "new" ? "classic" : "new");
+    expect(new URL(beside.url()).pathname).toBe("/tools/base64/");
+    // The other design has been told nothing of it, and here it still stands.
+    await expect(text(beside)).not.toHaveValue(/Only here/);
+    await expect(text(page)).toHaveValue("Only here, 1234");
+    await shows(page, here);
+    await beside.close();
+  });
+}
 
 test("a page that only the new design has leads to the one above it", async ({ page }) => {
   await open(page, "/tools/certificate/", "new");

@@ -31,6 +31,11 @@
   display: grid;
   gap: 0.6rem;
 }
+@media (prefers-reduced-motion: no-preference) {
+  .shelf {
+    scroll-behavior: smooth;
+  }
+}
 .shelf h2 {
   font-size: 1.1rem;
 }
@@ -336,6 +341,21 @@ div.choices {
     width: 13.5rem;
     height: 100%;
     align-content: space-between;
+  }
+}
+/* The ready ones share the width, as long as each of them can be read. */
+@media (min-width: 701px) and (max-width: 1240px) {
+  .shelf ul {
+    flex: none;
+  }
+  .shelf ul:last-child {
+    flex: 1 0 41.5rem;
+  }
+  .shelf ul:last-child li {
+    flex: 1 1 10rem;
+  }
+  .shelf ul:last-child button {
+    width: 100%;
   }
 }
 @media (max-width: 860px) {
