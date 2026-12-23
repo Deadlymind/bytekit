@@ -1,4 +1,4 @@
-import { base64Decode, dataUrlMediaType, fromHex, isValidUtf8, sniffFileType, utf8Decode } from "../bytekit/bytes";
+import { base64Decode, dataUrlMediaType, fromHex, isValidUtf8, sniffFileType, utf8Decode, withoutEnd } from "../bytekit/bytes";
 import { decompress, gzipHeader, sniffWrapper } from "../bytekit/compress";
 import { decodeEntities } from "../bytekit/entities";
 import { unescapeString } from "../bytekit/escape";
@@ -97,7 +97,7 @@ function base64Body(text: string): string | null {
     if (width < 32 || lines.slice(0, -1).some((line) => line.length !== width) || (lines.at(-1)?.length ?? 0) > width) return null;
   }
   const body = lines.join("");
-  return /^[A-Za-z0-9+/]{4,}={0,2}$|^[\w-]{4,}={0,2}$/.test(body) && body.replace(/=+$/, "").length % 4 !== 1 ? body : null;
+  return /^[A-Za-z0-9+/]{4,}={0,2}$|^[\w-]{4,}={0,2}$/.test(body) && withoutEnd(body, "=").length % 4 !== 1 ? body : null;
 }
 
 const unpackLater = (bytes: Uint8Array) => async (): Promise<Pick<Guess, "main" | "rows">> => {

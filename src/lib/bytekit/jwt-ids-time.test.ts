@@ -335,6 +335,10 @@ describe("timestamps", () => {
     expect(() => parseTime("Room 7")).toThrow("Could not read that as a date");
     expect(() => parseTime("Nov 14 22:13:20")).toThrow("no year");
     expect(() => parseTime("12/25")).toThrow();
+    // A long gap is one gap, and no reason to stop the page for a second.
+    const start = performance.now();
+    expect(() => parseTime(`2023-11-14 12:34${" ".repeat(60_000)}x`)).toThrow();
+    expect(performance.now() - start).toBeLessThan(500);
     expect(() => parseTime("")).toThrow();
   });
 

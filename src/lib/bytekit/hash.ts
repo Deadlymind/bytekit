@@ -6,6 +6,7 @@
  * implementations instead, which accept data chunk by chunk.
  */
 
+import { withoutEnd } from "./bytes";
 import { HASH_ALGORITHMS, type HashAlgorithm } from "./lists";
 
 export const HASH_INFO: Record<HashAlgorithm, { bits: number; blockSize: number; broken: boolean; note: string }> = {
@@ -571,7 +572,7 @@ export function algorithmsForHash(normalized: string): HashAlgorithm[] {
   return HASH_ALGORITHMS.filter((a) => {
     const bytes = HASH_INFO[a].bits / 8;
     if (isHex && normalized.length === bytes * 2) return true;
-    const b64 = normalized.replace(/=+$/, "");
+    const b64 = withoutEnd(normalized, "=");
     return !isHex && b64.length === Math.ceil((bytes * 4) / 3);
   });
 }

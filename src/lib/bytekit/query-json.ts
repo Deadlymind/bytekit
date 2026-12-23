@@ -14,7 +14,13 @@ export interface QueryToJsonOptions {
 }
 
 type Json = string | number | boolean | null | Json[] | { [key: string]: Json };
-type Node = Map<string, Node | Json> & { isList?: boolean };
+/** `named` as soon as one name does not follow on those before. Nothing but 0, 1, 2 and so on makes a list. */
+type Node = Map<string, Node | Json> & { named?: boolean };
+
+function put(node: Node, name: string, value: Node | Json): void {
+  if (!node.has(name) && name !== String(node.size)) node.named = true;
+  node.set(name, value);
+}
 
 /**
  * Splits raw input into key/value pairs. Understands a query string, a whole URL (the part after `?`),
@@ -74,9 +80,7 @@ export function keyPath(key: string, dots: boolean): string[] {
 
 function toJson(node: Node | Json): Json {
   if (!(node instanceof Map)) return node;
-  const keys = [...node.keys()];
-  const isArray = keys.length > 0 && keys.every((k, i) => k === String(i));
-  if (isArray) return keys.map((k) => toJson(node.get(k)!));
+  if (node.size && !node.named) return [...node.values()].map(toJson);
   const out: { [key: string]: Json } = {};
   for (const [k, v] of node) {
     // defineProperty so that a key such as "__proto__" becomes an ordinary property.
@@ -97,14 +101,14 @@ export function pairsToJson(pairs: QueryParam[], options: QueryToJsonOptions = {
       if (segment === "" && i > 0) segment = String(node.size); // "[]" appends
       if (last) {
         const existing = node.get(segment);
-        if (existing === undefined) node.set(segment, convert(value));
-        else if (existing instanceof Map && [...existing.keys()].every((k, n) => k === String(n))) existing.set(String(existing.size), convert(value));
+        if (existing === undefined) put(node, segment, convert(value));
+        else if (existing instanceof Map && !existing.named) put(existing, String(existing.size), convert(value));
         else {
           // A repeated key becomes an array of its values.
           const list: Node = new Map();
-          list.set("0", existing);
-          list.set("1", convert(value));
-          node.set(segment, list);
+          put(list, "0", existing);
+          put(list, "1", convert(value));
+          put(node, segment, list);
         }
       } else {
         let child = node.get(segment);
@@ -112,8 +116,8 @@ export function pairsToJson(pairs: QueryParam[], options: QueryToJsonOptions = {
           // "a=1&a[b]=2": the plain value goes first, under an empty name.
           const plain = child;
           child = new Map() as Node;
-          if (plain !== undefined) child.set(path[i + 1] === "" ? "0" : "", plain);
-          node.set(segment, child);
+          if (plain !== undefined) put(child, path[i + 1] === "" ? "0" : "", plain);
+          put(node, segment, child);
         }
         node = child;
       }

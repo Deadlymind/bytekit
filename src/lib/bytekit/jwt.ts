@@ -2,7 +2,7 @@ import { InputError } from "./input-error";
 import { type Say, say } from "./say";
 /** JSON Web Token decoding and HMAC signature verification (RFC 7519, RFC 7515). */
 
-import { Base64Error, base64Decode, base64Encode, bytesEqual, utf8Decode, utf8Encode } from "./bytes";
+import { Base64Error, base64Decode, base64Encode, bytesEqual, utf8Decode, utf8Encode, withoutEnd } from "./bytes";
 import { digest } from "./hash";
 import { type JsonDocument, type JsonNode, readJson, textOf, writeJson } from "./json";
 
@@ -58,12 +58,12 @@ const sheet = (root: JsonNode): string => writeJson(root, { indent: "2", sort: f
 
 /** Strips whitespace, quotes and a leading `Bearer ` so a token copied from a header or a log still decodes. */
 export function cleanToken(input: string): string {
-  return input
+  const token = input
     .trim()
     .replace(/^authorization\s*:\s*/i, "")
     .replace(/^bearer\s+/i, "")
-    .replace(/^["'`]|["'`,;]+$/g, "")
-    .replace(/\s+/g, "");
+    .replace(/^["'`]/, "");
+  return withoutEnd(token, "\"'`,;").replace(/\s+/g, "");
 }
 
 export function decodeJwt(input: string): DecodedJwt {

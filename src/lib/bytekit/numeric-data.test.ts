@@ -306,6 +306,9 @@ describe("durations", () => {
     expect(goDuration(parseDuration("-9223372036854775808", "ns"))).toBe("-2562047h47m16.854775808s");
     expect(convertDuration(parseDuration("9223372036854775807", "ns"))[0].text).toBe("9,223,372,036,854,775,807");
     expect(isoDuration(parseDuration("1e30"))).toBe("P11574074074074074074074074DT1H46M40S");
+    const table = (text: string) => Object.fromEntries(convertDuration(parseDuration(text)).map((r) => [r.unit.id, r.text]));
+    expect(table("1234567890123").ns).toBe("1,234,567,890,123,000,000,000");
+    expect(table("1e30")).toMatchObject({ ns: "1e+39", d: "11,574,074,074,074,074,074,074,074" });
   });
 
   it("round-trips its own output", () => {

@@ -237,7 +237,7 @@ export function inspectText(text: string): TextInspection {
   let mixedIndentLines = 0;
   let longestLine = 0;
   for (const content of lines) {
-    if (/[ \t]+$/.test(content)) trailingWhitespaceLines++;
+    if (/[ \t]$/.test(content)) trailingWhitespaceLines++;
     const indent = /^[ \t]+/.exec(content)?.[0] ?? "";
     if (indent.includes("\t") && indent.includes(" ")) mixedIndentLines++;
     else if (indent.includes("\t")) tabIndentedLines++;
@@ -363,5 +363,6 @@ export function stripBom(text: string): string {
 }
 
 export function trimTrailingWhitespace(text: string): string {
-  return text.replace(/[ \t]+(?=\r\n|\r|\n|$)/g, "");
+  // The look behind keeps it from starting again at each space of a long row.
+  return text.replace(/(?<![ \t])[ \t]+(?=\r\n|\r|\n|$)/g, "");
 }

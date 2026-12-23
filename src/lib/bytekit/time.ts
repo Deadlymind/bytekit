@@ -41,7 +41,7 @@ const MAX_MS = 8.64e15;
  */
 export function parseTime(input: string, unit: TimeUnit | "auto" = "auto", assumeUtc = false): ParsedTime {
   // Whoever writes a date with dots begins with the day. Engines take 11.12.2023 for the twelfth of November.
-  const text = input.trim().replace(/^(\d{1,2})\.(\d{1,2})\.(\d{4})(?!\d)(?:,?\s+)?/, (_, day: string, month: string, year: string) => `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")} `).trim();
+  const text = input.trim().replace(/\s+/g, " ").replace(/^(\d{1,2})\.(\d{1,2})\.(\d{4})(?!\d)(?:,? )?/, (_, day: string, month: string, year: string) => `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")} `).trim();
   if (text === "") throw new TimeParseError("Enter a timestamp or a date.");
   const number = readNumber(text.replace(/[_\s]/g, ""));
   if (number) {

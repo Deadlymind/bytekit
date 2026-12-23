@@ -33,7 +33,7 @@ export function unit(value: number | bigint, name: string, lang: string) {
 function amountOf(amount: Exact, word: string, lang: string): string {
   const text = localText(amount, lang);
   if (lang === "en") return `${text} ${word}${text === "1" ? "" : "s"}`;
-  // Browsers know these two only since a short time.
+  // Browsers have known these two for a short time only.
   if (word === "microsecond") return `${text} ${plural(toNumber(amount), "microsecond", "microseconds")}`;
   if (word === "nanosecond") return `${text} ${plural(toNumber(amount), "nanosecond", "nanoseconds")}`;
   return unit(amount.places ? toNumber(amount) : amount.digits, word, lang);

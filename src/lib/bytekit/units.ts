@@ -70,7 +70,7 @@ export const numberText = (value: number | string, lang: string): string => (typ
 /** An amount in another unit: six digits, or more when a whole number has more. */
 function inUnit(amount: Exact, unit: number, lang: string): { text: string; copies: string } {
   const near = Math.abs(toNumber(amount) / unit);
-  if (near >= 1e21 || near < 1e-9) {
+  if (near >= 1e30 || near < 1e-9) {
     const text = formatNumber(toNumber(amount) / unit, 6, lang);
     return { text, copies: text };
   }
@@ -139,7 +139,7 @@ export function parseDuration(input: string, defaultUnit = "s"): Exact {
   if (clock) return added(clock.slice(2), ["h", "min", "s"], Boolean(clock[1]));
 
   const negative = text.startsWith("-");
-  const pattern = /(\d[\d.,]*|\.\d+)\s*([\p{L}\p{M}]+)/gu;
+  const pattern = /(?<![\d.,])(\d[\d.,]*|\.\d+)\s*([\p{L}\p{M}]+)/gu;
   let total = ZERO;
   let count = 0;
   let match: RegExpExecArray | null;
@@ -178,7 +178,7 @@ export function durationDoubt(input: string): ReadNumber["doubt"] {
   if (/^[+-]?P/i.test(text) || text.includes(":")) return null;
   const bare = readNumber(text);
   if (bare) return bare.doubt;
-  for (const [, number] of text.matchAll(/(\d[\d.,]*|\.\d+)\s*[\p{L}\p{M}]+/gu)) {
+  for (const [, number] of text.matchAll(/(?<![\d.,])(\d[\d.,]*|\.\d+)\s*[\p{L}\p{M}]+/gu)) {
     const doubt = readNumber(number)?.doubt;
     if (doubt) return doubt;
   }

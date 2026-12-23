@@ -216,3 +216,10 @@ export function formatByteCount(n: number): string {
   }
   return `${written(value)} ${units[u]}`;
 }
+
+/** Without these characters at its end. A pattern such as /=+$/ starts again at each one of a long row, and 100,000 of them stop the page. */
+export function withoutEnd(text: string, those: string): string {
+  let end = text.length;
+  while (end && those.includes(text[end - 1])) end -= 1;
+  return text.slice(0, end);
+}

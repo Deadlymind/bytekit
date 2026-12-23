@@ -9,7 +9,7 @@ import { errorText } from "@/components/say/said";
 import { Choice, Field } from "@/components/ui/fields";
 import { t } from "@/i18n";
 import { keyBytes, writeHash } from "@/lib/bench/run/result";
-import { base64Encode, toHex, utf8Encode } from "@/lib/bytekit/bytes";
+import { base64Encode, toHex, utf8Encode, withoutEnd } from "@/lib/bytekit/bytes";
 import { byteCount } from "@/lib/bytekit/display";
 import { algorithmsForHash, HASH_INFO, normalizeExpectedHash } from "@/lib/bytekit/hash";
 import { HASH_ALGORITHMS } from "@/lib/bytekit/lists";
@@ -19,7 +19,7 @@ import { type Digests, useFileHashes, useTextHashes } from "./use-hashes";
 
 /** The algorithm whose result is the wanted one, however it is written. */
 function matching(digests: Digests, wanted: string) {
-  const bare = wanted.replace(/=+$/, "");
+  const bare = withoutEnd(wanted, "=");
   return HASH_ALGORITHMS.find((algorithm) => {
     const bytes = digests[algorithm];
     return toHex(bytes) === wanted.toLowerCase() || base64Encode(bytes, { padding: false }) === bare || base64Encode(bytes, { urlSafe: true, padding: false }) === bare;

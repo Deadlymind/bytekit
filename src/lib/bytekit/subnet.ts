@@ -61,10 +61,12 @@ export function prefixOfMask(value: bigint): number | null {
 /** Reads "10.1.2.3/24", "10.1.2.3 255.255.255.0", "2001:db8::/32" or a bare address. */
 export function readBlock(input: string): Block {
   const text = input.trim();
-  const [, head, tail] = /^(\S+?)(?:\s*\/\s*|\s+)(\S+)$/.exec(text) ?? [null, text, undefined];
-  const address = readAddress(head);
+  const at = text.search(/[\s/]/);
+  const tail = at < 1 ? "" : text.slice(at).replace(/^\s*\/?\s*/, "");
+  const both = tail !== "" && !/\s/.test(tail);
+  const address = readAddress(both ? text.slice(0, at) : text);
   const bits = bitsOf(address.version);
-  if (tail === undefined) return { ...address, prefix: bits, single: true };
+  if (!both) return { ...address, prefix: bits, single: true };
   if (/^\d+$/.test(tail)) {
     const prefix = Number(tail);
     if (prefix > bits) throw new SubnetError("The number after the slash goes up to {count} here.", { count: bits });
