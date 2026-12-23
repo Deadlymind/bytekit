@@ -24,6 +24,9 @@ const fields = [
   { key: "password", label: "Password", placeholder: "none" },
 ] as const satisfies readonly { key: keyof UrlParts; label: string; placeholder: string }[];
 
+/** So many parameters have fields of their own. The others stay in the address as they are. */
+const MOST = 200;
+
 const partsOf = ({ protocol, username, password, hostname, port, pathname, query, hash }: ParsedUrl): UrlParts => ({ protocol, username, password, hostname, port, pathname, query, hash });
 const tracking = /^(utm_|fbclid$|gclid$|mc_eid$|msclkid$)/i;
 
@@ -78,7 +81,10 @@ export default function UrlParser() {
   };
   const tracked = url?.params.filter(({ key }) => tracking.test(key)).length ?? 0;
   const json = useMemo(() => (url?.params.length ? queryToJson(url.query, { nested: true }).json : ""), [url]);
-  const rows = url ? [...url.params, { key: "", value: "" }] : [];
+  const total = url?.params.length ?? 0;
+  const rows = url?.params.slice(0, MOST) ?? [];
+  // The empty row at the end, in which a new one is typed.
+  if (url && total < MOST) rows.push({ key: "", value: "" });
   const named = (key: string, index: number) => key || t("parameter {index}", { index: index + 1 });
   return (
     <Panes>
@@ -95,11 +101,11 @@ export default function UrlParser() {
               ))}
             </div>
           </Pane>
-          <Pane label="Query" meta={plural(url.params.length, "{count} parameter", "{count} parameters")}>
+          <Pane label="Query" meta={total > MOST ? t("the first {limit} of {total}", { limit: MOST, total }) : plural(total, "{count} parameter", "{count} parameters")}>
             <div className={own.params}>
               <ul>
                 {rows.map(({ key, value }, index) => {
-                  const fresh = index === url.params.length;
+                  const fresh = index === total;
                   return (
                     <li key={index}>
                       <Field hideLabel print dir="ltr" label={fresh ? "Name of a new parameter" : "Name"} aria-label={fresh ? undefined : t("Name of parameter {index}", { index: index + 1 })} value={key} placeholder={fresh ? t("another name") : t("name")} onChange={(event) => edit(index, { key: event.target.value })} />

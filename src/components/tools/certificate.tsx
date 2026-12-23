@@ -105,8 +105,49 @@ function Signer({ certificate, others }: { certificate: CertificateFacts; others
 
 const pem = (label: string, bytes: Uint8Array): string => `-----BEGIN ${label}-----\n${base64Encode(bytes, { wrap: 64 })}\n-----END ${label}-----\n`;
 
-function Document({ one, index, total, others, host }: { one: KeyDocument; index: number; total: number; others: CertificateFacts[]; host: string }) {
+/** Systems carry bundles of 140 certificates. When there are more than this, each one says who it is, until when it counts and who signed it, and the rest is opened. */
+const MANY = 6;
+
+function Whole({ one, name }: { one: Exclude<KeyDocument, { type: "unreadable" }>; name: string | null }) {
   const lang = useLocale();
+  return (
+    <>
+      <Facts long facts={factsOf(one, lang)} />
+      {one.type === "certificate" ? (
+        <>
+          {one.extensions.length ? (
+            <More title="Extensions">
+              <dl className={own.extensions}>
+                {one.extensions.map(({ oid, name: called, critical, value }) => (
+                  <div key={oid}>
+                    <dt>
+                      {called ? t(called) : <span translate="no">{oid}</span>}
+                      {critical ? <small>{t("critical")}</small> : null}
+                    </dt>
+                    <dd className="print" data-user-content="" translate="no" dir="ltr">
+                      {value}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            </More>
+          ) : null}
+          <p className={own.saves}>
+            <Button kind="plain" icon={Download} onClick={() => save(new Blob([pem("CERTIFICATE", one.raw)], { type: "application/x-pem-file" }), fileName(name ?? "certificate", "pem"))}>
+              {t("Save as PEM")}
+            </Button>
+            <Button kind="plain" icon={Download} onClick={() => save(new Blob([one.raw as Uint8Array<ArrayBuffer>], { type: "application/pkix-cert" }), fileName(name ?? "certificate", "der"))}>
+              {t("Save as DER")}
+            </Button>
+          </p>
+        </>
+      ) : null}
+    </>
+  );
+}
+
+function Document({ one, index, total, others, host }: { one: KeyDocument; index: number; total: number; others: CertificateFacts[]; host: string }) {
+  useLocale();
   const name = one.type === "unreadable" ? null : "commonName" in one ? (one.commonName ?? one.names[0]?.value ?? null) : one.type === "ssh-key" ? one.comment || null : null;
   const title = total > 1 ? t("{index} of {total}: {kind}", { index: index + 1, total, kind: t(kinds[one.type]) }) : t(kinds[one.type]);
   const names = one.type === "certificate" || one.type === "request" ? one.names : null;
@@ -137,36 +178,13 @@ function Document({ one, index, total, others, host }: { one: KeyDocument; index
           ) : null}
           {covered}
           {one.type === "private-key" ? <Remark level="warn">{t("This is a private key. Never send it to anyone. It stays in this tab, and it is not kept here.")}</Remark> : null}
-          <Facts long facts={factsOf(one, lang)} />
-          {one.type === "certificate" ? (
-            <>
-              {one.extensions.length ? (
-                <More title="Extensions">
-                  <dl className={own.extensions}>
-                    {one.extensions.map(({ oid, name: called, critical, value }) => (
-                      <div key={oid}>
-                        <dt>
-                          {called ? t(called) : <span translate="no">{oid}</span>}
-                          {critical ? <small>{t("critical")}</small> : null}
-                        </dt>
-                        <dd className="print" data-user-content="" translate="no" dir="ltr">
-                          {value}
-                        </dd>
-                      </div>
-                    ))}
-                  </dl>
-                </More>
-              ) : null}
-              <p className={own.saves}>
-                <Button kind="plain" icon={Download} onClick={() => save(new Blob([pem("CERTIFICATE", one.raw)], { type: "application/x-pem-file" }), fileName(name ?? "certificate", "pem"))}>
-                  {t("Save as PEM")}
-                </Button>
-                <Button kind="plain" icon={Download} onClick={() => save(new Blob([one.raw as Uint8Array<ArrayBuffer>], { type: "application/pkix-cert" }), fileName(name ?? "certificate", "der"))}>
-                  {t("Save as DER")}
-                </Button>
-              </p>
-            </>
-          ) : null}
+          {total > MANY ? (
+            <More late title="Names, dates, key and fingerprints">
+              <Whole one={one} name={name} />
+            </More>
+          ) : (
+            <Whole one={one} name={name} />
+          )}
         </>
       )}
     </li>

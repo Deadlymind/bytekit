@@ -413,7 +413,7 @@ const known: Record<string, Explain> = {
   "last-modified": plain("When the content was last changed. The browser uses it to ask whether its copy is still good."),
   expires: plain("The older way to say how long a copy stays good. A max-age in Cache-Control counts more."),
   date: plain("When the server sent the answer."),
-  location: plain("Where to go next. With a status of 301, 302, 307 or 308 the browser goes there by itself."),
+  location: plain("Where to go next. With a status of 301, 302, 303, 307 or 308 the browser goes there by itself."),
   "content-length": plain("The size of the content in bytes, after compression."),
   "content-disposition": plain("Whether the content is shown or saved as a file, and under which name."),
   "content-language": plain("The language the content is written for."),

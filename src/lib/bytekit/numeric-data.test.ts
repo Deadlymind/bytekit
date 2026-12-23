@@ -484,6 +484,12 @@ describe("MIME types", () => {
     expect(mimeForExtension("archive.tar.gz")?.type).toBe("application/gzip");
     expect(mimeForExtension("app.ts")?.type).toBe("text/x-typescript");
     expect(mimeForExtension("nope.xyz")).toBeUndefined();
+    // Named by the registry of IANA (RFC 9512, 2585, 9559) and by what Apache and nginx send for .crt.
+    expect(mimeForExtension("compose.yml")?.type).toBe("application/yaml");
+    expect(mimeForType("text/yaml; charset=utf-8")?.type).toBe("application/yaml");
+    expect(mimeForExtension("server.crt")?.type).toBe("application/x-x509-ca-cert");
+    expect(mimeForType("application/pkix-cert")?.extensions).toContain("cer");
+    expect(mimeForType("video/matroska")?.extensions).toEqual(["mkv"]);
     expect(mimeForType("text/html; charset=utf-8")?.extensions[0]).toBe("html");
     expect(mimeForType("application/javascript")?.type).toBe("text/javascript");
     expect(mimeForType("IMAGE/JPG")?.type).toBe("image/jpeg");

@@ -25,7 +25,7 @@ text/plain|txt text log conf ini|Plain text|text|c
 text/csv|csv|Comma-separated values|text|c
 text/tab-separated-values|tsv|Tab-separated values|text|c
 text/markdown|md markdown|Markdown|text|c
-text/yaml|yaml yml|YAML|code|c|Registered in RFC 9512. application/yaml is also seen.
+application/yaml|yaml yml|YAML|code|c|The standard type since RFC 9512. text/yaml is an older name for it.
 application/toml|toml|TOML|code|c
 text/calendar|ics|iCalendar event|text|c
 text/vcard|vcf|vCard contact|text|c
@@ -77,9 +77,9 @@ application/x-iso9660-image|iso|ISO disk image|archive
 application/x-sqlite3|sqlite db|SQLite database|application
 application/protobuf|proto|Protocol Buffers|application
 application/x-ndjson|ndjson jsonl|Newline-delimited JSON|code|c
-application/x-pem-file|pem crt cer key|PEM certificate or key|application|c
+application/x-pem-file|pem key|PEM certificate or key|application|c
 application/pkcs12|p12 pfx|PKCS #12 certificate bundle|application
-application/x-x509-ca-cert|der|DER certificate|application
+application/x-x509-ca-cert|crt cer der|Certificate|application||What servers send. The registered name is application/pkix-cert.
 image/png|png|PNG image|image
 image/jpeg|jpg jpeg jpe jfif|JPEG image|image
 image/gif|gif|GIF image|image
@@ -107,7 +107,7 @@ video/webm|webm|WebM video|video
 video/ogg|ogv|Ogg video|video
 video/quicktime|mov qt|QuickTime video|video
 video/x-msvideo|avi|AVI video|video
-video/x-matroska|mkv|Matroska video|video
+video/x-matroska|mkv|Matroska video|video||The registered name since RFC 9559 is video/matroska.
 video/mpeg|mpeg mpg|MPEG video|video
 video/mp2t|m2ts mts|MPEG transport stream|video||Also the registered type for .ts, which collides with TypeScript.
 video/3gpp|3gp|3GPP video|video
@@ -146,8 +146,12 @@ const ALIASES: Record<string, string> = {
   "audio/x-wav": "audio/wav",
   "application/x-gzip": "application/gzip",
   "application/x-zip-compressed": "application/zip",
-  "application/yaml": "text/yaml",
-  "application/x-yaml": "text/yaml",
+  "text/yaml": "application/yaml",
+  "text/x-yaml": "application/yaml",
+  "application/x-yaml": "application/yaml",
+  "application/pkix-cert": "application/x-x509-ca-cert",
+  "application/vnd.sqlite3": "application/x-sqlite3",
+  "video/matroska": "video/x-matroska",
   "text/x-markdown": "text/markdown",
   "application/x-font-woff": "font/woff",
   "application/font-woff2": "font/woff2",

@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { plural, t } from "@/i18n";
 import { toast, useCommands, useIntake } from "@/kit";
 import { handOver } from "@/lib/bench/handover";
+import { directionOf } from "@/lib/direction";
 import { holePath, PITCH, punch, ROWS } from "@/lib/punch";
 import { isClear, recognise } from "@/lib/recognise";
 import { FAMILIES, getTool, type Slug, toolHref, TOOLS } from "@/lib/tools";
@@ -179,7 +180,7 @@ export function Entry() {
             ref={area}
             className={s.text}
             value={text}
-            dir={text ? "auto" : undefined}
+            dir={directionOf(text)}
             spellCheck={false}
             autoComplete="off"
             autoCapitalize="off"

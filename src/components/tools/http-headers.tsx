@@ -10,6 +10,9 @@ import { type HeaderReading, readHeaders } from "@/lib/bytekit/headers";
 import { useLocale } from "@/use-locale";
 import own from "./tools.module.css";
 
+/** So many headers are explained on the page. Copy and Save take all of them. */
+const MOST = 200;
+
 /** The explanation as plain text, for a ticket or a review. */
 const report = (headers: HeaderReading[], lang: string): string =>
   headers
@@ -32,12 +35,12 @@ export default function HttpHeaders() {
       </Writing>
       <Pane
         label="What they say"
-        meta={doubts ? plural(doubts, "{count} thing to look at", "{count} things to look at") : count ? plural(count, "{count} header", "{count} headers") : undefined}
+        meta={headers.length > MOST ? t("the first {limit} of {total}", { limit: MOST, total: headers.length }) : doubts ? plural(doubts, "{count} thing to look at", "{count} things to look at") : count ? plural(count, "{count} header", "{count} headers") : undefined}
         actions={<ResultActions text={report(headers, lang)} file={{ name: "headers", ending: "txt" }} />}
       >
         {headers.length ? (
           <ul className={own.headers}>
-            {headers.map(({ name, value, says, parts, notes }, index) => (
+            {headers.slice(0, MOST).map(({ name, value, says, parts, notes }, index) => (
               // The same header may come several times.
               <li key={index}>
                 <h3 translate="no" dir="ltr">

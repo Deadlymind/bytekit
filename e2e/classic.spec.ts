@@ -174,6 +174,9 @@ test("a page that only the new design has leads to the one above it", async ({ p
   await press(page, "new");
   await expect(page).toHaveURL(/\/tools\/(\?.*)?$/);
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await open(page, "/chains/", "new");
+  await press(page, "new");
+  await expect(page).toHaveURL((address) => address.pathname === "/");
   await open(page, "/tools/jwt/", "new");
   await press(page, "new");
   await expect(page).toHaveURL(/\/tools\/jwt\/(\?.*)?$/);
