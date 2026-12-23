@@ -500,7 +500,15 @@ html[dir="rtl"] .progress {
   background: var(--paper);
 }
 .colours {
-  --names: 4.75rem;
+  --names: 4rem;
+  column-gap: 0.5rem;
+}
+/* An oklch() of 30 letters fits in at every width. */
+@media (min-width: 701px) {
+  .colours .base > input {
+    padding-inline: 0.35rem;
+    font-size: clamp(1rem, 1.3vw, 1.2rem);
+  }
 }
 .base {
   display: grid;

@@ -40,7 +40,13 @@ function Bits({ block, onPrefix }: { block: Block; onPrefix: (prefix: number) =>
         ))}
       </div>
       <label className={own.slide}>
-        <span>{plural(block.prefix, "The first {count} bit names the network, the rest are free", "The first {count} bits name the network, the rest are free")}</span>
+        <span>
+          {block.prefix === total
+            ? t("All {count} bits name this one address", { count: total })
+            : block.prefix
+              ? plural(block.prefix, "The first {count} bit names the network, the rest are free", "The first {count} bits name the network, the rest are free")
+              : t("No bit names the network: this is every address there is")}
+        </span>
         <input type="range" dir="ltr" min={0} max={total} value={block.prefix} aria-valuetext={`/${block.prefix}`} style={{ "--at": `${(block.prefix / total) * 100}%` } as CSSProperties} onChange={(event) => onPrefix(Number(event.target.value))} />
       </label>
     </div>

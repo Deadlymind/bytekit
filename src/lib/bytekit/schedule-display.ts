@@ -1,6 +1,9 @@
 import { t } from "@/i18n";
 import { describeCron, explainFields, usesDayOr, type CronExpression, type CronField } from "./cron";
 
+/** What stands between two parts, and behind a name. */
+const MARKS: Record<string, [string, string]> = { ar: ["؛ ", ": "], ur: ["؛ ", ": "], zh: ["；", "："], ja: ["；", "："], fr: ["\u202f; ", "\u00a0: "] };
+
 /** Describe parsed fields, never the user's expression. English keeps the original prose.
  * Explicit field names avoid treating a step over day-of-month as a fixed day interval. */
 export function describeSchedule(cron: CronExpression, lang: string) {
@@ -9,6 +12,7 @@ export function describeSchedule(cron: CronExpression, lang: string) {
   const weekday = new Intl.DateTimeFormat(lang, { weekday: "long", timeZone: "UTC" });
   const month = new Intl.DateTimeFormat(lang, { month: "long", timeZone: "UTC", calendar: "gregory" });
   const lists = new Intl.ListFormat(lang, { type: "conjunction" });
+  const [between, behind] = MARKS[lang] ?? ["; ", ": "];
   const selected = [cron.minute, cron.hour, cron.dayOfMonth, cron.month, cron.dayOfWeek];
   if (cron.hasSeconds) selected.unshift(cron.second);
   function meaning(field: CronField): string {
@@ -24,7 +28,7 @@ export function describeSchedule(cron: CronExpression, lang: string) {
   const rows = fields.map((row, i) => ({ ...row, label: t(row.label), meaning: meaning(selected[i]) }));
   const describe = (field: CronField) => {
     const row = rows[selected.indexOf(field)];
-    return row.label + ": " + row.meaning;
+    return row.label + behind + row.meaning;
   };
   const parts: string[] = [];
   if (cron.minute.values.length === 1 && cron.hour.values.length === 1 && (!cron.hasSeconds || cron.second.values.length === 1)) {
@@ -39,5 +43,5 @@ export function describeSchedule(cron: CronExpression, lang: string) {
   const days = [cron.dayOfMonth, cron.dayOfWeek].filter(field => !field.any).map(describe);
   if (days.length) parts.push(new Intl.ListFormat(lang, { type: usesDayOr(cron) ? "disjunction" : "conjunction" }).format(days));
   if (!cron.month.any) parts.push(describe(cron.month));
-  return { fields: rows, summary: parts.join("; ") };
+  return { fields: rows, summary: parts.join(between) };
 }

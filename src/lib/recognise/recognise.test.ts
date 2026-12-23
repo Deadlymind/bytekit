@@ -199,6 +199,20 @@ describe("what a text is", () => {
     [`TOKEN=${sampleToken}`, "jwt", "Nora Punch"],
     ["- cron: '30 5 * * 1,3'", "cron", "cron 30 5 * * 1,3"],
     ["status: 404", "http-status", "404 Not Found"],
+    ["TimeoutStartSec=90s", "duration", "90 s"],
+    ["expires 30d;", "duration", "2592000 s"],
+    ["client_max_body_size 20m;", "data-size", "20,971,520 bytes"],
+    ["memory_limit = 128M", "data-size", "134,217,728 bytes"],
+    ["allow 192.168.1.0/24;", "subnet", "192.168.1.0 – 192.168.1.255"],
+    ["created = new Date(1700000000000);", "timestamp", "2023-11-14T22:13:20.000Z"],
+    ["TIMESTAMP '2023-11-14T22:13:20Z'", "timestamp", "2023-11-14T22:13:20.000Z"],
+    ["uuid.UUID('0199d6c1-7e00-7029-8080-123456789abc')", "uuid", "UUID, version 7"],
+    ['background: url("https://cards.example/a.png");', "url-parser", "cards.example"],
+    // Numbers without a unit, which their name gives them
+    ['"expires_in": 3600,', "duration", "3600 s"],
+    ["ttl=86400", "duration", "86400 s"],
+    ["timeout_ms: 1500", "duration", "1.5 s"],
+    ['"size_bytes": 1048576,', "data-size", "1,048,576 bytes"],
     ["IPv4 Address. . . . . . . . . . . : 192.168.1.10", "subnet", "Private network"],
     ["Subnet Mask . . . . . . . . . . . : 255.255.255.0", "subnet", "As a netmask this is /24, a block of 256 addresses."],
   ])("finds the part that counts in %s", (text, slug, answer) => {
@@ -268,7 +282,7 @@ describe("what a text is", () => {
   });
 
   it("leaves names and numbers alone that only look like something", () => {
-    for (const text of ["Room: 755", "Bus: 418", "Name: Tan", "version: 1.2.3.4", "* one * two * three", "9-17 * * * lunch", "60 * 60 * 24 * 7", "SHA3-256(x)= e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "Note: see below", "const x = 5;"]) {
+    for (const text of ["Room: 755", "Bus: 418", "Name: Tan", "version: 1.2.3.4", "* one * two * three", "9-17 * * * lunch", "60 * 60 * 24 * 7", "SHA3-256(x)= e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855", "Note: see below", "const x = 5;", "age: 29,", "origin: [", "date: (value) => {", "Time: 10:30", "f(755)", "size: 42", "timeout: 3000", "defaultMode: 420", "PIN: 4711", "id: 12345678", "Score: 5m", "print(rose)"]) {
       expect(isClear(recognise(text, { now: NOW })), text).toBe(false);
     }
   });

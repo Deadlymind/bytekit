@@ -11,6 +11,7 @@ import { moved, plain, toNumber } from "./exact";
 import { HTTP_STATUSES, findStatus, searchStatuses } from "./http-status";
 import { convertLineEndings, inspectBytes, inspectText, stripBom, stripHidden, trimTrailingWhitespace, visualize } from "./inspect";
 import { MIME_TYPES, contentTypeHeader, mimeForExtension, mimeForType, searchMime } from "./mime";
+import { describeSchedule } from "./schedule-display";
 import {
   clockDuration,
   compactDuration,
@@ -532,6 +533,13 @@ describe("cron", () => {
       ["30 0 9 * * 1", "Second 30, at 09:00, on Monday."],
     ];
     for (const [expression, expected] of cases) expect(describeCron(parseCron(expression)), expression).toBe(expected);
+  });
+
+  it("puts the parts together with the marks of the language", () => {
+    const cron = parseCron("30 5 * 3 1");
+    expect(describeSchedule(cron, "de").summary).toBe("At 05:30; Day of week: Montag; Month: März");
+    expect(describeSchedule(cron, "fr").summary).toBe("At 05:30\u202f; Day of week\u00a0: lundi\u202f; Month\u00a0: mars");
+    expect(describeSchedule(cron, "zh").summary).toBe("At 05:30；Day of week：星期一；Month：三月");
   });
 
   it("tells the times in a line of a crontab from the command", () => {

@@ -103,7 +103,7 @@ const usualWords = new Set(["add", "bad", "bed", "bee", "cab", "dad", "dab", "eb
 export const color: Detector = ({ text }) => {
   const lower = text.toLowerCase().replace(/;$/, "");
   const marked = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.test(lower);
-  const written = /^(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color)\([^()]+\)$/.test(lower);
+  const written = /^(?:rgba?|hsla?|hwb|oklch|oklab|lab|lch|color(?=\(\s*[a-z]))\([^()]+\)$/.test(lower);
   const clear = lower === "transparent";
   const named = clear || colorNames().includes(lower);
   const bare = /^[0-9a-f]{6}$|^([0-9a-f])\1\1$/.test(lower) && !/^\d+$/.test(lower) && !usualWords.has(lower);
@@ -329,7 +329,7 @@ export const duration: Detector = ({ text }) => {
   const seconds = plain(moved(found, -9));
   return {
     slug: "duration",
-    sure: iso ? 94 : clock || days ? 76 : short ? 40 : single ? (text.endsWith("M") ? 45 : 66) : 92,
+    sure: iso ? 94 : clock || days ? 76 : short ? 39 : single ? (text.endsWith("M") ? 45 : 66) : 92,
     why: read.doubts[0] ?? (iso ? say("A length of time as ISO 8601 writes it.") : clock || short || days ? say("Numbers with colons: hours, minutes and seconds.") : say("Numbers with units of time.")),
     main: { seconds },
     rows: [{ label: "Seconds", value: { number: seconds } }, iso ? { label: "Compact", value: compactDuration(found) } : { label: "ISO 8601", value: isoDuration(found) }],

@@ -211,6 +211,9 @@ test.describe("the slot on the front page", () => {
       ["-rwxr-xr-x 1 nora staff 1024 Nov 14 22:13 deck.txt", "chmod"],
       ["--accent: #b3261e;", "Colour converter"],
       ['"createdAt": "2023-11-14T22:13:20.123Z",', "Timestamps"],
+      ['"expires_in": 3600,', "Duration"],
+      ["curl 'https://cards.example/api' -H 'accept: */*'", "URL parser"],
+      ["{ deck: 9, stock: 'salmon' }", "JSON formatter"],
     ]) {
       await slot.fill(text);
       await expect(page.getByRole("article").first().getByRole("heading"), text).toHaveText(card);
