@@ -70,7 +70,7 @@ export default function UrlParser() {
     // One more than there are: the empty row in which a new one is typed.
     const next = index === url.params.length ? [...url.params, { key: "", value: "" }] : url.params;
     setParams(
-      next.map((param, at) => (at === index ? { ...param, ...change, bare: false } : param)),
+      next.map((param, at) => (at === index ? { ...param, ...change } : param)),
       `param ${index}`,
     );
   };
