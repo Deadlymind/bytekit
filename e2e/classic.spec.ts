@@ -187,3 +187,24 @@ test("a page that only the new design has leads to the one above it", async ({ p
   await press(page, "new");
   await expect(page).toHaveURL(/\/tools\/jwt\/(\?.*)?$/);
 });
+
+test("the classic design reads dates in the order they are written in", async ({ page }) => {
+  const faults = listen(page);
+  await open(page, "/tools/timestamp/", "classic");
+  const field = page.getByRole("textbox", { name: "Timestamp or date", exact: true });
+  for (const [typed, read] of [
+    ["11.12.2023 10:00 UTC", "2023-12-11T10:00:00.000Z"],
+    ["2023-11-14 22:13:20,123 +0000", "2023-11-14T22:13:20.123Z"],
+    ["[14/Nov/2023:23:13:20 +0100]", "2023-11-14T22:13:20.000Z"],
+    ["20231114T221321Z", "2023-11-14T22:13:21.000Z"],
+    ["1700000002", "2023-11-14T22:13:22.000Z"],
+  ]) {
+    await field.fill(typed);
+    await expect(page.getByText(read, { exact: true }).first(), typed).toBeVisible();
+  }
+  await field.fill("2023/02/30");
+  await expect(page.getByText("2023-02-30 is not a day that exists.")).toBeVisible();
+  await field.fill("Room 7");
+  await expect(page.getByText("Could not read that as a date.", { exact: false })).toBeVisible();
+  expect(faults).toEqual([]);
+});
