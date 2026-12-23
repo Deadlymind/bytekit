@@ -94,6 +94,9 @@
   .card-text:lang(ja) {
     word-break: auto-phrase;
   }
+  .card-text:is(:lang(zh), :lang(ko)) {
+    word-break: keep-all;
+  }
   .card-holes {
     position: absolute;
     inset-block-start: 240px;

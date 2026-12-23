@@ -4,7 +4,7 @@ import { Clock } from "lucide-react";
 import { useMemo, useState } from "react";
 import { useTool } from "@/components/bench/bench";
 import s from "@/components/bench/bench.module.css";
-import { Facts, Line, Pane, Panes, Remark, ResultActions } from "@/components/bench/parts";
+import { Facts, Line, Pane, Panes, Remark, Remarks, ResultActions } from "@/components/bench/parts";
 import { attempt } from "@/components/bench/use-outcome";
 import { errorText } from "@/components/say/said";
 import { useNow, useZone } from "@/components/say/use-now";
@@ -61,6 +61,7 @@ export default function Timestamp() {
         onChange={(next) => set({ input: next })}
       >
         {time?.kind === "unix" && time.guessed && time.unit ? <Remark>{t("Read as {unit}, judging by the number of digits. Pick a unit above if that is wrong.", { unit: t(TIME_UNIT_LABELS[time.unit]) })}</Remark> : null}
+        {time?.note ? <Remarks notes={[time.note]} /> : null}
       </Line>
       <Pane wide low label={t("In {zone}", { zone: spelled })} actions={<ResultActions text={ms === null ? "" : isoInZone(ms, zone, true, finer)} />}>
         <div className={s.answer}>

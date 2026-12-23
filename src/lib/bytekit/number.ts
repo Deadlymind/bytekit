@@ -1,12 +1,13 @@
 // Numbers the way people write them: 1,024.5 and 1.024,5 and 1 024.
 import { type Exact, exact } from "./exact";
+import { type Say, say } from "./say";
 
 export type ReadNumber = {
   value: number;
   /** The same to the last digit. */
   exact: Exact;
-  /** Set when the mark could mean two things: how it was read, and the other reading. */
-  doubt: { read: string; other: string } | null;
+  /** Set when the mark could mean two things. Says how it was read, and the other reading. */
+  doubt: Say | null;
 };
 
 /** Groups of three, or two as in 1,00,000, with the first one shorter. */
@@ -45,5 +46,6 @@ export function readNumber(input: string): ReadNumber | null {
   const fraction = digits.replace(",", ".");
   if (!grouped(digits, mark)) return result(fraction);
   // One mark and three digits after it: a comma groups in English, a dot does not.
-  return mark === "," ? result(plain, { read: plain, other: fraction }) : result(fraction, { read: fraction, other: plain });
+  const [read, other] = mark === "," ? [plain, fraction] : [fraction, plain];
+  return result(read, say("The number is read as {read}. In some countries it would mean {other}.", { read: { digits: read }, other: { digits: other } }));
 }

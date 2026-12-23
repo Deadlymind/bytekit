@@ -2,12 +2,15 @@
 
 import { plural, t } from "@/i18n";
 import { durationWords } from "@/lib/bytekit/display";
+import { exact, localText } from "@/lib/bytekit/exact";
 import type { InputError } from "@/lib/bytekit/input-error";
 import type { Say, SayValue } from "@/lib/bytekit/say";
 import { numberText, ofSeconds } from "@/lib/bytekit/units";
 
 const put = (value: SayValue, lang: string): string | number => {
   if (typeof value !== "object") return value;
+  // Without marks between the groups 1500 and 1.5 look different in every country.
+  if ("digits" in value) return localText(exact(value.digits), lang, 20, false);
   return "number" in value ? numberText(value.number, lang) : durationWords(ofSeconds(value.seconds), lang);
 };
 

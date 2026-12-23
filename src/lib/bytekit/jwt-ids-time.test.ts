@@ -319,18 +319,20 @@ describe("timestamps", () => {
     expect(parseTime("2023-11-14 22:13:20 UTC").ms).toBe(1_700_000_000_000);
     expect(parseTime("2023-11-14 22:13:20", "auto", true).ms).toBe(1_700_000_000_000);
     expect(parseTime("Tue, 14 Nov 2023 22:13:20 GMT").ms).toBe(1_700_000_000_000);
-    expect(parseTime("2023-11-14").ms).toBe(Date.UTC(2023, 10, 14));
+    expect(parseTime("2023-11-14", "auto", true).ms).toBe(Date.UTC(2023, 10, 14));
     // Logs: Python and Log4j, Go, Apache and nginx.
     expect(parseTime("2023-11-14 22:13:20,123", "auto", true).ms).toBe(1_700_000_000_123);
     expect(parseTime("2023-11-14 22:13:20.5 +0000 UTC").ms).toBe(1_700_000_000_500);
     expect(parseTime("[14/Nov/2023:23:13:20 +0100]", "auto", true).ms).toBe(1_700_000_000_000);
     // Dots mean that the day comes first, whatever the engine thinks.
-    expect(parseTime("11.12.2023").ms).toBe(Date.UTC(2023, 11, 11));
+    expect(parseTime("11.12.2023", "auto", true).ms).toBe(Date.UTC(2023, 11, 11));
     expect(parseTime("14.11.2023 22:13:20", "auto", true).ms).toBe(1_700_000_000_000);
     expect(parseTime("1.2.2023, 09:05", "auto", true).ms).toBe(Date.UTC(2023, 1, 1, 9, 5));
     expect(() => parseTime("31.11.2023")).toThrow("not a day that exists");
     expect(() => parseTime("not a date")).toThrow();
     for (const text of ["14 Nov 2023", "14-Nov-2023", "Nov 14, 23", "2023/11/14", "11/14/2023", "Tue Nov 14 2023 00:00:00 GMT+0000 (Coordinated Universal Time)"]) expect(new Date(parseTime(text, "auto", true).ms).toISOString()).toBe("2023-11-14T00:00:00.000Z");
+    // Without a zone it is the zone of the browser that counts, however the day is written.
+    for (const text of ["2023-11-14", "14.11.2023", "2023/11/14", "14 Nov 2023", "20231114", "2023-318"]) expect(parseTime(text).ms).toBe(new Date(2023, 10, 14).getTime());
     // Nothing is made up: these are the first of July and a November of 2001 to an engine.
     expect(() => parseTime("Room 7")).toThrow("Could not read that as a date");
     expect(() => parseTime("Nov 14 22:13:20")).toThrow("no year");
@@ -340,6 +342,55 @@ describe("timestamps", () => {
     expect(() => parseTime(`2023-11-14 12:34${" ".repeat(60_000)}x`)).toThrow();
     expect(performance.now() - start).toBeLessThan(500);
     expect(() => parseTime("")).toThrow();
+  });
+
+  it("reads what programs write", () => {
+    const read = (text: string) => new Date(parseTime(text, "auto", true).ms).toISOString().replace(".000", "");
+    for (const text of [
+      "2023-11-14 22:13:20+00", // PostgreSQL
+      "Tue Nov 14 22:13:20 UTC 2023", // date
+      "Tue Nov 14 23:13:20 CET 2023",
+      "Tue 14 Nov 2023 11:13:20 PM CET",
+      "2023/11/14 22:13:20", // Go
+      "2023-11-14 22:13:20.0 +0000 UTC m=+0.000012",
+      "2023-11-14T23:13:20+01:00[Europe/Berlin]", // Java, Temporal
+      "20231114T221320Z", // AWS, calendars
+      "20231114221320",
+      "11/14/2023, 10:13:20 PM", // Windows
+      "14/11/2023, 22:13:20",
+      "Tue Nov 14 2023 23:13:20 GMT+0100 (Central European Standard Time)", // JavaScript
+      "Tuesday, November 14th, 2023 at 10:13:20 p.m.",
+      "2023-11-14 17:13:20 −05:00",
+      "2023-Nov-14 22:13:20",
+    ]) expect(read(text)).toBe("2023-11-14T22:13:20Z");
+    for (const text of ["2023-W46-2", "2023-318", "14.11.23", "11/14/23"]) expect(read(text)).toBe("2023-11-14T00:00:00Z");
+    expect(read("2023-W46")).toBe("2023-11-13T00:00:00Z");
+    expect(read("2020-W53-7")).toBe("2021-01-03T00:00:00Z");
+    expect(read("November 2023")).toBe("2023-11-01T00:00:00Z");
+    expect(read("14 Nov 2023 12:00 am")).toBe("2023-11-14T00:00:00Z");
+    expect(read("2016-12-31T23:59:60Z")).toBe("2017-01-01T00:00:00Z");
+    expect(isoOf(parseTime("+012345-06-07T08:09:10Z"))).toBe("+012345-06-07T08:09:10.000Z");
+    expect(isoOf(parseTime("2023-11-14 22:13:20.123456+00"))).toBe("2023-11-14T22:13:20.123456Z");
+    // Engines move the first two into March and read the rest somehow.
+    for (const text of ["2023/02/30", "30 Feb 2023", "2023-W53-1", "2023-366", "2023-11-14 22:13:20 IST", "2026-02-28T23:59:60Z", "2023-11-14 13:00 PM", "2023-11-14 noon", "10.12.23.4"]) expect(() => parseTime(text)).toThrow();
+  });
+
+  it("says when a date can be read in two ways", () => {
+    const note = (text: string) => {
+      const found = parseTime(text, "auto", true).note;
+      return found && [found.level, found.says.values?.other ?? found.says.text];
+    };
+    expect(new Date(parseTime("12/11/2023", "auto", true).ms).toISOString()).toBe("2023-12-11T00:00:00.000Z");
+    expect(note("12/11/2023")).toEqual(["warn", "2023-11-12"]);
+    expect(note("3-4-2023 10:00")).toEqual(["warn", "2023-04-03"]);
+    for (const text of ["13/11/2023", "11/13/2023", "11/11/2023", "12.11.2023", "2023/12/11", "11 Dec 2023"]) expect(note(text)).toBeUndefined();
+    // On a server in China the program date calls its zone CST as well.
+    expect(note("Tue Nov 14 22:13:20 CST 2023")).toEqual(["warn", "2023-11-14 22:13:20 +0800"]);
+    expect(new Date(parseTime("2023-11-14 22:13:20 CST").ms).toISOString()).toBe("2023-11-15T04:13:20.000Z");
+    // Eight and fourteen digits that make a date are one, until somebody picks a unit.
+    expect(note("20231114")?.[0]).toBe("info");
+    expect(parseTime("20231114", "s")).toMatchObject({ ms: 20_231_114_000, kind: "unix" });
+    expect(parseTime("20231399")).toMatchObject({ kind: "unix", unit: "s" });
   });
 
   it("converts to each unit", () => {

@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useTool } from "@/components/bench/bench";
 import s from "@/components/bench/bench.module.css";
-import { type Fact, Facts, Line, Pane, Panes, Remark, ResultActions } from "@/components/bench/parts";
+import { type Fact, Facts, Line, Pane, Panes, Remark, Remarks, ResultActions } from "@/components/bench/parts";
 import { attempt } from "@/components/bench/use-outcome";
 import { errorText } from "@/components/say/said";
 import { t } from "@/i18n";
@@ -12,7 +12,6 @@ import { localText, plain } from "@/lib/bytekit/exact";
 import { convertSize, humanSize, inBytes, ofSeconds, parseSize } from "@/lib/bytekit/units";
 import type { SizeUnit } from "@/lib/bytekit/lists";
 import { useLocale } from "@/use-locale";
-import { Doubt } from "./doubt";
 import own from "./tools.module.css";
 
 const groups: { title: string; note: string; systems: SizeUnit["system"][] }[] = [
@@ -44,7 +43,7 @@ export default function DataSize() {
   return (
     <Panes>
       <Line label="Size" value={state.input} placeholder="1.5 GiB, 512MB, 100 Mbit or just a number" error={error ? errorText(error) : null} actions={<ResultActions text={bytes} />} onChange={(input) => set({ input })}>
-        <Doubt of={size?.doubt ?? null} />
+        {size?.doubt ? <Remarks notes={[{ level: "warn", says: size.doubt }]} /> : null}
       </Line>
       <Pane wide low label="How large it is">
         <div className={own.twice}>

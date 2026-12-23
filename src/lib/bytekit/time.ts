@@ -1,6 +1,7 @@
 import { moved, parted, plain } from "./exact";
 import { InputError } from "./input-error";
 import { readNumber } from "./number";
+import { type Say, say } from "./say";
 /** Unix timestamps, ISO 8601 and time zones. Zone maths goes through `Intl`, so it follows the browser's tz database. */
 
 export type TimeUnit = "s" | "ms" | "us" | "ns";
@@ -19,6 +20,9 @@ export function detectUnit(value: number): TimeUnit {
   return "ns";
 }
 
+/** What the parts of a date stand in order of: "count" is a week or the number of a day, "bare" are digits without anything between them. */
+export type DateOrder = "year" | "day" | "month" | "name" | "count" | "bare";
+
 export interface ParsedTime {
   /** Whole milliseconds since the Unix epoch. */
   ms: number;
@@ -29,21 +33,141 @@ export interface ParsedTime {
   unit?: TimeUnit;
   /** True when the unit was guessed. */
   guessed?: boolean;
+  /** How a date was written. */
+  date?: { order: DateOrder; timed: boolean; zoned: boolean };
+  /** What to know when the text could also mean another time. */
+  note?: { level: "info" | "warn"; says: Say };
 }
 
 export class TimeParseError extends InputError {}
 
 const MAX_MS = 8.64e15;
 
+const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
+const DAY = 86_400_000;
+
+/** What the names of zones stand for. IST and BST have several meanings and are left out; CST has two, and that is said. */
+const ZONES: Record<string, string> = {
+  ...{ Z: "Z", UTC: "Z", GMT: "Z", UT: "Z", WET: "+00:00", WEST: "+01:00", CET: "+01:00", CEST: "+02:00", EET: "+02:00", EEST: "+03:00", MSK: "+03:00" },
+  ...{ EST: "-05:00", EDT: "-04:00", CST: "-06:00", CDT: "-05:00", MST: "-07:00", MDT: "-06:00", PST: "-08:00", PDT: "-07:00" },
+  ...{ HKT: "+08:00", JST: "+09:00", KST: "+09:00", AEST: "+10:00", AEDT: "+11:00", NZST: "+12:00", NZDT: "+13:00" },
+};
+
+const BARE = /^(\d{4})(\d\d)(\d\d)(?:(\d\d)(\d\d)(\d\d))?$/;
+const PACKED = /^(\d{4})(\d\d)(\d\d)T(\d\d)(\d\d)(\d\d)?(?!\d)(.*)$/i;
+const NUMBERS = /^(\d{1,4})([-/.])(\d{1,2})\2(\d{4}|\d{1,2})(?!\d)(.*)$/;
+/** Years beyond 9999 have a sign and six digits. */
+const FAR = /^([+-]\d{6})-(\d\d)-(\d\d)(.*)$/;
+const MONTH = /^(\d{4})-(\d\d)$/;
+/** 2023-W46-2 is a week and a day in it, 2023-318 the number of a day. */
+const COUNTED = /^(\d{4})-(?:W(\d\d)(?:-([1-7]))?|(\d{3}))$/i;
+
+const lettered = (pattern: string) => new RegExp(`^${pattern.replace("NAME", `(${MONTHS.join("|")})[a-z]*\\.?`)}$`, "i");
+/** Dates with the month in letters, and the groups that hold the year, the month, the day and the rest. */
+const LETTERED: [shape: RegExp, year: number, month: number, day: number, rest: number][] = [
+  [lettered(String.raw`(\d{1,2})(?:st|nd|rd|th)?([ /-])NAME,?\2(\d{4}(?!\d)|\d\d(?![\d:]))(.*)`), 4, 3, 1, 5],
+  [lettered(String.raw`NAME (\d{1,2})(?:st|nd|rd|th)?,? (\d{4}(?!\d)|\d\d(?![\d:]))(.*)`), 3, 1, 2, 4],
+  // The program date writes the year last: Nov 14 22:13:20 CET 2023.
+  [lettered(String.raw`NAME (\d{1,2})( \d{1,2}:.*) (\d{4})`), 4, 1, 2, 3],
+  [lettered(String.raw`(\d{1,2}) NAME( \d{1,2}:.*) (\d{4})`), 4, 2, 1, 3],
+  [lettered(String.raw`(\d{4})([ -])NAME\2(\d{1,2})(?!\d)(.*)`), 1, 3, 4, 5],
+  [lettered(String.raw`NAME (\d{4})`), 2, 1, 0, 0],
+];
+
+type Day = { order: DateOrder; year: string; month: string; day: string; rest: string; note?: ParsedTime["note"] };
+
+const two = (digits: string | number) => String(digits).padStart(2, "0");
+/** 23 is 2023 and 69 is 1969, as C and Python count. */
+const century = (year: string) => (year.length === 2 ? String(Number(year) + (Number(year) < 69 ? 2000 : 1900)) : year);
+
+function countedDay(year: number, week: string | undefined, weekday = "1", number = "0"): Day | null {
+  const january = Date.UTC(year, 0, 1);
+  // The week with 4 January in it is the first one.
+  const fourth = new Date(january + 3 * DAY).getUTCDay() || 7;
+  const nth = week ? (Number(week) - 1) * 7 + Number(weekday) + 4 - fourth : Number(number);
+  const at = new Date(january + (nth - 1) * DAY);
+  if (week ? calendarFacts(at.getTime(), "UTC").isoWeek !== Number(week) : at.getUTCFullYear() !== year) return null;
+  return { order: "count", year: String(at.getUTCFullYear()), month: two(at.getUTCMonth() + 1), day: two(at.getUTCDate()), rest: "" };
+}
+
+/** Finds the day at the start of a text, whatever order it is written in. The rest is the time of day. */
+function readDay(text: string, bare: boolean): Day | null {
+  const digits = (bare ? BARE : PACKED).exec(text);
+  if (digits) {
+    const [, year, month, day, hour, minute = "00", second = "00", rest = ""] = digits;
+    return { order: bare ? "bare" : "year", year, month, day, rest: hour ? `T${hour}:${minute}:${second}${rest}` : "" };
+  }
+  const far = FAR.exec(text);
+  if (far) return { order: "year", year: far[1], month: far[2], day: far[3], rest: far[4] };
+  const whole = MONTH.exec(text);
+  if (whole) return { order: "year", year: whole[1], month: whole[2], day: "01", rest: "" };
+  const counted = COUNTED.exec(text);
+  if (counted) return countedDay(Number(counted[1]), counted[2], counted[3], counted[4]);
+
+  const numbers = NUMBERS.exec(text);
+  if (numbers) {
+    const [, first, between, second, last, rest] = numbers;
+    if (first.length === 4) return last.length === 4 ? null : { order: "year", year: first, month: two(second), day: two(last), rest };
+    if (first.length === 3 || last.length === 1 || (last.length === 2 && between === "-")) return null;
+    const year = century(last);
+    // With dots the day comes first. With strokes it does so in most countries, but not in the United States.
+    const open = Number(first) <= 12 && Number(second) <= 12;
+    if (open ? between === "." : Number(first) > 12) return { order: "day", year, month: two(second), day: two(first), rest };
+    const other = `${year}-${two(second)}-${two(first)}`;
+    const note: Day["note"] = open && first !== second ? { level: "warn", says: say("Read with the month first. With the day first it would be {other}.", { other }) } : undefined;
+    return { order: "month", year, month: two(first), day: two(second), rest, note };
+  }
+
+  for (const [shape, year, month, day, rest] of LETTERED) {
+    const found = shape.exec(text);
+    // Access logs put a colon between the day and the time.
+    if (found) return { order: "name", year: century(found[year]), month: two(MONTHS.indexOf(found[month].toLowerCase()) + 1), day: day ? two(found[day]) : "01", rest: rest ? found[rest].replace(/^:/, " ") : "" };
+  }
+  return null;
+}
+
+/** Reads the time of day and the zone, and gives both as ISO 8601 writes them. Null when anything is left over. */
+function readClock(rest: string): { clock: string; fraction: string; zone: string; leap: boolean; name?: string } | null {
+  if (!rest) return { clock: "00:00:00", fraction: "", zone: "", leap: false };
+  // Java and Temporal add the name of the zone in brackets, Go adds it after a space, JavaScript in words.
+  const found = /^(?:,? (?:at )?|T)(\d{1,2})(?::(\d\d)(?::(\d\d)(?:[.,](\d+))?)?)?(?: ?([ap])\.?m\.?)?(?: ?(?:([a-z]{1,4})|(?:UTC|GMT)?([+-]\d\d?)(?::?(\d\d))?)(?: [a-z]{2,5}| \([^()]*\)|\[[^[\]]*\])*)?$/i.exec(rest);
+  if (!found) return null;
+  const [, hour, minute, second = "00", fraction = "", half, name, offset, minutes = "00"] = found;
+  if ((!minute && !half) || (half && (Number(hour) < 1 || Number(hour) > 12))) return null;
+  const zone = name ? ZONES[name.toUpperCase()] : offset ? `${offset[0]}${two(offset.slice(1))}:${minutes}` : "";
+  if (zone === undefined) return null;
+  const hours = half ? (Number(hour) % 12) + (half.toLowerCase() === "p" ? 12 : 0) : hour;
+  // A leap second has no number of its own. Unix time gives it the one of the second behind it.
+  const leap = second === "60";
+  return { clock: `${two(hours)}:${minute ?? "00"}:${leap ? "59" : second}`, fraction: leap ? "" : fraction, zone, leap, name: name?.toUpperCase() };
+}
+
+/** Engines read 2023-02-29 as 1 March. A day that does not exist is a mistake to report, not to move. */
+function exists({ year, month, day }: Day): boolean {
+  const days = new Date(Date.UTC(2000 + (Number(year) % 400), Number(month), 0)).getUTCDate();
+  return Number(month) >= 1 && Number(month) <= 12 && Number(day) >= 1 && Number(day) <= days;
+}
+
 /**
- * Reads a Unix timestamp (in any of four units, optionally with decimals) or a date string. Date strings
- * without an offset are read as UTC when `assumeUtc` is set and as local time otherwise.
+ * Reads a Unix timestamp (in any of four units, optionally with decimals) or a date string. Dates without a zone are
+ * read as UTC when `assumeUtc` is set and as local time otherwise. What could mean two things carries a note.
+ *
+ * Nothing is left to `Date.parse` but strict ISO 8601: beyond that engines differ, and they make up what is missing.
+ * “Nov 14” becomes one in 2001, and “Room 7” the first of July that year.
  */
 export function parseTime(input: string, unit: TimeUnit | "auto" = "auto", assumeUtc = false): ParsedTime {
-  // Whoever writes a date with dots begins with the day. Engines take 11.12.2023 for the twelfth of November.
-  const text = input.trim().replace(/\s+/g, " ").replace(/^(\d{1,2})\.(\d{1,2})\.(\d{4})(?!\d)(?:,? )?/, (_, day: string, month: string, year: string) => `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")} `).trim();
+  const text = input
+    .trim()
+    .replace(/\s+/g, " ")
+    .replace(/^\[(.*)\]$/, "$1")
+    .replace(/ m=[+-]\d+\.\d+$/, "")
+    .replaceAll("−", "-");
   if (text === "") throw new TimeParseError("Enter a timestamp or a date.");
-  const number = readNumber(text.replace(/[_\s]/g, ""));
+  // As a number these would be a day in 1970 or one in the year 2611.
+  const bare = unit === "auto" && /^(?:19|20)\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])(?:(?:[01]\d|2[0-3])[0-5]\d[0-5]\d)?$/.test(text);
+  const short = text.length <= 120;
+  const day = short ? readDay(text.replace(/^(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*\.?,? /i, ""), bare) : null;
+  const number = day ? null : readNumber(text.replace(/[_\s]/g, ""));
   if (number) {
     const used = unit === "auto" ? detectUnit(number.value) : unit;
     // 1700000000.123 seconds times 1000 is 1700000000122.9999 for a double, and a millisecond is lost.
@@ -52,43 +176,25 @@ export function parseTime(input: string, unit: TimeUnit | "auto" = "auto", assum
     if (Math.abs(ms) > MAX_MS) throw new TimeParseError("That number is outside the range a date can hold (±275,760 years).");
     return { ms, finer: plain(rest).slice(2), kind: "unix", unit: used, guessed: unit === "auto" };
   }
-  let candidate = text;
-  let finer = "";
-  // Access logs write 14/Nov/2023:22:13:20 +0000.
-  const logged = /^\[?(\d{2})\/([a-z]{3})\/(\d{4}):(\d{2}:\d{2}:\d{2})\s*([+-]\d{4})\]?$/i.exec(text);
-  if (logged) candidate = logged.slice(1).join(" ");
-  // "2024-05-01 12:30:00" is not strictly ISO; make it so. Date-only ISO strings are UTC by definition.
-  // Python and Log4j put a comma in front of the milliseconds, Go adds the name of the zone after its offset.
-  const isoLike = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?)\s*(?:(Z|UTC|GMT)|([+-]\d{2}:?\d{2})(?: [A-Z]{2,5})?)?$/i.exec(text);
-  if (isoLike) {
-    const [, day, time, utc, offset] = isoLike;
-    const [clock, fraction = ""] = time.split(/[.,]/);
-    finer = fraction.slice(3, 23).replace(/0+$/, "");
-    const zone = utc || (!offset && assumeUtc) ? "Z" : (offset?.replace(/^(...)(\d\d)$/, "$1:$2") ?? "");
-    candidate = `${day}T${clock}${fraction ? `.${fraction.slice(0, 3)}` : ""}${zone}`;
+  const time = day && readClock(day.rest);
+  if (day && time) {
+    const date = `${day.year}-${day.month}-${day.day}`;
+    if (!exists(day)) throw new TimeParseError("{date} is not a day that exists.", { date });
+    const ms = Date.parse(`${date}T${time.clock}.${time.fraction.slice(0, 3).padEnd(3, "0")}${time.zone || (assumeUtc ? "Z" : "")}`) + (time.leap ? 1000 : 0);
+    // Leap seconds come at the end of June or December, at no other time.
+    const rare = time.leap && !/-0[17]-01T00:00:00/.test(Number.isNaN(ms) ? "" : new Date(ms).toISOString());
+    if (!Number.isNaN(ms) && !rare) {
+      const note: ParsedTime["note"] =
+        day.order === "bare"
+          ? { level: "info", says: say("Read as year, month and day. Pick a unit above if it is a number.") }
+          : time.name === "CST"
+            ? { level: "warn", says: say("CST is read as the time of Chicago, UTC−6. For China write {other}.", { other: `${date} ${time.clock} +0800` }) }
+            : day.note;
+      return { ms, finer: time.fraction.slice(3, 23).replace(/0+$/, ""), kind: "date", date: { order: day.order, timed: day.rest !== "", zoned: time.zone !== "" }, note };
+    }
   }
-  // Chrome reads 2023-02-29 as 1 March. A day that does not exist is a mistake to report, not to move.
-  const ymd = /^(\d{4})-(\d{2})-(\d{2})(?!\d)/.exec(text);
-  if (ymd) {
-    const [year, month, day] = [Number(ymd[1]), Number(ymd[2]), Number(ymd[3])];
-    const leap = (year % 4 === 0 && year % 100 !== 0) || year % 400 === 0;
-    const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
-    if (days === undefined || day < 1 || day > days) throw new TimeParseError("{date} is not a day that exists.", { date: ymd[0] });
-  }
-  // They also make up what is missing: “Nov 14” becomes one in 2001, and “Room 7” is the first of July that year.
-  const named = /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(text);
-  const numbers = text.replace(/\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?\s*(?:[ap]m)?\s*(?:[+-]\d{2}:?\d{2}\b)?/gi, " ").match(/\d+/g) ?? [];
-  const complete = numbers.some((digits) => digits.length > 2) || numbers.length > (named ? 1 : 2);
-  if (!complete && named && numbers.length) throw new TimeParseError("There is no year in that date. Write it like 2023-11-14.");
-  let ms = complete ? Date.parse(candidate) : Number.NaN;
-  // "14 Nov 2023 22:13" has no zone, so the engine reads it as local time. Honour "read as UTC" for it too.
-  const hasZone = /(?:\b(?:Z|UTC|GMT|[ECMP][SD]T)\b|\d:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:[ap]m)?\s*[+-]\d{2}:?\d{2}\b)/i.test(text);
-  if (!isoLike && assumeUtc && !Number.isNaN(ms) && !hasZone && !/^\d{4}(?:-\d{2}){0,2}$/.test(text)) {
-    const d = new Date(ms);
-    ms = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds());
-  }
-  if (Number.isNaN(ms)) throw new TimeParseError("Could not read that as a date. Try ISO 8601, such as 2025-03-14T09:26:53Z, or a Unix timestamp.");
-  return { ms, finer, kind: "date" };
+  if (short && /^(?:[a-z]{3,9},? )?(?:\d{1,2} )?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?: \d{1,2})?(?:,? \d{1,2}:.*)?$/i.test(text) && /\d/.test(text)) throw new TimeParseError("There is no year in that date. Write it like 2023-11-14.");
+  throw new TimeParseError("Could not read that as a date. Try ISO 8601, such as 2025-03-14T09:26:53Z, or a Unix timestamp.");
 }
 
 /** Whole ones of a unit. `finer` are the digits below the millisecond. */

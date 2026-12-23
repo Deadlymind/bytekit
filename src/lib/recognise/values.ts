@@ -6,11 +6,12 @@ import { algorithmsForHash, normalizeExpectedHash } from "../bytekit/hash";
 import { moved, plain } from "../bytekit/exact";
 import { findStatus } from "../bytekit/http-status";
 import { inspectId } from "../bytekit/ids";
+import { InputError } from "../bytekit/input-error";
 import { mimeForExtension, mimeForType } from "../bytekit/mime";
-import { say, sayMany } from "../bytekit/say";
+import { type Say, say, sayMany } from "../bytekit/say";
 import { describeBlock, readBlock } from "../bytekit/subnet";
-import { isoOf, parseTime } from "../bytekit/time";
-import { compactDuration, inBytes, isoDuration, parseDuration, parseSize } from "../bytekit/units";
+import { type DateOrder, isoOf, parseTime } from "../bytekit/time";
+import { compactDuration, durationDoubt, inBytes, isoDuration, parseDuration, parseSize } from "../bytekit/units";
 import { parseUrl } from "../bytekit/url";
 import { splitPairs } from "../bytekit/query-json";
 import { attempt, cut, type Detector, type Row } from "./guess";
@@ -39,32 +40,44 @@ export const id: Detector = ({ text }) => {
   };
 };
 
+const inOrder: Record<DateOrder, Say> = {
+  year: say("A date in the order year, month, day."),
+  bare: say("A date in the order year, month, day."),
+  day: say("A date in the order day, month, year."),
+  month: say("A date in the order month, day, year."),
+  name: say("A date with the month in letters."),
+  count: say("A week or a day of the year, as ISO 8601 counts them."),
+};
+
 export const time: Detector = ({ text }) => {
-  if (/^\d{9,19}(?:\.\d{1,9})?$/.test(text)) {
-    const digits = text.split(".")[0].length;
-    if (![9, 10, 13, 16, 19].includes(digits)) return null;
-    const found = attempt(() => parseTime(text));
-    if (!found || found.ms < Date.UTC(1990, 0)) return null;
-    const near = found.ms > Date.UTC(2001, 0) && found.ms < Date.UTC(2040, 0);
-    const unit = { s: say("{digits} digits: seconds since 1970.", { digits }), ms: say("{digits} digits: milliseconds since 1970.", { digits }), us: say("{digits} digits: microseconds since 1970.", { digits }), ns: say("{digits} digits: nanoseconds since 1970.", { digits }) };
-    return { slug: "timestamp", sure: digits === 9 ? 45 : near ? 90 : 52, why: unit[found.unit ?? "s"], main: { time: found.ms }, rows: [{ label: "ISO 8601", value: isoOf(found) }], state: { input: text, unit: "auto" } };
+  if (text.length > 120) return null;
+  try {
+    const found = parseTime(text, "auto", true);
+    if (!found.date) {
+      const digits = /^(\d{9,19})(?:\.\d{1,9})?$/.exec(text)?.[1].length;
+      if (!digits || ![9, 10, 13, 16, 19].includes(digits) || found.ms < Date.UTC(1990, 0)) return null;
+      const near = found.ms > Date.UTC(2001, 0) && found.ms < Date.UTC(2040, 0);
+      const unit = { s: say("{digits} digits: seconds since 1970.", { digits }), ms: say("{digits} digits: milliseconds since 1970.", { digits }), us: say("{digits} digits: microseconds since 1970.", { digits }), ns: say("{digits} digits: nanoseconds since 1970.", { digits }) };
+      return { slug: "timestamp", sure: digits === 9 ? 45 : near ? 90 : 52, why: unit[found.unit ?? "s"], main: { time: found.ms }, rows: [{ label: "ISO 8601", value: isoOf(found) }], state: { input: text, unit: "auto" } };
+    }
+    const { order, timed, zoned } = found.date;
+    // 10.12.23 may be a version, 2023-318 the number of a part, and eight digits are a number first.
+    const vague = /^(?:\d{4}-\d{2,3}|\d{1,2}[./]\d{1,2}[./]\d{2})$/.test(text) || (order === "bare" && !timed);
+    return {
+      slug: "timestamp",
+      sure: vague ? 56 : order === "year" ? 95 : 90,
+      why: found.note?.level === "warn" ? found.note.says : inOrder[order],
+      main: { time: found.ms },
+      rows: [{ label: "Unix seconds", value: String(Math.floor(found.ms / 1000)) }, ...(zoned || !timed ? [] : [{ label: "Time zone", value: say("None given, so read as UTC") }])],
+      state: { input: text, unit: "auto", assumeUtc: !zoned },
+    };
+  } catch (error) {
+    if (!(error instanceof InputError)) throw error;
+    // 30 February is worth a word, 2024-99-99 is no date at all. And “Dec 24 18:30” only lacks its year.
+    const [, month, day] = /^[^-]+-(\d\d)-(\d\d)$/.exec(String(error.values.date ?? "")) ?? [];
+    if (!(Number(month) <= 12 && Number(day) <= 31) && !error.key.startsWith("There is no year")) return null;
+    return { slug: "timestamp", sure: 64, why: month ? say("It is written like a date, but the calendar does not have that day.") : inOrder.name, main: { text: error.key, values: error.values }, state: { input: text, unit: "auto" } };
   }
-  const iso = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?\s*(?:Z|[+-]\d{2}:?\d{2}(?: [A-Z]{2,5})?|UTC|GMT)?)?$/i.test(text);
-  const logged = /^\[?\d{2}\/[a-z]{3}\/\d{4}(?::\d{2}){3}\s*[+-]\d{4}\]?$/i.test(text);
-  const spoken = /^(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+)?(?:\d{1,2}[\s-](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s-]\d{4}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2},?\s+\d{4})\b[\d:\s.apmgutcz+-]*$/i.test(text);
-  const dotted = /^\d{1,2}\.\d{1,2}\.\d{4}(?:,?\s+\d{1,2}(?::\d{2}){1,2})?$/.test(text);
-  if (!iso && !spoken && !logged && !dotted) return null;
-  const zoned = logged || /(?:Z|[+-]\d{2}:?\d{2}(?: [A-Z]{2,5})?|UTC|GMT)$/i.test(text);
-  const found = attempt(() => parseTime(text, "auto", true));
-  if (!found) return null;
-  return {
-    slug: "timestamp",
-    sure: iso ? 95 : 90,
-    why: iso ? say("A date in the order year, month, day.") : dotted ? say("A date in the order day, month, year.") : say("A date with the month in letters."),
-    main: { time: found.ms },
-    rows: [{ label: "Unix seconds", value: String(Math.floor(found.ms / 1000)) }, ...(zoned || text.length <= 10 ? [] : [{ label: "Time zone", value: say("None given, so read as UTC") }])],
-    state: { input: text, unit: "auto", assumeUtc: !zoned },
-  };
 };
 
 export const hash: Detector = ({ text }) => {
@@ -245,7 +258,7 @@ export const size: Detector = ({ text }) => {
   return {
     slug: "data-size",
     sure: shape[1].length > 1 ? 93 : 57,
-    why: say("A number with a unit for amounts of data."),
+    why: found.doubt ?? say("A number with a unit for amounts of data."),
     main: Number(bytes) > Number.MAX_SAFE_INTEGER ? say("{count} bytes", { count: { number: bytes } }) : sayMany(Number(bytes), "{count} byte", "{count} bytes"),
     rows: [{ label: "Decimal", value: { bits: found.bits, steps: "si" } }, { label: "Binary", value: { bits: found.bits, steps: "iec" } }],
     state: { input: text },
@@ -265,9 +278,9 @@ export const duration: Detector = ({ text }) => {
   return {
     slug: "duration",
     sure: iso ? 94 : clock ? 76 : short ? 40 : single ? 66 : 92,
-    why: iso ? say("A length of time as ISO 8601 writes it.") : clock || short ? say("Numbers with colons: hours, minutes and seconds.") : say("Numbers with units of time."),
+    why: durationDoubt(text) ?? (iso ? say("A length of time as ISO 8601 writes it.") : clock || short ? say("Numbers with colons: hours, minutes and seconds.") : say("Numbers with units of time.")),
     main: { seconds },
-    rows: [{ label: "Seconds", value: { number: seconds } }, { label: "ISO 8601", value: iso ? compactDuration(found) : isoDuration(found) }],
+    rows: [{ label: "Seconds", value: { number: seconds } }, iso ? { label: "Compact", value: compactDuration(found) } : { label: "ISO 8601", value: isoDuration(found) }],
     state: { input: text },
   };
 };

@@ -92,6 +92,11 @@ describe("what a text is", () => {
     ["2023-11-14 22:13:20,123", "timestamp", "2023-11-14T22:13:20.123Z"],
     ["[14/Nov/2023:22:13:20 +0000]", "timestamp", "2023-11-14T22:13:20.000Z"],
     ["14.11.2023 22:13", "timestamp", "2023-11-14T22:13:00.000Z"],
+    ["2023-11-14 22:13:20+00", "timestamp", "2023-11-14T22:13:20.000Z"],
+    ["Tue Nov 14 23:13:20 CET 2023", "timestamp", "2023-11-14T22:13:20.000Z"],
+    ["20231114T221320Z", "timestamp", "2023-11-14T22:13:20.000Z"],
+    ["11/14/2023, 10:13:20 PM", "timestamp", "2023-11-14T22:13:20.000Z"],
+    ["2023-W46", "timestamp", "2023-11-13T00:00:00.000Z"],
     ["18446744073709551615 bytes", "data-size", "18,446,744,073,709,551,615 bytes"],
     ["9223372036854775807 ns", "duration", "9223372036.854775807 s"],
     ["2d 5h 30m", "duration", "192600 s"],
@@ -142,7 +147,19 @@ describe("what a text is", () => {
     expect(guess).toMatchObject({ slug: "json", rows: [{ label: "Line", value: "2" }] });
   });
 
+  it("says when a date can be read in two ways, does not exist or lacks its year", () => {
+    expect(first("12/11/2023")).toMatchObject({ slug: "timestamp", why: { values: { other: "2023-11-12" } } });
+    expect(first("13/11/2023")).toMatchObject({ slug: "timestamp", why: { text: "A date in the order day, month, year." } });
+    expect(first("2024-02-30")).toMatchObject({ slug: "timestamp", main: { text: "{date} is not a day that exists.", values: { date: "2024-02-30" } } });
+    expect(first("Nov 14 22:13:20")).toMatchObject({ slug: "timestamp", main: { text: "There is no year in that date. Write it like 2023-11-14." } });
+    expect(first("1,500 MB")).toMatchObject({ slug: "data-size", why: { values: { read: { digits: "1500" } } } });
+    expect(first("1,500 ms")).toMatchObject({ slug: "duration", why: { values: { read: { digits: "1500" } } } });
+    // Numbers of versions and parts are no dates.
+    for (const text of ["1.2.3", "2024-99-99", "3/4", "10.12.23.4", "march"]) expect(slugs(text)).not.toContain("timestamp");
+  });
+
   it("offers several readings where there are several", () => {
+    expect(slugs("20231114").slice(0, 2)).toEqual(["timestamp", "number-base"]);
     expect(slugs("700")).toEqual(expect.arrayContaining(["chmod", "number-base"]));
     expect(slugs("400").slice(0, 2)).toEqual(["http-status", "chmod"]);
     expect(slugs("1700000000")).toContain("number-base");

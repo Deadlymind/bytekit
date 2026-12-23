@@ -3,14 +3,13 @@
 import { useMemo } from "react";
 import { useTool } from "@/components/bench/bench";
 import s from "@/components/bench/bench.module.css";
-import { Facts, Line, Pane, Panes, Remark, ResultActions } from "@/components/bench/parts";
+import { Facts, Line, Pane, Panes, Remark, Remarks, ResultActions } from "@/components/bench/parts";
 import { attempt } from "@/components/bench/use-outcome";
 import { errorText } from "@/components/say/said";
 import { t } from "@/i18n";
 import { durationWords } from "@/lib/bytekit/display";
 import { clockDuration, compactDuration, compactReaders, convertDuration, durationDoubt, goDuration, isoDuration, parseDuration } from "@/lib/bytekit/units";
 import { useLocale } from "@/use-locale";
-import { Doubt } from "./doubt";
 
 export default function Duration() {
   const lang = useLocale();
@@ -23,7 +22,7 @@ export default function Duration() {
   return (
     <Panes>
       <Line label="Duration" value={state.input} placeholder="1d 2h 30m, 90 minutes, 1:30:00, PT1H30M or a number" error={error ? errorText(error) : null} onChange={(input) => set({ input })}>
-        <Doubt of={result?.doubt ?? null} />
+        {result?.doubt ? <Remarks notes={[{ level: "warn", says: result.doubt }]} /> : null}
       </Line>
       <Pane wide low label="In words" actions={<ResultActions text={words} />}>
         <div className={s.answer}>

@@ -218,6 +218,20 @@ test.describe("the slot on the front page", () => {
     await expect(page.getByRole("textbox", { name: "Paste a text here" })).toHaveValue("rwxr-x---");
   });
 
+  test("a date that can be read in two ways says so on the card and in the tool", async ({ page }) => {
+    await open(page, "/");
+    await page.getByRole("textbox", { name: "Paste a text here" }).fill("12/11/2023");
+    const card = page.getByRole("article").first();
+    await expect(card.getByRole("heading")).toHaveText("Timestamps");
+    const doubt = "Read with the month first. With the day first it would be 2023-11-12.";
+    await expect(card).toContainText(doubt);
+    await card.getByRole("button", { name: /^Open/ }).click();
+    await expect(page).toHaveURL(/\/tools\/timestamp\/$/);
+    await expect(page.getByText(doubt)).toBeVisible();
+    await field(page, "Timestamp or date").fill("2023-11-12");
+    await expect(page.getByText("With the day first", { exact: false })).toHaveCount(0);
+  });
+
   test("works with the keyboard alone, from the text to the copied answer", async ({ page }) => {
     await open(page, "/");
     await page.keyboard.press("Tab");
@@ -366,6 +380,11 @@ test.describe("a bench", () => {
     await field(page, "Timestamp or date").fill("1793512800");
     await expect(page.getByText("01:00:00", { exact: false }).first()).toBeVisible();
     await expect(page.getByText("-05:00", { exact: false }).first()).toBeVisible();
+    // A day without a time begins at midnight over there, however it is written.
+    for (const day of ["2023-11-14", "11/14/2023", "14 Nov 2023"]) {
+      await field(page, "Timestamp or date").fill(day);
+      await expect(page.getByText("2023-11-14T00:00:00.000-05:00").first(), day).toBeVisible();
+    }
     await context.close();
   });
 

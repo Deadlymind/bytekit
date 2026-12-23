@@ -28,8 +28,8 @@ describe("reading numbers", () => {
   });
 
   it("says when it could mean something else", () => {
-    expect(readNumber("1,024")).toMatchObject({ value: 1024, doubt: { read: "1024", other: "1.024" } });
-    expect(readNumber("1.024")).toMatchObject({ value: 1.024, doubt: { read: "1.024", other: "1024" } });
+    expect(readNumber("1,024")).toMatchObject({ value: 1024, doubt: { values: { read: { digits: "1024" }, other: { digits: "1.024" } } } });
+    expect(readNumber("1.024")).toMatchObject({ value: 1.024, doubt: { values: { read: { digits: "1.024" }, other: { digits: "1024" } } } });
   });
 
   it.each(["", "a", "1,2,3", "1.2.3", "1,234.567.8", "1 02", "--1", ".", ",", "1e", "0,123,456"])("refuses “%s”", (text) => {
@@ -41,8 +41,8 @@ describe("sizes and durations with commas", () => {
   it("does not lose a thousand", () => {
     expect(parseSize("1.024,5 GB").value).toBe(1024.5);
     expect(parseSize("1.234.567 B").value).toBe(1234567);
-    expect(parseSize("1,024 MB")).toMatchObject({ value: 1024, doubt: { other: "1.024" } });
-    expect(parseSize("1.024 MB")).toMatchObject({ value: 1.024, doubt: { other: "1024" } });
+    expect(parseSize("1,024 MB")).toMatchObject({ value: 1024, doubt: { values: { other: { digits: "1.024" } } } });
+    expect(parseSize("1.024 MB")).toMatchObject({ value: 1.024, doubt: { values: { other: { digits: "1024" } } } });
     expect(parseSize("1 024 MB").value).toBe(1024);
     expect(() => parseSize("1,2,3 MB")).toThrow();
   });

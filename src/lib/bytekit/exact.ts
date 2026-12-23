@@ -60,8 +60,8 @@ export function plain({ digits, places }: Exact): string {
 export const toNumber = (value: Exact): number => Number(plain(value));
 
 /** All digits, written the way the language does it. */
-export function localText(value: Exact, lang: string, maximumFractionDigits = 20): string {
+export function localText(value: Exact, lang: string, maximumFractionDigits = 20, useGrouping = true): string {
   const text = plain(value);
   // Browsers have written whole numbers of any length for years, texts with a fraction only since 2023.
-  return new Intl.NumberFormat(lang, { maximumFractionDigits }).format(text.includes(".") ? (text as `${number}`) : BigInt(text));
+  return new Intl.NumberFormat(lang, { maximumFractionDigits, useGrouping }).format(text.includes(".") ? (text as `${number}`) : BigInt(text));
 }
