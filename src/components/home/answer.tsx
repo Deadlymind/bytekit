@@ -2,6 +2,7 @@
 
 import { Copy } from "lucide-react";
 import { useEffect, useState } from "react";
+import { useWhenDone } from "@/components/bench/use-outcome";
 import { Holes } from "@/components/card/holes";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
@@ -13,7 +14,7 @@ import s from "./home.module.css";
 import { Said, shownText } from "./shown";
 
 /** A card that came up for a text, with the answer already printed on it. */
-export function Answer({ guess, best, onOpen }: { guess: Guess; best: boolean; onOpen: () => void }) {
+export function Answer({ guess, best, pending, onOpen }: { guess: Guess; best: boolean; /** The text has changed since. */ pending: boolean; onOpen: () => void }) {
   const lang = useLocale();
   const tool = getTool(guess.slug);
   const [late, setLate] = useState<{ of: Guess; main: Shown; rows?: Row[] } | null>(null);
@@ -31,6 +32,7 @@ export function Answer({ guess, best, onOpen }: { guess: Guess; best: boolean; o
   }, [guess]);
   const { main, rows = [] } = late?.of === guess ? late : guess;
   const text = shownText(main, lang);
+  const take = useWhenDone(pending, () => void copy(text, t("Copied.")));
   const size = text.length <= 26 ? "large" : text.length <= 70 ? "middle" : "small";
   return (
     <article className={s.answer} data-family={tool.family} data-best={best || undefined}>
@@ -63,7 +65,7 @@ export function Answer({ guess, best, onOpen }: { guess: Guess; best: boolean; o
         <Button kind={best ? "main" : "plain"} onClick={onOpen}>
           {t("Open {tool}", { tool: t(tool.name) })}
         </Button>
-        <Button kind="quiet" icon={Copy} bare onClick={() => void copy(text, t("Copied."))}>
+        <Button kind="quiet" icon={Copy} bare onClick={() => take()}>
           {t("Copy the answer")}
         </Button>
       </p>

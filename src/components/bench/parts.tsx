@@ -12,6 +12,7 @@ import { useLocale } from "@/use-locale";
 import { useBench } from "./bench";
 import s from "./bench.module.css";
 import { type From, PassOn } from "./pass-on";
+import { useWhenDone } from "./use-outcome";
 
 /** Longer texts would make the field slow. Copying and saving always take all of it. */
 const SHOWN = 200_000;
@@ -201,24 +202,28 @@ export function Line({ label, value, onChange, placeholder, error, actions, chil
 
 export type Exported = { name: string; ending: string; type?: string; bytes?: Uint8Array };
 
-type Actions = { text: string; file?: Exported; children?: ReactNode; /** Why there is nothing to copy. */ why?: string };
+type Actions = { text: string; file?: Exported; children?: ReactNode; /** Why there is nothing to copy. */ why?: string; /** The result still belongs to an earlier text. */ pending?: boolean };
 
 /** Copy, save and pass on: the same three in the same order, wherever there is a result. */
-export function Exports({ text, file, children, why, here, passed }: Actions & From) {
+export function Exports({ text, file, children, why, pending = false, here, passed }: Actions & From) {
   useLocale();
   const nothing = t(why ?? "There is no result yet");
   const blob = () => new Blob([(file?.bytes as Uint8Array<ArrayBuffer> | undefined) ?? text], { type: file?.type ?? "text/plain;charset=utf-8" });
   const has = text !== "" || Boolean(file?.bytes?.length);
+  const press = useWhenDone(pending, (what: "copy" | "save") => {
+    if (what === "copy" && text) void copy(text);
+    if (what === "save" && has && file) save(blob(), fileName(file.name, file.ending));
+  });
   return (
     <>
       {children}
       {file ? (
-        <Button kind="quiet" icon={Download} disabled={!has} title={has ? undefined : nothing} onClick={() => save(blob(), fileName(file.name, file.ending))}>
+        <Button kind="quiet" icon={Download} disabled={!has} title={has ? undefined : nothing} onClick={() => press("save")}>
           {t("Save")}
         </Button>
       ) : null}
-      <PassOn text={text} why={nothing} here={here} passed={passed} />
-      <Button kind="main" icon={Copy} disabled={!text} title={text ? undefined : nothing} onClick={() => void copy(text)}>
+      <PassOn text={text} why={nothing} pending={pending} here={here} passed={passed} />
+      <Button kind="main" icon={Copy} disabled={!text} title={text ? undefined : nothing} onClick={() => press("copy")}>
         {t("Copy")}
       </Button>
     </>
@@ -238,7 +243,7 @@ export function Output({ label, text, file, meta, notes = [], waiting, pending, 
   const id = useId();
   const long = text.length > SHOWN;
   return (
-    <Pane label={label} htmlFor={instead ? undefined : id} meta={meta ?? (text ? characters(text) : undefined)} actions={<ResultActions text={text} file={file} why={why}>{actions}</ResultActions>}>
+    <Pane label={label} htmlFor={instead ? undefined : id} meta={meta ?? (text ? characters(text) : undefined)} actions={<ResultActions text={text} file={file} why={why} pending={pending}>{actions}</ResultActions>}>
       {instead ?? <textarea id={id} className={s.area} data-result="" readOnly value={long ? text.slice(0, SHOWN) : text} dir={text ? "auto" : undefined} placeholder={waiting ? t(waiting) : undefined} aria-busy={pending || undefined} spellCheck={false} translate="no" />}
       {long ? (
         <Remark>{t("Here you see the first {count} characters. Copy and Save take all of them.", { count: SHOWN.toLocaleString(lang) })}</Remark>
@@ -261,7 +266,7 @@ export type Fact = {
 };
 
 /** Names and values, each with a button to copy it. Long values stand below their names. */
-export function Facts({ facts, columns = 1, long }: { facts: Fact[]; columns?: 1 | 2; long?: boolean }) {
+export function Facts({ facts, columns = 1, long, pending }: { facts: Fact[]; columns?: 1 | 2; long?: boolean; pending?: boolean }) {
   useLocale();
   return (
     <dl className={s.facts} data-columns={columns} data-long={long || undefined}>
@@ -274,7 +279,7 @@ export function Facts({ facts, columns = 1, long }: { facts: Fact[]; columns?: 1
           </dd>
           {copies === false || !value ? null : (
             <dd className={s.take}>
-              <CopyBit text={copies ?? value} name={t(label)} />
+              <CopyBit text={copies ?? value} name={t(label)} pending={pending} />
             </dd>
           )}
         </div>
@@ -283,10 +288,11 @@ export function Facts({ facts, columns = 1, long }: { facts: Fact[]; columns?: 1
   );
 }
 
-export function CopyBit({ text, name }: { text: string; name: string }) {
+export function CopyBit({ text, name, pending = false }: { text: string; name: string; pending?: boolean }) {
   useLocale();
+  const press = useWhenDone(pending, () => void copy(text));
   return (
-    <Button kind="quiet" bare icon={Copy} className={s.bit} onClick={() => void copy(text)}>
+    <Button kind="quiet" bare icon={Copy} className={s.bit} onClick={() => press()}>
       {t("Copy: {name}", { name })}
     </Button>
   );

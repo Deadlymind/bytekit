@@ -165,7 +165,8 @@ export function ChainBench() {
     followClassic();
   }, []);
 
-  const runs = useRuns(useDeferredValue(input), steps);
+  const slow = useDeferredValue(input);
+  const runs = useRuns(slow, steps);
   const kept = chains.find((chain) => chain.id === desk.kept) ?? null;
   const ready = READY_CHAINS.find((chain) => sameSteps(steps, tidied(chain.steps))) ?? null;
   const unsaved = kept !== null && !sameSteps(kept.steps, steps);
@@ -378,7 +379,7 @@ export function ChainBench() {
                   <label htmlFor={`${id}result`}>{t("Result")}</label>
                 </h3>
                 <div>
-                  <Exports text={result} file={{ name: title, ending: steps.at(-1)?.slug === "json" ? "json" : "txt" }} passed={passed} />
+                  <Exports text={result} pending={slow !== input} file={{ name: title, ending: steps.at(-1)?.slug === "json" ? "json" : "txt" }} passed={passed} />
                 </div>
               </header>
               {stop ? (

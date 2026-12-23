@@ -61,6 +61,7 @@ export default function Hash() {
   const job = useFileHashes(file, usedKey, ready);
   const digests = !ready ? null : file ? (job?.digests ?? null) : ofText.result;
   const main = digests ? writeHash(digests[algorithm], format) : "";
+  const pending = (!file && (ofText.pending || text !== input)) || usedKey !== secret;
   const percent = file?.size ? Math.floor(((job?.done ?? 0) / file.size) * 100) : 0;
   const { bits, broken } = HASH_INFO[algorithm];
   const size = useMemo(() => utf8Encode(text).length, [text]);
@@ -87,8 +88,8 @@ export default function Hash() {
         </div>
         {hmac && keyError ? <Trouble>{errorText(keyError)}</Trouble> : null}
       </Writing>
-      <Pane label={hmac ? `HMAC ${algorithm}` : algorithm} meta={t("{count} bits", { count: bits })} actions={<ResultActions text={main} file={file ? { name: file.name, ending: algorithm.toLowerCase().replace("-", "") } : { name: algorithm.toLowerCase(), ending: "txt" }} why={hmac && keyError ? "The key cannot be read" : undefined} />}>
-        <div className={own.digest} aria-busy={(!file && ofText.pending) || undefined}>
+      <Pane label={hmac ? `HMAC ${algorithm}` : algorithm} meta={t("{count} bits", { count: bits })} actions={<ResultActions text={main} pending={pending} file={file ? { name: file.name, ending: algorithm.toLowerCase().replace("-", "") } : { name: algorithm.toLowerCase(), ending: "txt" }} why={hmac && keyError ? "The key cannot be read" : undefined} />}>
+        <div className={own.digest} aria-busy={pending || undefined}>
           {main ? (
             <output className={s.said} data-value="" dir="ltr">
               {main}
@@ -105,7 +106,7 @@ export default function Hash() {
         </div>
         {digests ? <Compared digests={digests} expected={expected} /> : null}
         {broken ? <Remark level="warn">{t("{algorithm} can be forged on purpose. Use it to notice accidents or to match an old checksum, not for anything that has to be safe.", { algorithm })}</Remark> : null}
-        <Facts long facts={HASH_ALGORITHMS.filter((other) => other !== algorithm).map((other) => ({ label: other, value: digests ? writeHash(digests[other], format) : "" }))} />
+        <Facts long pending={pending} facts={HASH_ALGORITHMS.filter((other) => other !== algorithm).map((other) => ({ label: other, value: digests ? writeHash(digests[other], format) : "" }))} />
         <Remark>{file ? t("The hashes are made from the bytes of the file. It is read here and not uploaded.") : t("Text is hashed as UTF-8, exactly as it stands. A space or a line break at the end changes every hash.")}</Remark>
       </Pane>
     </Panes>

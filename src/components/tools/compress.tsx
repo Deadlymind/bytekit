@@ -80,10 +80,11 @@ export default function Compress() {
   const { state, set } = useTool("compress");
   const { opened } = useBench();
   const [slow, file] = [useDeferredValue(state), useDeferredValue(opened)];
-  const { result, error, pending } = useOutcome(useMemo(() => attempt(() => work(slow, file)), [slow, file]));
+  const { result, error, pending: working } = useOutcome(useMemo(() => attempt(() => work(slow, file)), [slow, file]));
+  const pending = working || slow !== state || file !== opened;
   const pack = state.mode === "pack";
   const text = result?.text ?? "";
-  useTurn(text && !opened ? () => set({ input: text, mode: pack ? "unpack" : "pack" }, "turn") : null);
+  useTurn(text && !opened ? () => set({ input: text, mode: pack ? "unpack" : "pack" }, "turn") : null, pending);
   const bytes = result?.bytes;
   const only = !text && bytes?.length ? bytes : null;
   const found = !pack && bytes ? sniffFileType(bytes) : null;

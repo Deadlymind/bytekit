@@ -56,6 +56,19 @@ const keepOn = async (page: Page) => {
 };
 const keptNow = (page: Page) => expect(page.getByText("Kept in this browser, and nowhere else.")).toBeVisible();
 
+/** Writes into a field and presses something before the page has drawn its answer. */
+const typeAndPress = (area: Locator, text: string, name: string | null) =>
+  area.evaluate(
+    async (element, [value, label]) => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")?.set?.call(element, value);
+      element.dispatchEvent(new Event("input", { bubbles: true }));
+      await null;
+      if (label === null) element.dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", code: "Enter", ctrlKey: true, bubbles: true, cancelable: true }));
+      else [...document.querySelectorAll<HTMLElement>("main button")].find((one) => one.innerText.trim() === label)?.click();
+    },
+    [text, name] as const,
+  );
+
 const sha = (algorithm: string, data: string | Buffer) => createHash(algorithm).update(data).digest("hex");
 const deckText = "Do not fold, spindle or mutilate.";
 
@@ -225,6 +238,20 @@ test.describe("the slot on the front page", () => {
     await page.keyboard.press("Enter");
     await expect.poll(() => copied(page)).toBe("Do not fold");
   });
+});
+
+test("whoever is faster than the page never takes an older result", async ({ page }) => {
+  const long = "Do not fold, spindle or mutilate. ".repeat(20_000);
+  await open(page, "/tools/base64/");
+  await typeAndPress(field(page, "Text"), long, "Copy");
+  await expect.poll(() => copied(page)).toBe(Buffer.from(long).toString("base64"));
+  // Turned round, the new result is the text and not the one before it.
+  await typeAndPress(field(page, "Text"), `!${long}`, "Reverse");
+  await expect(field(page, "Decoded")).toHaveValue(`!${long}`.slice(0, 200_000));
+  await open(page, "/");
+  await typeAndPress(field(page, "Paste a text here"), `{"id":29,"note":"${long}"}`, null);
+  await expect(page).toHaveURL(/\/tools\/json\/$/);
+  await expect(field(page, "JSON")).toHaveValue(`{"id":29,"note":"${long}"}`);
 });
 
 test.describe("a bench", () => {

@@ -99,7 +99,7 @@ export default function TextInspector() {
   const file = useMemo(() => (opened ? inspectBytes(opened.bytes) : null), [opened]);
   const text = file?.text ?? state.text;
   const slow = useDeferredValue(text);
-  const { result } = useStep(run, useMemo(() => ({ ...state, text: slow }), [state, slow]));
+  const { result, pending } = useStep(run, useMemo(() => ({ ...state, text: slow }), [state, slow]));
   const report = useMemo(() => inspectText(slow), [slow]);
   const tidy = result?.text ?? "";
   const hidden = report.hidden.reduce((sum, { count }) => sum + count, 0);
@@ -151,7 +151,7 @@ export default function TextInspector() {
       <Pane
         label="Everything made visible"
         meta={tidy === slow ? undefined : t("after tidying")}
-        actions={<ResultActions text={tidy} file={{ name: dot > 0 ? name.slice(0, dot) : name, ending: dot > 0 ? name.slice(dot + 1) : "txt" }} />}
+        actions={<ResultActions text={tidy} pending={pending || slow !== text} file={{ name: dot > 0 ? name.slice(0, dot) : name, ending: dot > 0 ? name.slice(dot + 1) : "txt" }} />}
       >
         <Visible text={tidy} />
       </Pane>

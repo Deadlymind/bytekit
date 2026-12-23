@@ -84,22 +84,26 @@ export function Ways({ text, here, onlySteps, onChoose }: { text: string; here?:
 export type From = { here?: Slug; /** The steps the text has gone through until now. */ passed: Passed[] };
 
 /** Hands a result to another tool. The tools that fit come first. */
-export function PassOn({ text, why, here, passed }: { text: string; why: string } & From) {
+export function PassOn({ text, why, pending, here, passed }: { text: string; why: string; pending: boolean } & From) {
   useLocale();
   const router = useRouter();
   return (
     <Menu kind="quiet" icon={CornerUpRight} caret={false} label={t("Pass on")} disabled={!text} title={text ? t("Open this result in another tool") : why} panelClass={s.passOn} onNear={callRecogniser}>
-      {(close) => (
-        <Ways
-          text={text}
-          here={here}
-          onChoose={(slug, state) => {
-            close();
-            handOver(slug, state, passed);
-            router.push(toolHref(slug));
-          }}
-        />
-      )}
+      {(close) =>
+        pending ? (
+          <p>{t("Looking…")}</p>
+        ) : (
+          <Ways
+            text={text}
+            here={here}
+            onChoose={(slug, state) => {
+              close();
+              handOver(slug, state, passed);
+              router.push(toolHref(slug));
+            }}
+          />
+        )
+      }
     </Menu>
   );
 }

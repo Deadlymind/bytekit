@@ -14,6 +14,7 @@ import type { Slug } from "@/lib/tools";
 import { useLocale } from "@/use-locale";
 import { lay, lies } from "./lying";
 import { classicKeeps, draftName, followClassic, keepsWork, noteRecent, useKeep } from "./store";
+import { useWhenDone } from "./use-outcome";
 
 /** A file that lies on the bench instead of a text. */
 export type Opened = { file: File; bytes: Uint8Array };
@@ -91,15 +92,16 @@ export function useTool<S extends Slug>(slug: S): { state: States[S]; set: (patc
 }
 
 /** The tool says what the button beside the direction does. Null while there is no result to take back. */
-export function useTurn(turn: (() => void) | null): void {
+export function useTurn(turn: (() => void) | null, pending: boolean): void {
   const { offerTurn } = useBench();
-  const latest = useRef(turn);
+  const press = useWhenDone(pending, () => turn?.());
+  const latest = useRef(press);
   useEffect(() => {
-    latest.current = turn;
+    latest.current = press;
   });
   const ready = turn !== null;
   useEffect(() => {
-    offerTurn(ready ? () => latest.current?.() : null);
+    offerTurn(ready ? () => latest.current() : null);
     return () => offerTurn(null);
   }, [offerTurn, ready]);
 }

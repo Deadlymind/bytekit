@@ -10,8 +10,8 @@ import { plural, t } from "@/i18n";
 import { toast, useCommands, useIntake } from "@/kit";
 import { handOver } from "@/lib/bench/handover";
 import { holePath, PITCH, punch, ROWS } from "@/lib/punch";
-import { type Guess, isClear, recognise } from "@/lib/recognise";
-import { FAMILIES, getTool, toolHref, TOOLS } from "@/lib/tools";
+import { isClear, recognise } from "@/lib/recognise";
+import { FAMILIES, getTool, type Slug, toolHref, TOOLS } from "@/lib/tools";
 import { useLocale } from "@/use-locale";
 import { Answer } from "./answer";
 import s from "./home.module.css";
@@ -94,7 +94,12 @@ export function Entry() {
     setAll((all) => ({ ...all, active: id }));
     if (id === "own") area.current?.focus();
   };
-  const open = (guess: Guess) => {
+  const pending = slow !== text;
+  /** The cards follow the typing a moment later. What is opened takes the text as it stands now. */
+  const open = (wanted?: Slug) => {
+    const fitting = pending ? recognise(text, { now }) : guesses;
+    const guess = fitting.find(({ slug }) => slug === wanted) ?? fitting[0];
+    if (!guess) return;
     handOver(guess.slug, guess.state);
     router.push(toolHref(guess.slug));
   };
@@ -135,7 +140,7 @@ export function Entry() {
     toast(t("The slot is empty."), { id: "slot", action: { label: t("Undo"), onClick: () => write(active, before) } });
   };
   useCommands([
-    { id: "best", title: cards[0] ? t("Open {tool} with this text", { tool: t(getTool(cards[0].slug).name) }) : t("Open the best card"), group: t("Slot"), keys: "mod+enter", when: cards.length > 0, run: () => cards[0] && open(cards[0]) },
+    { id: "best", title: cards[0] ? t("Open {tool} with this text", { tool: t(getTool(cards[0].slug).name) }) : t("Open the best card"), group: t("Slot"), keys: "mod+enter", when: cards.length > 0 || pending, run: () => open() },
     { id: "file", title: t("Open a file"), group: t("Slot"), keys: "mod+o", run: () => intake.pick() },
     { id: "clear", title: t("Empty the slot"), group: t("Slot"), when: text !== "", run: wipe },
   ]);
@@ -203,7 +208,7 @@ export function Entry() {
             <ol className={s.cards} key={cards.map(({ slug }) => slug).join()}>
               {cards.map((guess, rank) => (
                 <li key={guess.slug} className={s.place} data-rank={rank} style={{ "--rank": rank } as CSSProperties}>
-                  <Answer guess={guess} best={rank === 0} onOpen={() => open(guess)} />
+                  <Answer guess={guess} best={rank === 0} pending={pending} onOpen={() => open(guess.slug)} />
                 </li>
               ))}
             </ol>
@@ -226,7 +231,7 @@ export function Entry() {
                 onClick={(event) => {
                   if (event.metaKey || event.ctrlKey || event.shiftKey) return;
                   event.preventDefault();
-                  open(guess);
+                  open(guess.slug);
                 }}
               >
                 {t(getTool(guess.slug).name)}

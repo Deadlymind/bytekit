@@ -32,10 +32,11 @@ export default function Base64() {
   const { state, set } = useTool("base64");
   const { opened } = useBench();
   const [slow, file] = [useDeferredValue(state), useDeferredValue(opened)];
-  const { result, error, pending } = useOutcome(useMemo(() => attempt(() => work(slow, file)), [slow, file]));
+  const { result, error, pending: working } = useOutcome(useMemo(() => attempt(() => work(slow, file)), [slow, file]));
+  const pending = working || slow !== state || file !== opened;
   const encode = state.mode === "encode";
   const text = result?.text ?? "";
-  useTurn(text && !opened ? () => set({ input: text, mode: encode ? "decode" : "encode" }, "turn") : null);
+  useTurn(text && !opened ? () => set({ input: text, mode: encode ? "decode" : "encode" }, "turn") : null, pending);
   const bytes = encode ? undefined : result?.bytes;
   const found = useMemo(() => (bytes?.length ? sniffFileType(bytes) : null), [bytes]);
   const binary = !encode && !text && bytes?.length ? bytes : null;

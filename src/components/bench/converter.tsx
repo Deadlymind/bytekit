@@ -31,7 +31,7 @@ export function Converter<S extends StepSlug>({ slug, run, input, output, placeh
   const { result, error, pending } = useStep(run, state);
   const field = INPUT[slug];
   const text = result?.text ?? "";
-  useTurn(turn && text ? () => set({ ...turn, [field]: text } as Partial<States[S]>, "turn") : null);
+  useTurn(turn && text ? () => set({ ...turn, [field]: text } as Partial<States[S]>, "turn") : null, pending);
   const write = (value: string) => set({ [field]: value } as Partial<States[S]>);
   return (
     <Panes>

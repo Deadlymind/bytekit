@@ -1,6 +1,6 @@
 "use client";
 
-import { useDeferredValue, useEffect, useMemo, useState } from "react";
+import { useDeferredValue, useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 import type { States } from "@/lib/bench/states";
 import type { Result, StepSlug } from "@/lib/bench/steps";
 
@@ -49,5 +49,22 @@ export type Run<S extends StepSlug> = (state: States[S]) => Result | Promise<Res
 /** What a tool makes of the text on its bench. */
 export function useStep<T>(run: (state: T) => Result | Promise<Result>, state: T): Outcome<Result> {
   const slow = useDeferredValue(state);
-  return useOutcome(useMemo(() => attempt(() => run(slow)), [run, slow]));
+  const outcome = useOutcome(useMemo(() => attempt(() => run(slow)), [run, slow]));
+  return { ...outcome, pending: outcome.pending || slow !== state };
+}
+
+/** For buttons that take a result: what is pressed while an earlier one still stands there waits for the new one. */
+export function useWhenDone<Given extends unknown[]>(pending: boolean, act: (...given: Given) => void): (...given: Given) => void {
+  const asked = useRef<Given | null>(null);
+  const run = useEffectEvent(act);
+  useEffect(() => {
+    if (pending || !asked.current) return;
+    const given = asked.current;
+    asked.current = null;
+    run(...given);
+  }, [pending]);
+  return (...given) => {
+    if (pending) asked.current = given;
+    else act(...given);
+  };
 }
