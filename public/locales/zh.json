@@ -136,7 +136,7 @@
   "By default nothing you type is saved: closing or reloading the tab clears it. If you switch on “Remember input”, the inputs and options of each tool are kept in your browser's local storage so they are still there next time. Secrets, tokens and generated IDs are never saved. Switching it off again deletes everything that was stored.": "默认情况下，关闭或重新加载标签页就会清空输入。开启“记住输入”后，各工具的输入和选项会保存在浏览器的本地存储中，方便下次使用。机密信息、令牌和生成的 ID 绝不会保存。关闭此选项会删除所有已保存的内容。",
   "Byte order mark": "字节顺序标记",
   "Byte order mark / zero-width no-break space": "字节顺序标记 / 零宽不换行空格",
-  "ByteKit does not use cookies. Your light or dark theme preference is saved in your browser's local storage.": "ByteKit 不使用 Cookie。浅色或深色主题偏好保存在浏览器的本地存储中。",
+  "Your light or dark theme preference is saved in your browser's local storage.": "浅色或深色主题偏好保存在浏览器的本地存储中。",
   "ByteKit has no backend: it cannot see, store or share anything you enter.": "ByteKit 没有后端，无法查看、存储或共享你输入的任何内容。",
   "ByteKit never receives what you type, paste or open. Every tool is JavaScript that runs inside your own browser tab. There is no backend, no database and no user account, so there is nowhere for your data to go.": "ByteKit 绝不会收到你输入、粘贴或打开的内容。每款工具都是在浏览器标签页中运行的 JavaScript 代码。这里没有后端、数据库或用户账号，数据无处可传。",
   "ByteKit runs every tool entirely in your browser. No uploads, no accounts, no database, no analytics and no tracking.": "ByteKit 的所有工具都在浏览器内运行，无需上传文件、注册账号或使用数据库，也不会分析或跟踪你的活动。",

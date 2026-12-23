@@ -14,14 +14,15 @@ export function SiteHeader() {
     <header className="sticky top-0 z-40 border-b border-border/60 bg-background/85 backdrop-blur-md">
       <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6">
         <Logo />
-        <nav className="hidden items-center gap-1 md:flex" aria-label="Main">
+        {/* On a tablet the design button needs room. Outside English the search field gives it, so that the links stay on one line. */}
+        <nav className="hidden items-center gap-1 md:flex md:max-lg:[html:not([lang=en])_&]:shrink-0" aria-label="Main">
           {navLinks.map((l) => (
             <Link key={l.href} href={l.href} className="rounded-md px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground">
               {l.label}
             </Link>
           ))}
         </nav>
-        <div className="ml-auto flex items-center gap-1.5">
+        <div className="ml-auto flex items-center gap-1.5 md:max-lg:[html:not([lang=en])_&]:min-w-0">
           <CommandPalette />
           <LanguageMenu />
           <ThemeToggle />

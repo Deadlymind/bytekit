@@ -4,6 +4,10 @@
 
 A free set of everyday developer utilities (encode, decode, hash, convert) that runs entirely in the browser. There is no backend, database, authentication, analytics or paid API: whatever you type, paste or open is processed on your device and never leaves it.
 
+## Two designs
+
+Two designs of this app live at the same address: the classic one, which visitors see first, and the new one. The button in the header changes between them, and a cookie remembers the choice. This branch holds the classic design; the new one is in the branch [`new-design`](https://github.com/Deadlymind/bytekit/tree/new-design). `.github/workflows/publish.yml` builds both and publishes them together, and `src/design/` explains how the change works.
+
 ## Features
 
 Twenty tools, each on its own statically exported page with its own URL, title and description, plus a searchable index and a command palette (`Ctrl+K`, `⌘K` or `/`).

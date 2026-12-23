@@ -136,7 +136,7 @@
   "By default nothing you type is saved: closing or reloading the tab clears it. If you switch on “Remember input”, the inputs and options of each tool are kept in your browser's local storage so they are still there next time. Secrets, tokens and generated IDs are never saved. Switching it off again deletes everything that was stored.": "通常はタブを閉じるか再読み込みすると入力内容が消えます。「入力内容を記憶」をオンにすると各ツールの入力と設定が次回のためにブラウザのローカルストレージに保存されます。シークレット、トークン、生成した ID は保存されません。オフにすると保存内容はすべて削除されます。",
   "Byte order mark": "バイトオーダーマーク",
   "Byte order mark / zero-width no-break space": "バイト順マーク／ゼロ幅ノーブレークスペース",
-  "ByteKit does not use cookies. Your light or dark theme preference is saved in your browser's local storage.": "ByteKit は Cookie を使用しません。ライトまたはダークテーマの選択はブラウザのローカルストレージに保存されます。",
+  "Your light or dark theme preference is saved in your browser's local storage.": "ライトまたはダークテーマの選択はブラウザのローカルストレージに保存されます。",
   "ByteKit has no backend: it cannot see, store or share anything you enter.": "ByteKit にはバックエンドがないため、入力内容を閲覧、保存、共有できません。",
   "ByteKit never receives what you type, paste or open. Every tool is JavaScript that runs inside your own browser tab. There is no backend, no database and no user account, so there is nowhere for your data to go.": "入力、貼り付け、開いた内容を ByteKit が受け取ることはありません。各ツールはブラウザのタブ内で動作する JavaScript です。バックエンド、データベース、ユーザーアカウントがなく、データの送信先もありません。",
   "ByteKit runs every tool entirely in your browser. No uploads, no accounts, no database, no analytics and no tracking.": "ByteKit のすべてのツールはブラウザ内で動作します。ファイルのアップロードはなく、アカウントやデータベースも不要です。利用状況の分析や追跡も行いません。",

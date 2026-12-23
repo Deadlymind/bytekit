@@ -127,12 +127,14 @@ export function CommandPalette({ className }: { className?: string }) {
           aria-label="Search tools"
           className={cn(
             "flex size-8 items-center justify-center gap-2 rounded-lg text-sm text-muted-foreground transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none md:h-8 md:w-56 md:justify-start md:border md:bg-background md:px-2.5 md:hover:border-foreground/30 md:hover:bg-background",
+            // Outside English this field gives room to the links on a tablet: see site-header.tsx.
+            "md:max-lg:[html:not([lang=en])_&]:min-w-8 md:max-lg:[html:not([lang=en])_&]:px-[7px]",
             className,
           )}
         >
           <Search className="size-4 shrink-0" aria-hidden="true" />
-          <span className="hidden flex-1 text-left md:inline">Search tools…</span>
-          <kbd className="hidden rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-medium md:inline">Ctrl K</kbd>
+          <span className="hidden flex-1 text-left md:inline md:max-lg:[html:not([lang=en])_&]:truncate">Search tools…</span>
+          <kbd className="hidden rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-medium md:inline md:max-lg:[html:not([lang=en])_&]:hidden">Ctrl K</kbd>
         </button>
       </DialogTrigger>
       <DialogContent showCloseButton={false} className="top-[12%] max-w-[calc(100%-2rem)] translate-y-0 gap-0 overflow-hidden p-0 sm:max-w-xl">

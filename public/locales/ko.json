@@ -136,7 +136,7 @@
   "By default nothing you type is saved: closing or reloading the tab clears it. If you switch on “Remember input”, the inputs and options of each tool are kept in your browser's local storage so they are still there next time. Secrets, tokens and generated IDs are never saved. Switching it off again deletes everything that was stored.": "기본적으로 탭을 닫거나 새로고침하면 입력 내용이 지워집니다. ‘입력 내용 기억’을 켜면 각 도구의 입력과 옵션을 다음 방문까지 브라우저 로컬 저장소에 보관합니다. 시크릿, 토큰, 생성된 ID는 저장하지 않습니다. 끄면 저장된 내용이 모두 삭제됩니다.",
   "Byte order mark": "바이트 순서 표시",
   "Byte order mark / zero-width no-break space": "바이트 순서 표시 / 너비가 0인 줄 바꿈 방지 공백",
-  "ByteKit does not use cookies. Your light or dark theme preference is saved in your browser's local storage.": "ByteKit은 쿠키를 사용하지 않습니다. 밝은 테마 또는 어두운 테마 선택은 브라우저의 로컬 저장소에 보관됩니다.",
+  "Your light or dark theme preference is saved in your browser's local storage.": "밝은 테마 또는 어두운 테마 선택은 브라우저의 로컬 저장소에 보관됩니다.",
   "ByteKit has no backend: it cannot see, store or share anything you enter.": "ByteKit에는 백엔드가 없어 입력 내용을 확인하거나 저장하거나 공유할 수 없습니다.",
   "ByteKit never receives what you type, paste or open. Every tool is JavaScript that runs inside your own browser tab. There is no backend, no database and no user account, so there is nowhere for your data to go.": "입력하거나 붙여넣거나 연 내용은 ByteKit에 전달되지 않습니다. 각 도구는 브라우저 탭 안에서 실행되는 JavaScript입니다. 백엔드, 데이터베이스, 사용자 계정이 없어 데이터를 보낼 곳이 없습니다.",
   "ByteKit runs every tool entirely in your browser. No uploads, no accounts, no database, no analytics and no tracking.": "ByteKit의 모든 도구는 브라우저에서만 실행됩니다. 업로드, 계정, 데이터베이스가 필요 없고 이용 내역을 분석하거나 추적하지 않습니다.",

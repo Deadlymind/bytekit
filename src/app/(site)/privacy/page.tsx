@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ShieldCheck } from "lucide-react";
+import { DesignNote } from "@/design/DesignSwitch";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
@@ -38,7 +39,7 @@ const sections: { title: string; body: string[] }[] = [
   {
     title: "Cookies and local storage",
     body: [
-      "ByteKit does not use cookies. Your light or dark theme preference is saved in your browser's local storage.",
+      "Your light or dark theme preference is saved in your browser's local storage.",
       "Tool inputs are not saved by default. If you switch on “Remember input”, the inputs and options of the tools you use are stored in local storage on your device so they survive a reload. Switching it off deletes them, and you can also clear them at any time from your browser settings.",
     ],
   },
@@ -84,6 +85,7 @@ export default function PrivacyPage() {
               {s.body.map((paragraph) => (
                 <p key={paragraph}>{paragraph}</p>
               ))}
+              {s.title === "Cookies and local storage" ? <DesignNote /> : null}
             </div>
           </section>
         ))}
