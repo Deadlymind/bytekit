@@ -1,7 +1,10 @@
 // Numbers the way people write them: 1,024.5 and 1.024,5 and 1 024.
+import { type Exact, exact } from "./exact";
 
 export type ReadNumber = {
   value: number;
+  /** The same to the last digit. */
+  exact: Exact;
   /** Set when the mark could mean two things: how it was read, and the other reading. */
   doubt: { read: string; other: string } | null;
 };
@@ -23,8 +26,9 @@ export function readNumber(input: string): ReadNumber | null {
     digits = digits.replace(/['’\s]/g, "");
   }
   const result = (plain: string, doubt: ReadNumber["doubt"] = null): ReadNumber | null => {
-    const value = Number(`${parts[1] && parts[1] !== "+" ? "-" : ""}${plain}${parts[3] ?? ""}`);
-    return Number.isFinite(value) && /\d/.test(plain) ? { value, doubt } : null;
+    const text = `${parts[1] && parts[1] !== "+" ? "-" : ""}${plain}${parts[3] ?? ""}`;
+    const value = Number(text);
+    return Number.isFinite(value) && /\d/.test(plain) ? { value, exact: exact(text), doubt } : null;
   };
   const [dots, commas] = [".", ","].map((mark) => digits.split(mark).length - 1);
   if (dots && commas) {

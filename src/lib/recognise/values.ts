@@ -3,13 +3,14 @@ import { COMMON_MODES, parseMode, toOctal, toSymbolic } from "../bytekit/chmod";
 import { colorNames, nameOfColor, parseColor, summarizeColor } from "../bytekit/color";
 import { parseCron } from "../bytekit/cron";
 import { algorithmsForHash, normalizeExpectedHash } from "../bytekit/hash";
+import { moved, plain } from "../bytekit/exact";
 import { findStatus } from "../bytekit/http-status";
 import { inspectId } from "../bytekit/ids";
 import { mimeForExtension, mimeForType } from "../bytekit/mime";
 import { say, sayMany } from "../bytekit/say";
 import { describeBlock, readBlock } from "../bytekit/subnet";
-import { parseTime } from "../bytekit/time";
-import { compactDuration, isoDuration, parseDuration, parseSize } from "../bytekit/units";
+import { isoOf, parseTime } from "../bytekit/time";
+import { compactDuration, inBytes, isoDuration, parseDuration, parseSize } from "../bytekit/units";
 import { parseUrl } from "../bytekit/url";
 import { splitPairs } from "../bytekit/query-json";
 import { attempt, cut, type Detector, type Row } from "./guess";
@@ -46,18 +47,20 @@ export const time: Detector = ({ text }) => {
     if (!found || found.ms < Date.UTC(1990, 0)) return null;
     const near = found.ms > Date.UTC(2001, 0) && found.ms < Date.UTC(2040, 0);
     const unit = { s: say("{digits} digits: seconds since 1970.", { digits }), ms: say("{digits} digits: milliseconds since 1970.", { digits }), us: say("{digits} digits: microseconds since 1970.", { digits }), ns: say("{digits} digits: nanoseconds since 1970.", { digits }) };
-    return { slug: "timestamp", sure: digits === 9 ? 45 : near ? 90 : 52, why: unit[found.unit ?? "s"], main: { time: found.ms }, rows: [{ label: "ISO 8601", value: new Date(found.ms).toISOString() }], state: { input: text, unit: "auto" } };
+    return { slug: "timestamp", sure: digits === 9 ? 45 : near ? 90 : 52, why: unit[found.unit ?? "s"], main: { time: found.ms }, rows: [{ label: "ISO 8601", value: isoOf(found) }], state: { input: text, unit: "auto" } };
   }
-  const iso = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?\s*(?:Z|[+-]\d{2}:?\d{2}|UTC|GMT)?)?$/i.test(text);
+  const iso = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?\s*(?:Z|[+-]\d{2}:?\d{2}(?: [A-Z]{2,5})?|UTC|GMT)?)?$/i.test(text);
+  const logged = /^\[?\d{2}\/[a-z]{3}\/\d{4}(?::\d{2}){3}\s*[+-]\d{4}\]?$/i.test(text);
   const spoken = /^(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+)?(?:\d{1,2}[\s-](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s-]\d{4}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2},?\s+\d{4})\b[\d:\s.apmgutcz+-]*$/i.test(text);
-  if (!iso && !spoken) return null;
-  const zoned = /(?:Z|[+-]\d{2}:?\d{2}|UTC|GMT)$/i.test(text);
+  const dotted = /^\d{1,2}\.\d{1,2}\.\d{4}(?:,?\s+\d{1,2}(?::\d{2}){1,2})?$/.test(text);
+  if (!iso && !spoken && !logged && !dotted) return null;
+  const zoned = logged || /(?:Z|[+-]\d{2}:?\d{2}(?: [A-Z]{2,5})?|UTC|GMT)$/i.test(text);
   const found = attempt(() => parseTime(text, "auto", true));
   if (!found) return null;
   return {
     slug: "timestamp",
     sure: iso ? 95 : 90,
-    why: iso ? say("A date in the order year, month, day.") : say("A date with the month in letters."),
+    why: iso ? say("A date in the order year, month, day.") : dotted ? say("A date in the order day, month, year.") : say("A date with the month in letters."),
     main: { time: found.ms },
     rows: [{ label: "Unix seconds", value: String(Math.floor(found.ms / 1000)) }, ...(zoned || text.length <= 10 ? [] : [{ label: "Time zone", value: say("None given, so read as UTC") }])],
     state: { input: text, unit: "auto", assumeUtc: !zoned },
@@ -238,12 +241,12 @@ export const size: Detector = ({ text }) => {
   if (!shape || !/^(?:[kmgtp]i?)?(?:b|bits?|bytes?)(?:ps|\/s)?$/i.test(shape[1])) return null;
   const found = attempt(() => parseSize(text));
   if (!found) return null;
-  const bytes = found.bits / 8;
+  const bytes = plain(inBytes(found.exact));
   return {
     slug: "data-size",
     sure: shape[1].length > 1 ? 93 : 57,
     why: say("A number with a unit for amounts of data."),
-    main: sayMany(Number(bytes.toPrecision(15)), "{count} byte", "{count} bytes"),
+    main: Number(bytes) > Number.MAX_SAFE_INTEGER ? say("{count} bytes", { count: { number: bytes } }) : sayMany(Number(bytes), "{count} byte", "{count} bytes"),
     rows: [{ label: "Decimal", value: { bits: found.bits, steps: "si" } }, { label: "Binary", value: { bits: found.bits, steps: "iec" } }],
     state: { input: text },
   };
@@ -258,12 +261,13 @@ export const duration: Detector = ({ text }) => {
   const found = attempt(() => parseDuration(text));
   if (found === null) return null;
   const single = /^\d[\d.,]*\s*[a-zµμ]$/i.test(text);
+  const seconds = plain(moved(found, -9));
   return {
     slug: "duration",
     sure: iso ? 94 : clock ? 76 : short ? 40 : single ? 66 : 92,
     why: iso ? say("A length of time as ISO 8601 writes it.") : clock || short ? say("Numbers with colons: hours, minutes and seconds.") : say("Numbers with units of time."),
-    main: { seconds: found / 1e9 },
-    rows: [{ label: "Seconds", value: { number: found / 1e9 } }, { label: "ISO 8601", value: iso ? compactDuration(found) : isoDuration(found) }],
+    main: { seconds },
+    rows: [{ label: "Seconds", value: { number: seconds } }, { label: "ISO 8601", value: iso ? compactDuration(found) : isoDuration(found) }],
     state: { input: text },
   };
 };

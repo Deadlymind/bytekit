@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readNumber } from "./number";
+import { toNumber } from "./exact";
 import { parseDuration, parseSize } from "./units";
 
 describe("reading numbers", () => {
@@ -27,8 +28,8 @@ describe("reading numbers", () => {
   });
 
   it("says when it could mean something else", () => {
-    expect(readNumber("1,024")).toEqual({ value: 1024, doubt: { read: "1024", other: "1.024" } });
-    expect(readNumber("1.024")).toEqual({ value: 1.024, doubt: { read: "1.024", other: "1024" } });
+    expect(readNumber("1,024")).toMatchObject({ value: 1024, doubt: { read: "1024", other: "1.024" } });
+    expect(readNumber("1.024")).toMatchObject({ value: 1.024, doubt: { read: "1.024", other: "1024" } });
   });
 
   it.each(["", "a", "1,2,3", "1.2.3", "1,234.567.8", "1 02", "--1", ".", ",", "1e", "0,123,456"])("refuses “%s”", (text) => {
@@ -47,12 +48,13 @@ describe("sizes and durations with commas", () => {
   });
 
   it("reads a comma in a duration", () => {
-    expect(parseDuration("1,5 h")).toBe(5400e9);
-    expect(parseDuration("1 day, 2,5 hours")).toBe((24 + 2.5) * 3600e9);
-    expect(parseDuration("1.024,5 ms")).toBe(1024.5e6);
-    expect(parseDuration("1,500")).toBe(1500e9);
-    expect(parseDuration("PT0,5S")).toBe(5e8);
-    expect(parseDuration("00:00:01,250")).toBe(1.25e9);
+    const ns = (text: string) => toNumber(parseDuration(text));
+    expect(ns("1,5 h")).toBe(5400e9);
+    expect(ns("1 day, 2,5 hours")).toBe((24 + 2.5) * 3600e9);
+    expect(ns("1.024,5 ms")).toBe(1024.5e6);
+    expect(ns("1,500")).toBe(1500e9);
+    expect(ns("PT0,5S")).toBe(5e8);
+    expect(ns("00:00:01,250")).toBe(1.25e9);
     expect(() => parseDuration("3 constructor")).toThrow("not a time unit");
   });
 });

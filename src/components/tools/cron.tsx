@@ -67,13 +67,13 @@ export default function Cron() {
       </Pane>
       {cron && schedule ? (
         <>
-          <Pane label="Field by field" meta={cron.hasSeconds ? t("6 fields, starting with seconds") : t("5 fields")}>
+          <Pane label="Field by field" meta={cron.hasSeconds ? t("6 fields, starting with seconds") : undefined}>
             <div className={s.scroll}>
               <table className={s.table}>
                 <tbody>
                   {schedule.fields.map(({ label, source, meaning }) => (
                     <tr key={label}>
-                      <th scope="row">{t(label)}</th>
+                      <th scope="row">{label}</th>
                       <td className={`print ${own.source}`} translate="no" dir="ltr">
                         {source}
                       </td>

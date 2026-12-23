@@ -1,6 +1,7 @@
 import { locale, plural } from "@/i18n";
 import { formatByteCount } from "./bytes";
-import { humanDuration, splitDuration } from "./units";
+import { type Exact, localText, toNumber } from "./exact";
+import { splitDuration } from "./units";
 
 /** Display units only. Canonical byte and timestamp formats stay in the codecs. */
 export function byteCount(n: number) {
@@ -24,25 +25,26 @@ export function characters(of: string | number) {
   return plural(typeof of === "string" ? countCharacters(of) : of, "{count} character", "{count} characters");
 }
 
-export function unit(value: number, name: string, lang: string) {
+export function unit(value: number | bigint, name: string, lang: string) {
   return new Intl.NumberFormat(lang, { style: "unit", unit: name, unitDisplay: "long", maximumFractionDigits: 9 }).format(value);
 }
 
-export function durationWords(ns: number, lang: string) {
-  if (lang === "en") return humanDuration(ns);
-  const p = splitDuration(ns);
-  const parts: string[] = [];
-  if (p.days) parts.push(unit(p.days, "day", lang));
-  if (p.hours) parts.push(unit(p.hours, "hour", lang));
-  if (p.minutes) parts.push(unit(p.minutes, "minute", lang));
-  if (!parts.length && !p.seconds && p.nanos) {
-    if (p.nanos >= 1e6) parts.push(unit(p.nanos / 1e6, "millisecond", lang));
-    else if (p.nanos >= 1e3) {
-      const amount = p.nanos / 1e3;
-      parts.push(amount.toLocaleString(lang) + " " + plural(amount, "microsecond", "microseconds"));
-    } else parts.push(p.nanos.toLocaleString(lang) + " " + plural(p.nanos, "nanosecond", "nanoseconds"));
-  } else if (p.seconds || p.nanos || !parts.length) {
-    parts.push(unit(p.seconds + p.nanos / 1e9, "second", lang));
-  }
-  return (p.negative ? "−" : "") + new Intl.ListFormat(lang, { type: "unit" }).format(parts);
+/** English is put together by hand, as the page is written before it reaches a browser and both have to agree. */
+function amountOf(amount: Exact, word: string, lang: string): string {
+  const text = localText(amount, lang);
+  if (lang === "en") return `${text} ${word}${text === "1" ? "" : "s"}`;
+  // Browsers know these two only since a short time.
+  if (word === "microsecond") return `${text} ${plural(toNumber(amount), "microsecond", "microseconds")}`;
+  if (word === "nanosecond") return `${text} ${plural(toNumber(amount), "nanosecond", "nanoseconds")}`;
+  return unit(amount.places ? toNumber(amount) : amount.digits, word, lang);
+}
+
+/** A length of time in words: "1 day, 2 hours, 30 minutes". */
+export function durationWords(length: Exact, lang: string): string {
+  const { negative, days, hours, minutes, seconds, small } = splitDuration(length);
+  const whole = { day: days, hour: hours, minute: minutes };
+  const parts = small ? [amountOf(small.amount, small.word, lang)] : Object.entries(whole).flatMap(([word, digits]) => (digits ? [amountOf({ digits, places: 0 }, word, lang)] : []));
+  if (!small && (seconds.digits || !parts.length)) parts.push(amountOf(seconds, "second", lang));
+  if (lang === "en") return `${negative ? "minus " : ""}${parts.join(", ")}`;
+  return (negative ? "−" : "") + new Intl.ListFormat(lang, { type: "unit" }).format(parts);
 }

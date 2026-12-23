@@ -112,7 +112,8 @@ export interface ClaimExplanation {
   value: string;
   /** The value itself. */
   raw: unknown;
-  detail: string;
+  /** Why a time claim cannot be read as one. */
+  problem?: string;
   status: ClaimStatus;
   /** Milliseconds since the epoch, for time claims. */
   time?: number;
@@ -147,31 +148,6 @@ const REGISTERED: Record<string, string> = {
 
 const TIME_CLAIMS = new Set(["exp", "nbf", "iat", "auth_time", "updated_at"]);
 
-export function formatDuration(ms: number): string {
-  const abs = Math.abs(ms);
-  const units: [number, string][] = [
-    [365.25 * 86_400_000, "year"],
-    [30.44 * 86_400_000, "month"],
-    [86_400_000, "day"],
-    [3_600_000, "hour"],
-    [60_000, "minute"],
-    [1000, "second"],
-  ];
-  for (const [size, label] of units) {
-    if (abs >= size) {
-      const n = Math.floor(abs / size);
-      return `${n} ${label}${n === 1 ? "" : "s"}`;
-    }
-  }
-  return "less than a second";
-}
-
-function relative(ms: number, now: number): string {
-  const diff = ms - now;
-  if (Math.abs(diff) < 1000) return "right now";
-  return diff > 0 ? `in ${formatDuration(diff)}` : `${formatDuration(diff)} ago`;
-}
-
 const showValue = (node: JsonNode): string => (node.type === "text" ? textOf(node.raw) : writeJson(node, { indent: "none", sort: false, plain: true }));
 
 /** Explains each payload claim. Time claims are read as seconds since the Unix epoch (NumericDate). */
@@ -183,69 +159,46 @@ export function explainClaims(payload: JsonNode, now: number = Date.now()): Clai
     const name = Object.hasOwn(REGISTERED, claim) ? REGISTERED[claim] : "Custom claim";
     if (TIME_CLAIMS.has(claim)) {
       if (typeof raw !== "number" || !Number.isFinite(raw)) {
-        return { claim, name, value, raw, detail: "Should be a number of seconds since 1970-01-01 UTC.", status: "warn" as const };
+        return { claim, name, value, raw, problem: "Should be a number of seconds since 1970-01-01 UTC.", status: "warn" as const };
       }
       // A value this large is almost certainly milliseconds, which the standard does not allow.
       const looksLikeMs = Math.abs(raw) > 1e11;
       const time = looksLikeMs ? raw : raw * 1000;
-      const date = new Date(time);
-      if (Number.isNaN(date.getTime())) {
-        return { claim, name, value, raw, detail: "Out of range for a date.", status: "warn" as const };
+      if (Number.isNaN(new Date(time).getTime())) {
+        return { claim, name, value, raw, problem: "Out of range for a date.", status: "warn" as const };
       }
-      const when = relative(time, now);
-      let detail = `${date.toISOString()} (${when})`;
       let status: ClaimStatus = "info";
-      if (claim === "exp") {
-        if (time <= now) {
-          detail = `${date.toISOString()}: expired ${formatDuration(now - time)} ago`;
-          status = "bad";
-        } else {
-          detail = `${date.toISOString()}: valid for another ${formatDuration(time - now)}`;
-          status = "ok";
-        }
-      } else if (claim === "nbf") {
-        if (time > now) {
-          detail = `${date.toISOString()}: not valid yet, starts ${when}`;
-          status = "bad";
-        } else {
-          status = "ok";
-        }
-      } else if (claim === "iat" && time > now + 60_000) {
-        detail = `${date.toISOString()}: issued in the future (${when}), check the clocks`;
-        status = "warn";
-      }
-      if (looksLikeMs) {
-        detail += ". This looks like milliseconds; the standard uses seconds.";
-        status = status === "bad" ? "bad" : "warn";
-      }
-      return { claim, name, value, raw, detail, status, time };
+      if (claim === "exp") status = time <= now ? "bad" : "ok";
+      else if (claim === "nbf") status = time > now ? "bad" : "ok";
+      else if (claim === "iat" && time > now + 60_000) status = "warn";
+      if (looksLikeMs && status !== "bad") status = "warn";
+      return { claim, name, value, raw, status, time };
     }
-    let detail = "";
-    if (claim === "aud" && Array.isArray(raw)) detail = `${raw.length} audiences`;
-    if (claim === "scope" && typeof raw === "string") detail = `${raw.split(/\s+/).filter(Boolean).length} scopes`;
-    return { claim, name, value, raw, detail, status: "info" as const };
+    return { claim, name, value, raw, status: "info" as const };
   });
 }
 
 export interface TokenValidity {
   state: "valid" | "expired" | "not-yet-valid" | "no-expiry";
-  message: string;
+  /** Said when there is no date to say it with. */
+  why?: string;
 }
 
 export function tokenValidity(payload: Record<string, unknown>, now: number = Date.now()): TokenValidity {
   // Same reading as explainClaims: a value this large is milliseconds, not seconds.
-  const toMs = (v: unknown) => (typeof v === "number" && Number.isFinite(v) ? (Math.abs(v) > 1e11 ? v : v * 1000) : null);
+  const toMs = (v: unknown) => {
+    const ms = typeof v !== "number" ? Number.NaN : Math.abs(v) > 1e11 ? v : v * 1000;
+    return Number.isNaN(new Date(ms).getTime()) ? null : ms;
+  };
   const exp = toMs(payload.exp);
   const nbf = toMs(payload.nbf);
-  if (nbf !== null && nbf > now) return { state: "not-yet-valid", message: `Not valid yet: starts in ${formatDuration(nbf - now)}.` };
-  if (exp !== null && exp <= now) return { state: "expired", message: `Expired ${formatDuration(now - exp)} ago.` };
+  if (nbf !== null && nbf > now) return { state: "not-yet-valid" };
+  if (exp !== null && exp <= now) return { state: "expired" };
   if (exp === null) {
-    return {
-      state: "no-expiry",
-      message: payload.exp === undefined ? "No exp claim: this token never expires on its own." : "The exp claim is not a number, so the expiry cannot be checked.",
-    };
+    if (payload.exp === undefined) return { state: "no-expiry", why: "No exp claim: this token never expires on its own." };
+    return { state: "no-expiry", why: typeof payload.exp === "number" ? "Out of range for a date." : "The exp claim is not a number, so the expiry cannot be checked." };
   }
-  return { state: "valid", message: `Not expired: ${formatDuration(exp - now)} left.` };
+  return { state: "valid" };
 }
 
 export const HMAC_ALGORITHMS: Record<string, "SHA-256" | "SHA-384" | "SHA-512"> = {

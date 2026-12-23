@@ -1,3 +1,4 @@
+import { type Exact, exact, localText, moved, over, plain, plus, times, toNumber, ZERO } from "./exact";
 import { DURATION_UNITS, type DurationUnit, SIZE_UNITS, type SizeUnit } from "./lists";
 import { InputError } from "./input-error";
 import { type ReadNumber, readNumber } from "./number";
@@ -36,16 +37,20 @@ export function resolveSizeUnit(text: string): SizeUnit | null {
 
 export class UnitParseError extends InputError {}
 
-/** Parses "1.5 GiB", "512MB", "100 Mbit" or a bare number (using `defaultUnit`). Returns the size in bits. */
-export function parseSize(input: string, defaultUnit = "B"): { bits: number; unit: SizeUnit; value: number; doubt: ReadNumber["doubt"] } {
+/** Parses "1.5 GiB", "512MB", "100 Mbit" or a bare number (using `defaultUnit`). Returns the size in bits, `exact` to the last digit. */
+export function parseSize(input: string, defaultUnit = "B"): { bits: number; exact: Exact; unit: SizeUnit; value: number; doubt: ReadNumber["doubt"] } {
   const match = /^(.*?\d[.,]?(?:e[+-]?\d+)?)\s*(\p{L}[\p{L}/]*)?$/iu.exec(input.trim());
   const number = match ? readNumber(match[1]) : null;
   if (!match || !number) throw new UnitParseError("Enter a number, optionally followed by a unit such as MB or GiB.");
   if (number.value < 0) throw new UnitParseError("Enter a number that is zero or more.");
   const unit = match[2] ? resolveSizeUnit(match[2]) : sizeUnit(defaultUnit);
   if (!unit) throw new UnitParseError("“{unit}” is not a unit this tool knows.", { unit: match[2] });
-  return { bits: number.value * unit.bits, unit, value: number.value, doubt: number.doubt };
+  const bits = times(number.exact, BigInt(unit.bits));
+  return { bits: toNumber(bits), exact: bits, unit, value: number.value, doubt: number.doubt };
 }
+
+/** An eighth is 0.125, so this one never has to round. */
+export const inBytes = ({ digits, places }: Exact): Exact => ({ digits: digits * 125n, places: places + 3 });
 
 /** Formats a number with up to `digits` significant digits and no trailing zeros, without scientific notation where practical. */
 export function formatNumber(value: number, digits = 6, lang = "en-US"): string {
@@ -59,11 +64,22 @@ export function formatNumber(value: number, digits = 6, lang = "en-US"): string 
   return value.toLocaleString(lang, { maximumSignificantDigits: whole ? 21 : Math.min(15, Math.max(digits, intDigits)) });
 }
 
-export function convertSize(bits: number): { unit: SizeUnit; value: number; text: string }[] {
-  return SIZE_UNITS.map((unit) => {
-    const value = bits / unit.bits;
-    return { unit, value, text: formatNumber(value) };
-  });
+/** A number out of a result with all its digits: those that are too long for a double come as a text. */
+export const numberText = (value: number | string, lang: string): string => (typeof value === "number" ? formatNumber(value, 15, lang) : localText(exact(value), lang));
+
+/** An amount in another unit: six digits, or more when a whole number has more. */
+function inUnit(amount: Exact, unit: number, lang: string): { text: string; copies: string } {
+  const near = Math.abs(toNumber(amount) / unit);
+  if (near >= 1e21 || near < 1e-9) {
+    const text = formatNumber(toNumber(amount) / unit, 6, lang);
+    return { text, copies: text };
+  }
+  const value = over(amount, BigInt(unit), Math.max(0, 5 - Math.floor(Math.log10(near))));
+  return { text: localText(value, lang), copies: plain(value) };
+}
+
+export function convertSize(bits: Exact, lang = "en-US"): { unit: SizeUnit; text: string; copies: string }[] {
+  return SIZE_UNITS.map((unit) => ({ unit, ...inUnit(bits, unit.bits, lang) }));
 }
 
 /** Picks the largest unit that keeps the number at 1 or more: "1.5 GB" (SI) or "1.4 GiB" (IEC). */
@@ -73,7 +89,8 @@ export function humanSize(bits: number, system: "si" | "iec", lang?: string): st
   const names = system === "si" ? ["B", "kB", "MB", "GB", "TB", "PB", "EB"] : ["B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"];
   let value = bytes;
   let i = 0;
-  while (value >= base && i < names.length - 1) {
+  // 999.999 kB is written with four digits as well, and then it is 1 MB.
+  while (i < names.length - 1 && Number((value / base).toPrecision(4)) >= 1) {
     value /= base;
     i++;
   }
@@ -106,33 +123,24 @@ export function durationUnit(id: string): DurationUnit {
 }
 
 /**
- * Parses a duration into nanoseconds. Accepts unit lists ("1d 2h 30m", "1.5 hours", "250ms"), clock
+ * Parses a duration into nanoseconds, to the last digit. Accepts unit lists ("1d 2h 30m", "1.5 hours", "250ms"), clock
  * notation ("1:30:00", "02:05.5"), ISO 8601 ("PT1H30M", "P2DT12H") and a bare number in `defaultUnit`.
  */
-export function parseDuration(input: string, defaultUnit = "s"): number {
+export function parseDuration(input: string, defaultUnit = "s"): Exact {
   const text = input.trim();
   if (text === "") throw new UnitParseError("Enter a duration.");
   const bare = readNumber(text);
-  if (bare) return bare.value * durationUnit(defaultUnit).ns;
+  if (bare) return inNanoseconds(bare.exact, defaultUnit);
 
-  const iso = /^([+-])?P(?:(\d+(?:\.\d+)?)Y)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)W)?(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:[.,]\d+)?)H)?(?:(\d+(?:[.,]\d+)?)M)?(?:(\d+(?:[.,]\d+)?)S)?)?$/i.exec(text);
-  if (iso && text.length > 1 && !/^[+-]?PT?$/i.test(text)) {
-    const n = (v: string | undefined) => (v ? Number(v.replace(",", ".")) : 0);
-    const total =
-      n(iso[2]) * durationUnit("y").ns + n(iso[3]) * durationUnit("mo").ns + n(iso[4]) * durationUnit("w").ns + n(iso[5]) * durationUnit("d").ns +
-      n(iso[6]) * 3600e9 + n(iso[7]) * 60e9 + n(iso[8]) * 1e9;
-    return iso[1] === "-" ? -total : total;
-  }
+  const iso = /^([+-])?P(?:(\d+(?:[.,]\d+)?)Y)?(?:(\d+(?:[.,]\d+)?)M)?(?:(\d+(?:[.,]\d+)?)W)?(?:(\d+(?:[.,]\d+)?)D)?(?:T(?:(\d+(?:[.,]\d+)?)H)?(?:(\d+(?:[.,]\d+)?)M)?(?:(\d+(?:[.,]\d+)?)S)?)?$/i.exec(text);
+  if (iso && text.length > 1 && !/^[+-]?PT?$/i.test(text)) return added(iso.slice(2), ["y", "mo", "w", "d", "h", "min", "s"], iso[1] === "-");
 
   const clock = /^(-)?(?:(\d+):)?(\d+):(\d+(?:[.,]\d+)?)$/.exec(text);
-  if (clock) {
-    const total = (Number(clock[2] ?? 0) * 3600 + Number(clock[3]) * 60 + Number(clock[4].replace(",", "."))) * 1e9;
-    return clock[1] ? -total : total;
-  }
+  if (clock) return added(clock.slice(2), ["h", "min", "s"], Boolean(clock[1]));
 
   const negative = text.startsWith("-");
   const pattern = /(\d[\d.,]*|\.\d+)\s*([\p{L}\p{M}]+)/gu;
-  let total = 0;
+  let total = ZERO;
   let count = 0;
   let match: RegExpExecArray | null;
   // Commas between the parts of a list, not the ones inside a number.
@@ -143,14 +151,25 @@ export function parseDuration(input: string, defaultUnit = "s"): number {
     if (!name) throw new UnitParseError("“{unit}” is not a time unit this tool knows.", { unit: raw });
     const number = readNumber(match[1]);
     if (!number) break;
-    total += number.value * durationUnit(DURATION_ALIASES[name]).ns;
+    total = plus(total, inNanoseconds(number.exact, DURATION_ALIASES[name]));
     count++;
   }
   if (count === 0 || body.replace(pattern, "").trim() !== "") {
     throw new UnitParseError("Could not read that duration. Try “1h 30m”, “90 minutes”, “1:30:00” or “PT1H30M”.");
   }
-  return negative ? -total : total;
+  return negative ? times(total, -1n) : total;
 }
+
+const inNanoseconds = (amount: Exact, unit: string): Exact => times(amount, BigInt(durationUnit(unit).ns));
+
+/** The parts of a clock time or of an ISO 8601 duration, each with its unit. */
+function added(amounts: (string | undefined)[], units: string[], negative: boolean): Exact {
+  const total = amounts.reduce((sum, amount, index) => (amount ? plus(sum, inNanoseconds(exact(amount.replace(",", ".")), units[index])) : sum), ZERO);
+  return negative ? times(total, -1n) : total;
+}
+
+/** Seconds that somebody else has counted, in nanoseconds. */
+export const ofSeconds = (seconds: number | string): Exact => moved(exact(String(seconds)), 9);
 
 /** The first number in a duration that can be read in two ways, as 1,500 can. */
 export function durationDoubt(input: string): ReadNumber["doubt"] {
@@ -166,104 +185,77 @@ export function durationDoubt(input: string): ReadNumber["doubt"] {
   return null;
 }
 
-export function convertDuration(ns: number): { unit: DurationUnit; value: number; text: string }[] {
-  return DURATION_UNITS.map((unit) => ({ unit, value: ns / unit.ns, text: formatNumber(ns / unit.ns) }));
+export function convertDuration(length: Exact, lang = "en-US"): { unit: DurationUnit; text: string; copies: string }[] {
+  return DURATION_UNITS.map((unit) => ({ unit, ...inUnit(length, unit.ns, lang) }));
 }
 
-interface DurationParts {
+const SMALL = [
+  { unit: "ms", word: "millisecond", places: 3 },
+  { unit: "µs", word: "microsecond", places: 6 },
+  { unit: "ns", word: "nanosecond", places: 9 },
+] as const;
+
+export type DurationParts = {
   negative: boolean;
-  days: number;
-  hours: number;
-  minutes: number;
-  seconds: number;
-  /** Fraction of a second, in nanoseconds. */
-  nanos: number;
-}
+  days: bigint;
+  hours: bigint;
+  minutes: bigint;
+  /** With what is left of a second behind the point. */
+  seconds: Exact;
+  /** Less than a second is counted in the largest unit that has a whole one of it. */
+  small: { unit: string; word: (typeof SMALL)[number]["word"]; amount: Exact } | null;
+};
 
-export function splitDuration(ns: number): DurationParts {
-  const negative = ns < 0;
-  let rest = Math.round(Math.abs(ns));
-  // Past 2^53 ns (about 104 days) a double no longer holds single nanoseconds; drop the noise digits.
-  if (rest > Number.MAX_SAFE_INTEGER) rest = Number(rest.toPrecision(15));
-  const days = Math.floor(rest / 86400e9);
-  rest -= days * 86400e9;
-  const hours = Math.floor(rest / 3600e9);
-  rest -= hours * 3600e9;
-  const minutes = Math.floor(rest / 60e9);
-  rest -= minutes * 60e9;
-  const seconds = Math.floor(rest / 1e9);
-  rest -= seconds * 1e9;
-  return { negative, days, hours, minutes, seconds, nanos: rest };
-}
-
-function fractionalSeconds(seconds: number, nanos: number): string {
-  if (nanos === 0) return String(seconds);
-  return `${seconds}.${String(nanos).padStart(9, "0").replace(/0+$/, "")}`;
-}
-
-/** "1 day, 2 hours, 30 minutes" */
-export function humanDuration(ns: number): string {
-  const p = splitDuration(ns);
-  const parts: string[] = [];
-  const add = (n: number, word: string) => {
-    if (n > 0) parts.push(`${n.toLocaleString("en-US")} ${word}${n === 1 ? "" : "s"}`);
+/** To the nanosecond. What is shorter than a second keeps nine digits, also behind a nanosecond. */
+export function splitDuration(length: Exact): DurationParts {
+  const negative = length.digits < 0n;
+  const all = negative ? times(length, -1n) : length;
+  const near = toNumber(all);
+  const { digits, places } = moved(over(all, 1n, near && near < 1e8 ? 8 - Math.floor(Math.log10(near)) : 0), -9);
+  const second = 10n ** BigInt(places);
+  const whole = digits / second;
+  const seconds = { digits: digits - (whole / 60n) * 60n * second, places };
+  const smaller = SMALL.map(({ unit, word, places: by }) => ({ unit, word, amount: moved(seconds, by) }));
+  return {
+    negative,
+    days: whole / 86_400n,
+    hours: (whole / 3600n) % 24n,
+    minutes: (whole / 60n) % 60n,
+    seconds,
+    small: digits && !whole ? (smaller.find(({ amount }) => toNumber(amount) >= 1) ?? smaller[2]) : null,
   };
-  add(p.days, "day");
-  add(p.hours, "hour");
-  add(p.minutes, "minute");
-  if (p.seconds > 0 || p.nanos > 0) {
-    if (p.days === 0 && p.hours === 0 && p.minutes === 0 && p.seconds === 0) {
-      if (p.nanos >= 1e6) parts.push(`${formatNumber(p.nanos / 1e6)} milliseconds`);
-      else if (p.nanos >= 1e3) parts.push(`${formatNumber(p.nanos / 1e3)} microseconds`);
-      else parts.push(`${p.nanos} nanoseconds`);
-    } else {
-      const s = fractionalSeconds(p.seconds, p.nanos);
-      parts.push(`${s} second${s === "1" ? "" : "s"}`);
-    }
-  }
-  if (parts.length === 0) return "0 seconds";
-  return `${p.negative ? "minus " : ""}${parts.join(", ")}`;
 }
 
 /** "1d 2h 30m" */
-export function compactDuration(ns: number): string {
-  const p = splitDuration(ns);
-  const parts: string[] = [];
-  if (p.days) parts.push(`${p.days}d`);
-  if (p.hours) parts.push(`${p.hours}h`);
-  if (p.minutes) parts.push(`${p.minutes}m`);
-  if (p.seconds || p.nanos) {
-    if (!p.days && !p.hours && !p.minutes && !p.seconds) {
-      if (p.nanos >= 1e6) parts.push(`${formatNumber(p.nanos / 1e6)}ms`);
-      else if (p.nanos >= 1e3) parts.push(`${formatNumber(p.nanos / 1e3)}µs`);
-      else parts.push(`${p.nanos}ns`);
-    } else {
-      parts.push(`${fractionalSeconds(p.seconds, p.nanos)}s`);
-    }
-  }
-  if (parts.length === 0) return "0s";
-  return `${p.negative ? "-" : ""}${parts.join(" ")}`;
+export function compactDuration(length: Exact): string {
+  const { negative, days, hours, minutes, seconds, small } = splitDuration(length);
+  const parts = small ? [`${plain(small.amount)}${small.unit}`] : [days && `${days}d`, hours && `${hours}h`, minutes && `${minutes}m`, seconds.digits && `${plain(seconds)}s`].filter(Boolean);
+  return `${negative ? "-" : ""}${parts.join(" ") || "0s"}`;
+}
+
+/** What Go writes for a time.Duration and also reads: "26h30m0s", no days and no spaces. Null for what does not fit into its 64 bits. */
+export function goDuration(length: Exact): string | null {
+  const { negative, days, hours, minutes, seconds, small } = splitDuration(length);
+  const nanoseconds = small ? moved(seconds, 9) : over(length, 1n, 0);
+  if (plain(nanoseconds).includes(".") || BigInt.asIntN(64, nanoseconds.digits) !== nanoseconds.digits) return null;
+  const sign = negative ? "-" : "";
+  if (small) return `${sign}${plain(small.amount)}${small.unit}`;
+  const inHours = days * 24n + hours;
+  // An empty place is written as soon as there is something in front of it: 26h0m0s.
+  return `${sign}${inHours ? `${inHours}h` : ""}${inHours || minutes ? `${minutes}m` : ""}${plain(seconds)}s`;
 }
 
 /** ISO 8601 duration using days and smaller, for example `P1DT2H30M`. */
-export function isoDuration(ns: number): string {
-  const p = splitDuration(ns);
-  let out = "P";
-  if (p.days) out += `${p.days}D`;
-  let time = "";
-  if (p.hours) time += `${p.hours}H`;
-  if (p.minutes) time += `${p.minutes}M`;
-  if (p.seconds || p.nanos) time += `${fractionalSeconds(p.seconds, p.nanos)}S`;
-  if (time) out += `T${time}`;
-  if (out === "P") out = "PT0S";
-  return `${p.negative ? "-" : ""}${out}`;
+export function isoDuration(length: Exact): string {
+  const { negative, days, hours, minutes, seconds } = splitDuration(length);
+  const time = `${hours ? `${hours}H` : ""}${minutes ? `${minutes}M` : ""}${seconds.digits ? `${plain(seconds)}S` : ""}`;
+  return `${negative ? "-" : ""}P${days ? `${days}D` : ""}${time ? `T${time}` : days ? "" : "T0S"}`;
 }
 
 /** `HH:MM:SS` with hours running past 24, for example `26:30:00`. */
-export function clockDuration(ns: number): string {
-  const p = splitDuration(ns);
-  const hours = p.days * 24 + p.hours;
-  const two = (n: number) => String(n).padStart(2, "0");
-  const fraction = p.nanos ? `.${String(p.nanos).padStart(9, "0").replace(/0+$/, "")}` : "";
-  return `${p.negative ? "-" : ""}${two(hours)}:${two(p.minutes)}:${two(p.seconds)}${fraction}`;
+export function clockDuration(length: Exact): string {
+  const { negative, days, hours, minutes, seconds } = splitDuration(length);
+  const [whole, part] = plain(seconds).split(".");
+  const two = (value: bigint | string) => String(value).padStart(2, "0");
+  return `${negative ? "-" : ""}${two(days * 24n + hours)}:${two(minutes)}:${two(whole)}${part ? `.${part}` : ""}`;
 }

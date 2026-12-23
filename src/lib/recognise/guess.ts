@@ -4,7 +4,7 @@ import type { Slug } from "../tools";
 // What the machine says about a text: which card fits, why, and what the card answers.
 
 /** Something to print on a card. Plain text is data and stays as it is, the rest is put into words when it is shown. */
-export type Shown = string | Say | { time: number } | { cron: string } | { seconds: number } | { number: number } | { bits: number; steps: "si" | "iec" };
+export type Shown = string | Say | { time: number } | { cron: string } | { seconds: number | string } | { number: number | string } | { bits: number; steps: "si" | "iec" };
 export type Row = { label: string; value: Shown };
 
 type GuessFor<S extends Slug> = {

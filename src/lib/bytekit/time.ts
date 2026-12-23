@@ -1,11 +1,14 @@
+import { moved, parted, plain } from "./exact";
 import { InputError } from "./input-error";
+import { readNumber } from "./number";
 /** Unix timestamps, ISO 8601 and time zones. Zone maths goes through `Intl`, so it follows the browser's tz database. */
 
 export type TimeUnit = "s" | "ms" | "us" | "ns";
 
 export const TIME_UNIT_LABELS: Record<TimeUnit, string> = { s: "seconds", ms: "milliseconds", us: "microseconds", ns: "nanoseconds" };
 
-const UNIT_PER_MS: Record<TimeUnit, number> = { s: 0.001, ms: 1, us: 1000, ns: 1_000_000 };
+/** How far the point moves on the way to milliseconds. */
+const TO_MS: Record<TimeUnit, number> = { s: 3, ms: 0, us: -3, ns: -6 };
 
 /** Guesses the unit of a Unix timestamp from its size. Seconds stay plausible until the year 5138. */
 export function detectUnit(value: number): TimeUnit {
@@ -17,15 +20,15 @@ export function detectUnit(value: number): TimeUnit {
 }
 
 export interface ParsedTime {
-  /** Milliseconds since the Unix epoch. */
+  /** Whole milliseconds since the Unix epoch. */
   ms: number;
+  /** The digits behind them, as far as there were any: "456789" for 20.123456789 seconds. */
+  finer: string;
   kind: "unix" | "date";
   /** The unit that was used, for Unix input. */
   unit?: TimeUnit;
   /** True when the unit was guessed. */
   guessed?: boolean;
-  /** The number as typed, for whole microsecond and nanosecond input, which a millisecond double cannot hold. */
-  exact?: bigint;
 }
 
 export class TimeParseError extends InputError {}
@@ -37,32 +40,32 @@ const MAX_MS = 8.64e15;
  * without an offset are read as UTC when `assumeUtc` is set and as local time otherwise.
  */
 export function parseTime(input: string, unit: TimeUnit | "auto" = "auto", assumeUtc = false): ParsedTime {
-  const text = input.trim();
+  // Whoever writes a date with dots begins with the day. Engines take 11.12.2023 for the twelfth of November.
+  const text = input.trim().replace(/^(\d{1,2})\.(\d{1,2})\.(\d{4})(?!\d)(?:,?\s+)?/, (_, day: string, month: string, year: string) => `${year}-${month.padStart(2, "0")}-${day.padStart(2, "0")} `).trim();
   if (text === "") throw new TimeParseError("Enter a timestamp or a date.");
-  if (/^[+-]?\d+(\.\d+)?$/.test(text.replace(/[_,\s]/g, ""))) {
-    const clean = text.replace(/[_,\s]/g, "");
-    const value = Number(clean);
-    const used = unit === "auto" ? detectUnit(value) : unit;
-    let ms: number;
-    if ((used === "us" || used === "ns") && /^[+-]?\d+$/.test(clean)) {
-      // Keep precision for 19-digit nanosecond values.
-      ms = Number(BigInt(clean) / BigInt(UNIT_PER_MS[used])) + Number(BigInt(clean) % BigInt(UNIT_PER_MS[used])) / UNIT_PER_MS[used];
-    } else {
-      ms = value / UNIT_PER_MS[used];
-    }
-    if (!Number.isFinite(ms) || Math.abs(ms) > MAX_MS) throw new TimeParseError("That number is outside the range a date can hold (±275,760 years).");
-    const exact = (used === "us" || used === "ns") && /^[+-]?\d+$/.test(clean) ? BigInt(clean) : undefined;
-    return { ms, kind: "unix", unit: used, guessed: unit === "auto", exact };
+  const number = readNumber(text.replace(/[_\s]/g, ""));
+  if (number) {
+    const used = unit === "auto" ? detectUnit(number.value) : unit;
+    // 1700000000.123 seconds times 1000 is 1700000000122.9999 for a double, and a millisecond is lost.
+    const [whole, rest] = parted(moved(number.exact, TO_MS[used]));
+    const ms = Number(whole);
+    if (Math.abs(ms) > MAX_MS) throw new TimeParseError("That number is outside the range a date can hold (±275,760 years).");
+    return { ms, finer: plain(rest).slice(2), kind: "unix", unit: used, guessed: unit === "auto" };
   }
   let candidate = text;
+  let finer = "";
+  // Access logs write 14/Nov/2023:22:13:20 +0000.
+  const logged = /^\[?(\d{2})\/([a-z]{3})\/(\d{4}):(\d{2}:\d{2}:\d{2})\s*([+-]\d{4})\]?$/i.exec(text);
+  if (logged) candidate = logged.slice(1).join(" ");
   // "2024-05-01 12:30:00" is not strictly ISO; make it so. Date-only ISO strings are UTC by definition.
-  const isoLike = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)\s*(Z|[+-]\d{2}:?\d{2}|UTC|GMT)?$/i.exec(text);
+  // Python and Log4j put a comma in front of the milliseconds, Go adds the name of the zone after its offset.
+  const isoLike = /^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?)\s*(?:(Z|UTC|GMT)|([+-]\d{2}:?\d{2})(?: [A-Z]{2,5})?)?$/i.exec(text);
   if (isoLike) {
-    const zone = isoLike[3];
-    const fraction = isoLike[2].replace(/(\.\d{3})\d+$/, "$1");
-    if (!zone) candidate = `${isoLike[1]}T${fraction}${assumeUtc ? "Z" : ""}`;
-    else if (/^(UTC|GMT|Z)$/i.test(zone)) candidate = `${isoLike[1]}T${fraction}Z`;
-    else candidate = `${isoLike[1]}T${fraction}${zone.length === 5 ? `${zone.slice(0, 3)}:${zone.slice(3)}` : zone}`;
+    const [, day, time, utc, offset] = isoLike;
+    const [clock, fraction = ""] = time.split(/[.,]/);
+    finer = fraction.slice(3, 23).replace(/0+$/, "");
+    const zone = utc || (!offset && assumeUtc) ? "Z" : (offset?.replace(/^(...)(\d\d)$/, "$1:$2") ?? "");
+    candidate = `${day}T${clock}${fraction ? `.${fraction.slice(0, 3)}` : ""}${zone}`;
   }
   // Chrome reads 2023-02-29 as 1 March. A day that does not exist is a mistake to report, not to move.
   const ymd = /^(\d{4})-(\d{2})-(\d{2})(?!\d)/.exec(text);
@@ -72,7 +75,12 @@ export function parseTime(input: string, unit: TimeUnit | "auto" = "auto", assum
     const days = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31][month - 1];
     if (days === undefined || day < 1 || day > days) throw new TimeParseError("{date} is not a day that exists.", { date: ymd[0] });
   }
-  let ms = Date.parse(candidate);
+  // They also make up what is missing: “Nov 14” becomes one in 2001, and “Room 7” is the first of July that year.
+  const named = /\b(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)/i.test(text);
+  const numbers = text.replace(/\d{1,2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?\s*(?:[ap]m)?\s*(?:[+-]\d{2}:?\d{2}\b)?/gi, " ").match(/\d+/g) ?? [];
+  const complete = numbers.some((digits) => digits.length > 2) || numbers.length > (named ? 1 : 2);
+  if (!complete && named && numbers.length) throw new TimeParseError("There is no year in that date. Write it like 2023-11-14.");
+  let ms = complete ? Date.parse(candidate) : Number.NaN;
   // "14 Nov 2023 22:13" has no zone, so the engine reads it as local time. Honour "read as UTC" for it too.
   const hasZone = /(?:\b(?:Z|UTC|GMT|[ECMP][SD]T)\b|\d:\d{2}(?::\d{2}(?:\.\d+)?)?\s*(?:[ap]m)?\s*[+-]\d{2}:?\d{2}\b)/i.test(text);
   if (!isoLike && assumeUtc && !Number.isNaN(ms) && !hasZone && !/^\d{4}(?:-\d{2}){0,2}$/.test(text)) {
@@ -80,14 +88,18 @@ export function parseTime(input: string, unit: TimeUnit | "auto" = "auto", assum
     ms = Date.UTC(d.getFullYear(), d.getMonth(), d.getDate(), d.getHours(), d.getMinutes(), d.getSeconds(), d.getMilliseconds());
   }
   if (Number.isNaN(ms)) throw new TimeParseError("Could not read that as a date. Try ISO 8601, such as 2025-03-14T09:26:53Z, or a Unix timestamp.");
-  return { ms, kind: "date" };
+  return { ms, finer, kind: "date" };
 }
 
-export function toUnit(ms: number, unit: TimeUnit): string {
+/** Whole ones of a unit. `finer` are the digits below the millisecond. */
+export function toUnit(ms: number, unit: TimeUnit, finer = ""): string {
   if (unit === "s") return String(Math.floor(ms / 1000));
-  if (unit === "ms") return String(Math.floor(ms));
-  return (BigInt(Math.floor(ms)) * BigInt(UNIT_PER_MS[unit])).toString();
+  const more = -TO_MS[unit];
+  return (BigInt(`${Math.floor(ms)}${"0".repeat(more)}`) + BigInt(finer.slice(0, more).padEnd(more, "0") || 0)).toString();
 }
+
+/** ISO 8601 in UTC with all the digits that were given. */
+export const isoOf = ({ ms, finer }: ParsedTime): string => new Date(ms).toISOString().replace("Z", `${finer}Z`);
 
 const formatters = new Map<string, Intl.DateTimeFormat>();
 
@@ -170,12 +182,12 @@ export function formatOffset(minutes: number, colon = true): string {
 const pad = (n: number, width = 2) => String(Math.abs(n)).padStart(width, "0");
 
 /** ISO 8601 with the zone's own offset, for example `2025-03-14T10:26:53.000+01:00`. */
-export function isoInZone(ms: number, timeZone: string, withMillis = true): string {
+export function isoInZone(ms: number, timeZone: string, withMillis = true, finer = ""): string {
   const offset = offsetMinutes(ms, timeZone);
   // There is no room for the seconds of an old offset. The text still has to name the right moment.
   const w = offsetSeconds(ms, timeZone) % 60 ? wallTime(ms + offset * 60000, "UTC") : wallTime(ms, timeZone);
   const year = w.year < 0 ? `-${pad(w.year, 6)}` : w.year > 9999 ? `+${pad(w.year, 6)}` : pad(w.year, 4);
-  const millis = withMillis ? `.${pad(w.millisecond, 3)}` : "";
+  const millis = withMillis ? `.${pad(w.millisecond, 3)}${finer}` : "";
   return `${year}-${pad(w.month)}-${pad(w.day)}T${pad(w.hour)}:${pad(w.minute)}:${pad(w.second)}${millis}${offset === 0 ? "Z" : formatOffset(offset)}`;
 }
 
@@ -224,21 +236,28 @@ const RELATIVE_STEPS: [number, Intl.RelativeTimeFormatUnit][] = [
   [60, "minute"],
   [24, "hour"],
   [7, "day"],
-  [4.34524, "week"],
-  [12, "month"],
-  [Number.POSITIVE_INFINITY, "year"],
 ];
+
+/** Whole months between two moments, by the calendar: from the 14th to the 14th, whatever lies between. */
+function monthsBetween(from: number, to: number): number {
+  const [start, end] = [new Date(Math.min(from, to)), new Date(Math.max(from, to))];
+  const months = (end.getUTCFullYear() - start.getUTCFullYear()) * 12 + end.getUTCMonth() - start.getUTCMonth();
+  start.setUTCMonth(start.getUTCMonth() + months);
+  return start > end ? months - 1 : months;
+}
 
 /** "3 hours ago", "in 2 days", "now". */
 export function relativeTime(ms: number, now: number, locale = "en"): string {
   let value = (ms - now) / 1000;
   if (Math.abs(value) < 1) return locale === "en" ? "now" : new Intl.RelativeTimeFormat(locale, { numeric: "auto" }).format(0, "second");
   const formatter = new Intl.RelativeTimeFormat(locale, { numeric: "always" });
+  const months = monthsBetween(ms, now);
+  if (months) return formatter.format(Math.sign(value) * (months < 12 ? months : Math.floor(months / 12)), months < 12 ? "month" : "year");
   for (const [size, unit] of RELATIVE_STEPS) {
     if (Math.abs(value) < size) return formatter.format(Math.trunc(value), unit);
     value /= size;
   }
-  return formatter.format(Math.trunc(value), "year");
+  return formatter.format(Math.trunc(value), "week");
 }
 
 const DAY_NAMES = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];

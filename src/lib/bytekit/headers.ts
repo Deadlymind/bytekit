@@ -22,7 +22,8 @@ export type HeaderReading = {
 
 export class HeaderError extends InputError {}
 
-const seconds = (value: string): number | null => (/^"?\d+"?$/.test(value) ? Number(value.replace(/"/g, "")) : null);
+/** RFC 9111, 1.2.2: whoever cannot count that far takes the largest number it can. */
+const seconds = (value: string): number | null => (/^"?\d+"?$/.test(value) ? Math.min(Number(value.replace(/"/g, "")), Number.MAX_SAFE_INTEGER) : null);
 const YEAR = 31_536_000;
 
 type Explained = { says: Say; parts?: HeaderPart[]; notes?: HeaderNote[] };

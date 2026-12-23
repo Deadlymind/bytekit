@@ -33,14 +33,14 @@ function secretBytes(secret: string, encoding: States["jwt"]["secretEncoding"]):
 }
 
 /** What is known about a claim beside its value. The time of now is missing until the page has started. */
-function claimSays({ claim, raw, detail, time }: ClaimExplanation, now: number | null, lang: string): string {
+function claimSays({ claim, raw, problem, time }: ClaimExplanation, now: number | null, lang: string): string {
   if (time === undefined) {
     if (claim === "aud" && Array.isArray(raw)) return plural(raw.length, "{count} audience", "{count} audiences");
     if (claim === "scope" && typeof raw === "string") {
       const count = raw.split(/\s+/).filter(Boolean).length;
       return plural(count, "{count} scope", "{count} scopes");
     }
-    return t(detail);
+    return problem ? t(problem) : "";
   }
   const said = [now === null ? dateInWords(time, lang) : `${dateInWords(time, lang)} (${relativeTime(time, now, lang)})`];
   if (now !== null) {
@@ -56,12 +56,12 @@ function claimSays({ claim, raw, detail, time }: ClaimExplanation, now: number |
 function Dates({ jwt, claims, now }: { jwt: DecodedJwt; claims: ClaimExplanation[]; now: number }) {
   const lang = useLocale();
   if (!jwt.payload) return null;
-  const { state, message } = tokenValidity(jwt.payload, now);
+  const { state, why } = tokenValidity(jwt.payload, now);
   const time = claims.find(({ claim }) => claim === (state === "not-yet-valid" ? "nbf" : "exp"))?.time;
   const when = time === undefined ? "" : relativeTime(time, now, lang);
   return (
     <Remark level={state === "valid" ? "good" : state === "no-expiry" ? "info" : "bad"}>
-      {state === "no-expiry" || !when ? t(message) : state === "valid" ? t("It expires {when}.", { when }) : state === "expired" ? t("It expired {when}.", { when }) : t("It is not valid yet. It starts {when}.", { when })}
+      {why ? t(why) : state === "valid" ? t("It expires {when}.", { when }) : state === "expired" ? t("It expired {when}.", { when }) : t("It is not valid yet. It starts {when}.", { when })}
     </Remark>
   );
 }

@@ -128,8 +128,8 @@ const parts: { [S in Slug]?: (props: Props<S>) => ReactNode } = {
             ]}
             onChange={(next) => set({ scope: next })}
           />
-          <Toggle label="Use names (&copy;)" checked={named} onChange={(next) => set({ named: next })} />
-          <Toggle label="Hex numbers (&#xA9;)" checked={hex} onChange={(next) => set({ hex: next })} />
+          <Toggle label={"Use names (&copy;)"} checked={named} onChange={(next) => set({ named: next })} />
+          <Toggle label={"Hex numbers (&#xA9;)"} checked={hex} onChange={(next) => set({ hex: next })} />
         </>
       ) : (
         <p className={s.hint}>{t("Reads names (&copy;), decimal numbers (&#169;) and hexadecimal ones (&#xA9;).")}</p>

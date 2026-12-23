@@ -258,8 +258,8 @@ export function Output({ label, text, file, meta, notes = [], waiting, pending, 
 export type Fact = {
   label: string;
   value: string;
-  /** Data keeps its letters and its direction. Words do not. */
-  words?: boolean;
+  /** Data keeps its letters and its direction. Words do not, and those that Intl has written are already in the language of the page. */
+  words?: boolean | "written";
   hint?: ReactNode;
   level?: Level;
   /** What is copied when it differs from what is shown, or false for nothing. */
@@ -275,7 +275,7 @@ export function Facts({ facts, columns = 1, long, pending }: { facts: Fact[]; co
         <div key={label} data-level={level}>
           <dt>{t(label)}</dt>
           <dd>
-            {words ? <span>{value}</span> : <span className="print" data-user-content="" dir="ltr">{value}</span>}
+            {words ? <span data-user-content={words === "written" ? "" : undefined}>{value}</span> : <span className="print" data-user-content="" dir="ltr">{value}</span>}
             {hint ? <small>{hint}</small> : null}
           </dd>
           {copies === false || !value ? null : (

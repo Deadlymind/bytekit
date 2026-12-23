@@ -4,7 +4,7 @@ import { dateInWords, inWords } from "@/components/say/said";
 import { parseCron } from "@/lib/bytekit/cron";
 import { durationWords } from "@/lib/bytekit/display";
 import { describeSchedule } from "@/lib/bytekit/schedule-display";
-import { formatNumber, humanSize } from "@/lib/bytekit/units";
+import { humanSize, numberText, ofSeconds } from "@/lib/bytekit/units";
 import type { Shown } from "@/lib/recognise";
 import { useLocale } from "@/use-locale";
 
@@ -12,8 +12,8 @@ import { useLocale } from "@/use-locale";
 export function shownText(shown: Shown, lang: string): string {
   if (typeof shown === "string") return shown;
   if ("time" in shown) return dateInWords(shown.time, lang);
-  if ("seconds" in shown) return durationWords(shown.seconds * 1e9, lang);
-  if ("number" in shown) return formatNumber(shown.number, 15, lang);
+  if ("seconds" in shown) return durationWords(ofSeconds(shown.seconds), lang);
+  if ("number" in shown) return numberText(shown.number, lang);
   if ("bits" in shown) return humanSize(shown.bits, shown.steps, lang);
   if ("cron" in shown) return describeSchedule(parseCron(shown.cron), lang).summary;
   return inWords(shown, lang);

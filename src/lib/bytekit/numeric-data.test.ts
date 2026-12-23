@@ -4,6 +4,8 @@ import { utf8Encode } from "./bytes";
 import { applyClauses, describeMode, parseMode, toClauses, toOctal, toSymbolic } from "./chmod";
 import { contrastRatio, formatHex, formatHsl, formatOklch, formatRgb, hslToRgb, oklchToRgb, parseColor, rgbToHsl, rgbToOklch, summarizeColor } from "./color";
 import { CRON_EXAMPLES, describeCron, explainFields, nextRuns, parseCron, usesDayOr } from "./cron";
+import { durationWords } from "./display";
+import { plain, toNumber } from "./exact";
 import { HTTP_STATUSES, findStatus, searchStatuses } from "./http-status";
 import { convertLineEndings, inspectBytes, inspectText, stripBom, stripHidden, trimTrailingWhitespace, visualize } from "./inspect";
 import { MIME_TYPES, contentTypeHeader, mimeForExtension, mimeForType, searchMime } from "./mime";
@@ -13,8 +15,9 @@ import {
   convertDuration,
   convertSize,
   formatNumber,
-  humanDuration,
+  goDuration,
   humanSize,
+  inBytes,
   isoDuration,
   parseDuration,
   parseSize,
@@ -190,7 +193,7 @@ describe("data sizes", () => {
   });
 
   it("converts between SI and binary units", () => {
-    const table = Object.fromEntries(convertSize(parseSize("1 GiB").bits).map((r) => [r.unit.id, r.text]));
+    const table = Object.fromEntries(convertSize(parseSize("1 GiB").exact).map((r) => [r.unit.id, r.text]));
     expect(table.B).toBe("1,073,741,824");
     expect(table.MiB).toBe("1,024");
     expect(table.GB).toBe("1.07374");
@@ -199,6 +202,23 @@ describe("data sizes", () => {
     expect(humanSize(parseSize("1500000 B").bits, "si")).toBe("1.5 MB");
     expect(humanSize(parseSize("1500000 B").bits, "iec")).toBe("1.431 MiB");
     expect(humanSize(0, "si")).toBe("0 B");
+    // Rounded to four digits this is a full step, and is called by its name.
+    expect(humanSize(parseSize("999999 B").bits, "si")).toBe("1 MB");
+    expect(humanSize(parseSize("1048575 B").bits, "iec")).toBe("1 MiB");
+    expect(humanSize(parseSize("999900 B").bits, "si")).toBe("999.9 kB");
+  });
+
+  it("keeps every digit of a large one", () => {
+    const most = parseSize("18446744073709551615 B");
+    expect(plain(inBytes(most.exact))).toBe("18446744073709551615");
+    const table = Object.fromEntries(convertSize(most.exact).map((r) => [r.unit.id, r]));
+    expect(table.bit).toMatchObject({ text: "147,573,952,589,676,412,920", copies: "147573952589676412920" });
+    expect(table.KiB.text).toBe("18,014,398,509,481,984");
+    expect(table.GB).toMatchObject({ text: "18,446,744,074", copies: "18446744074" });
+    expect(plain(inBytes(parseSize("8.5 bit").exact))).toBe("1.0625");
+    expect(plain(inBytes(parseSize("0.1 KiB").exact))).toBe("102.4");
+    const small = Object.fromEntries(convertSize(parseSize("1 bit").exact, "de").map((r) => [r.unit.id, r.text]));
+    expect(small).toMatchObject({ bit: "1", B: "0,125", KiB: "0,00012207", MB: "0,000000125" });
   });
 
   it("formats numbers without noise", () => {
@@ -214,21 +234,31 @@ describe("data sizes", () => {
 
 describe("durations", () => {
   const H = 3600e9;
+  const ns = (text: string, unit?: string) => toNumber(parseDuration(text, unit));
+  const said = (text: string) => durationWords(parseDuration(text), "en");
+  const forms = (text: string, unit?: string) => {
+    const length = parseDuration(text, unit);
+    return [compactDuration(length), goDuration(length), clockDuration(length), isoDuration(length)];
+  };
+
   it("parses unit lists, clock time and ISO 8601", () => {
-    expect(parseDuration("90")).toBe(90e9);
-    expect(parseDuration("90", "min")).toBe(1.5 * H);
-    expect(parseDuration("1h 30m")).toBe(1.5 * H);
-    expect(parseDuration("1.5 hours")).toBe(1.5 * H);
-    expect(parseDuration("1 day, 2 hours and 3 minutes")).toBe(26 * H + 180e9);
-    expect(parseDuration("250ms")).toBe(250e6);
-    expect(parseDuration("5µs")).toBe(5000);
-    expect(parseDuration("1:30:00")).toBe(1.5 * H);
-    expect(parseDuration("02:05.5")).toBe(125.5e9);
-    expect(parseDuration("PT1H30M")).toBe(1.5 * H);
-    expect(parseDuration("P1DT12H")).toBe(36 * H);
-    expect(parseDuration("P2W")).toBe(14 * 24 * H);
-    expect(parseDuration("PT0.5S")).toBe(5e8);
-    expect(parseDuration("-45s")).toBe(-45e9);
+    expect(ns("90")).toBe(90e9);
+    expect(ns("90", "min")).toBe(1.5 * H);
+    expect(ns("1h 30m")).toBe(1.5 * H);
+    expect(ns("1.5 hours")).toBe(1.5 * H);
+    expect(ns("1 day, 2 hours and 3 minutes")).toBe(26 * H + 180e9);
+    expect(ns("250ms")).toBe(250e6);
+    expect(ns("5µs")).toBe(5000);
+    expect(ns("1:30:00")).toBe(1.5 * H);
+    expect(ns("02:05.5")).toBe(125.5e9);
+    expect(ns("PT1H30M")).toBe(1.5 * H);
+    expect(ns("P1DT12H")).toBe(36 * H);
+    expect(ns("P2W")).toBe(14 * 24 * H);
+    expect(ns("P0,5DT0,5H")).toBe(12.5 * H);
+    expect(ns("PT0.5S")).toBe(5e8);
+    expect(ns("-45s")).toBe(-45e9);
+    expect(ns("-PT45S")).toBe(-45e9);
+    expect(ns("-0:45")).toBe(-45e9);
     expect(() => parseDuration("soon")).toThrow();
     expect(() => parseDuration("5 fortnights")).toThrow();
     expect(() => parseDuration("1h banana")).toThrow();
@@ -236,30 +266,52 @@ describe("durations", () => {
   });
 
   it("formats in each style", () => {
-    const ns = parseDuration("1d 2h 30m");
-    expect(humanDuration(ns)).toBe("1 day, 2 hours, 30 minutes");
-    expect(compactDuration(ns)).toBe("1d 2h 30m");
-    expect(isoDuration(ns)).toBe("P1DT2H30M");
-    expect(clockDuration(ns)).toBe("26:30:00");
-    expect(compactDuration(90.5e9)).toBe("1m 30.5s");
-    expect(isoDuration(0)).toBe("PT0S");
-    expect(humanDuration(0)).toBe("0 seconds");
-    expect(humanDuration(1e9)).toBe("1 second");
-    expect(humanDuration(250e6)).toBe("250 milliseconds");
-    expect(compactDuration(1500)).toBe("1.5µs");
-    expect(compactDuration(-45e9)).toBe("-45s");
-    expect(clockDuration(3661.25e9)).toBe("01:01:01.25");
-    const table = Object.fromEntries(convertDuration(ns).map((r) => [r.unit.id, r.text]));
+    expect(said("1d 2h 30m")).toBe("1 day, 2 hours, 30 minutes");
+    expect(forms("1d 2h 30m")).toEqual(["1d 2h 30m", "26h30m0s", "26:30:00", "P1DT2H30M"]);
+    expect(forms("90.5")).toEqual(["1m 30.5s", "1m30.5s", "00:01:30.5", "PT1M30.5S"]);
+    expect(forms("1h 1s")).toEqual(["1h 1s", "1h0m1s", "01:00:01", "PT1H1S"]);
+    expect(forms("2 days")).toEqual(["2d", "48h0m0s", "48:00:00", "P2D"]);
+    expect(forms("0")).toEqual(["0s", "0s", "00:00:00", "PT0S"]);
+    expect(forms("-45s")).toEqual(["-45s", "-45s", "-00:00:45", "-PT45S"]);
+    expect(said("0")).toBe("0 seconds");
+    expect(said("1")).toBe("1 second");
+    expect(said("-1h")).toBe("minus 1 hour");
+    const table = Object.fromEntries(convertDuration(parseDuration("1d 2h 30m")).map((r) => [r.unit.id, r.text]));
     expect(table.s).toBe("95,400");
     expect(table.h).toBe("26.5");
     expect(table.ms).toBe("95,400,000");
   });
 
+  it("keeps every digit below a second", () => {
+    expect(said("250ms")).toBe("250 milliseconds");
+    expect(said("1ms")).toBe("1 millisecond");
+    expect(said("123.456789 ms")).toBe("123.456789 milliseconds");
+    expect(forms("123.456789 ms")).toEqual(["123.456789ms", "123.456789ms", "00:00:00.123456789", "PT0.123456789S"]);
+    expect(forms("1500 ns")).toEqual(["1.5µs", "1.5µs", "00:00:00.0000015", "PT0.0000015S"]);
+    // One turn of a processor's clock. Go counts whole nanoseconds.
+    expect(said("0.3 ns")).toBe("0.3 nanoseconds");
+    expect(forms("0.3 ns")).toEqual(["0.3ns", null, "00:00:00.0000000003", "PT0.0000000003S"]);
+    // A third of an hour as programs print it is 20 minutes and no noise.
+    expect(said("0.3333333333333333 h")).toBe("20 minutes");
+  });
+
+  it("counts long ones to the last nanosecond", () => {
+    expect(said("1234567890123")).toBe("14,288,980 days, 5 hours, 2 minutes, 3 seconds");
+    expect(said("5000000001")).toBe("57,870 days, 8 hours, 53 minutes, 21 seconds");
+    expect(said("365d 0.123456789s")).toBe("365 days, 0.123456789 seconds");
+    expect(said("1y 1ns")).toBe("365 days, 5 hours, 49 minutes, 12.000000001 seconds");
+    // The longest time.Duration of Go, and one nanosecond more.
+    expect(forms("9223372036854775807", "ns")).toEqual(["106751d 23h 47m 16.854775807s", "2562047h47m16.854775807s", "2562047:47:16.854775807", "P106751DT23H47M16.854775807S"]);
+    expect(goDuration(parseDuration("9223372036854775808", "ns"))).toBeNull();
+    expect(goDuration(parseDuration("-9223372036854775808", "ns"))).toBe("-2562047h47m16.854775808s");
+    expect(convertDuration(parseDuration("9223372036854775807", "ns"))[0].text).toBe("9,223,372,036,854,775,807");
+    expect(isoDuration(parseDuration("1e30"))).toBe("P11574074074074074074074074DT1H46M40S");
+  });
+
   it("round-trips its own output", () => {
-    for (const ns of [1e9, 61e9, 3600e9, 86400e9 * 3 + 5e9, 1.5e9]) {
-      expect(parseDuration(compactDuration(ns))).toBe(ns);
-      expect(parseDuration(isoDuration(ns))).toBe(ns);
-      expect(parseDuration(clockDuration(ns))).toBe(ns);
+    for (const text of ["1s", "61s", "1h", "3d 5s", "1.5s", "1234567890123.000000001s", "0.3ns"]) {
+      const length = parseDuration(text);
+      for (const form of [compactDuration, isoDuration, clockDuration]) expect(plain(parseDuration(form(length)))).toBe(plain(length));
     }
   });
 });

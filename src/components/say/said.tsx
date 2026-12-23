@@ -4,11 +4,11 @@ import { plural, t } from "@/i18n";
 import { durationWords } from "@/lib/bytekit/display";
 import type { InputError } from "@/lib/bytekit/input-error";
 import type { Say, SayValue } from "@/lib/bytekit/say";
-import { formatNumber } from "@/lib/bytekit/units";
+import { numberText, ofSeconds } from "@/lib/bytekit/units";
 
 const put = (value: SayValue, lang: string): string | number => {
   if (typeof value !== "object") return value;
-  return "number" in value ? formatNumber(value.number, 15, lang) : durationWords(value.seconds * 1e9, lang);
+  return "number" in value ? numberText(value.number, lang) : durationWords(ofSeconds(value.seconds), lang);
 };
 
 /** Puts a sentence into the words of the page. */

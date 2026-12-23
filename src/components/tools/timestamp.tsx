@@ -39,6 +39,9 @@ export default function Timestamp() {
   const ms = time?.ms ?? null;
   const names = datesIn(lang);
   const written: TimeUnit = unit === "auto" ? (time?.unit ?? "s") : unit;
+  const finer = time?.finer ?? "";
+  // Counted in so small a unit when the input was, or has digits that no other line shows.
+  const small = written === "us" || written === "ns" ? written : finer.length > 3 ? "ns" : finer ? "us" : null;
   const facts = ms === null ? null : calendarFacts(ms, zone);
   const relative = ms === null || now === null ? "" : relativeTime(ms, now, lang);
   const main = ms === null ? "" : humanInZone(ms, zone, names);
@@ -59,7 +62,7 @@ export default function Timestamp() {
       >
         {time?.kind === "unix" && time.guessed && time.unit ? <Remark>{t("Read as {unit}, judging by the number of digits. Pick a unit above if that is wrong.", { unit: t(TIME_UNIT_LABELS[time.unit]) })}</Remark> : null}
       </Line>
-      <Pane wide low label={t("In {zone}", { zone: spelled })} actions={<ResultActions text={ms === null ? "" : isoInZone(ms, zone)} />}>
+      <Pane wide low label={t("In {zone}", { zone: spelled })} actions={<ResultActions text={ms === null ? "" : isoInZone(ms, zone, true, finer)} />}>
         <div className={s.answer}>
           <output className={s.big}>{main || "–"}</output>
           <p>{relative || "\u00a0"}</p>
@@ -72,9 +75,9 @@ export default function Timestamp() {
             facts={[
               { label: "Unix seconds", value: toUnit(ms, "s") },
               { label: "Unix milliseconds", value: toUnit(ms, "ms") },
-              ...(written === "us" || written === "ns" ? [{ label: written === "us" ? "Unix microseconds" : "Unix nanoseconds", value: time?.exact === undefined ? toUnit(ms, written) : time.exact.toString() }] : []),
-              { label: "ISO 8601 (UTC)", value: isoInZone(ms, "UTC") },
-              { label: "ISO 8601 with the offset", value: isoInZone(ms, zone), hint: offsetSeconds(ms, zone) % 60 ? t("The clocks there were at UTC{offset}. ISO 8601 has no room for the seconds, so it is written with whole minutes.", { offset: exactOffset(ms, zone) }) : t("UTC{offset} at that moment", { offset: exactOffset(ms, zone) }) },
+              ...(small ? [{ label: small === "us" ? "Unix microseconds" : "Unix nanoseconds", value: toUnit(ms, small, finer) }] : []),
+              { label: "ISO 8601 (UTC)", value: isoInZone(ms, "UTC", true, finer) },
+              { label: "ISO 8601 with the offset", value: isoInZone(ms, zone, true, finer), hint: offsetSeconds(ms, zone) % 60 ? t("The clocks there were at UTC{offset}. ISO 8601 has no room for the seconds, so it is written with whole minutes.", { offset: exactOffset(ms, zone) }) : t("UTC{offset} at that moment", { offset: exactOffset(ms, zone) }) },
               { label: "In UTC", value: humanInZone(ms, "UTC", names), words: true },
               { label: "HTTP date (RFC 9110)", value: httpDate(ms) },
               {

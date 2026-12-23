@@ -140,6 +140,13 @@ div.themeMenu {
     clip-path: inset(50%);
     white-space: nowrap;
   }
+  /* Cyrillic names are the widest of all, and Linux draws them a tenth wider still. */
+  html:is([lang="ru"], [lang="uk"]) .palette > :global(.k-keys) {
+    display: none;
+  }
+  html:is([lang="ru"], [lang="uk"]) .right .palette {
+    padding-inline: 11px;
+  }
 }
 /* On a narrower window the search is as small as its neighbours. */
 @media (max-width: 1240px) {

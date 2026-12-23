@@ -4,7 +4,7 @@ import { createUlidGenerator, createUuidV7Generator, inspectId, nanoid, nanoidEn
 import { isValidTimeZone, NANOID_ALPHABET } from "./lists";
 import { readJson } from "./json";
 import { JwtError, cleanToken, decodeJwt, describeAlgorithm, explainClaims, signHmacJwt, tokenValidity, verifyHmacSignature } from "./jwt";
-import { calendarFacts, detectUnit, exactOffset, formatOffset, humanInZone, isoInZone, offsetMinutes, parseTime, parseWallTime, relativeTime, toUnit, wallTime, wallTimeToInput, zonedTimeToUtc } from "./time";
+import { calendarFacts, detectUnit, exactOffset, formatOffset, humanInZone, isoInZone, isoOf, offsetMinutes, parseTime, parseWallTime, relativeTime, toUnit, wallTime, wallTimeToInput, zonedTimeToUtc } from "./time";
 
 const JWT_IO = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
 // RFC 7515, appendix A.1.
@@ -77,29 +77,32 @@ describe("JWT claims", () => {
     const claims = claimsOf({ iss: "auth.example", exp: seconds + 3600, nbf: seconds - 60, iat: seconds - 60, aud: ["a", "b"], custom: { a: 1 } }, now);
     const by = Object.fromEntries(claims.map((c) => [c.claim, c]));
     expect(by.exp.status).toBe("ok");
-    expect(by.exp.detail).toBe("2025-01-01T13:00:00.000Z: valid for another 1 hour");
     expect(by.exp.time).toBe(now + 3_600_000);
     expect(by.nbf.status).toBe("ok");
-    expect(by.iat.detail).toContain("1 minute ago");
+    expect(by.iat).toMatchObject({ status: "info", time: now - 60_000 });
     expect(by.iss.name).toBe("Issuer");
-    expect(by.aud.detail).toBe("2 audiences");
+    expect(by.aud.raw).toEqual(["a", "b"]);
     expect(by.custom.name).toBe("Custom claim");
     expect(by.custom.value).toBe('{"a":1}');
   });
 
   it("flags expired and not-yet-valid tokens", () => {
-    expect(claimsOf({ exp: seconds - 7200 }, now)[0]).toMatchObject({ status: "bad", detail: "2025-01-01T10:00:00.000Z: expired 2 hours ago" });
+    expect(claimsOf({ exp: seconds - 7200 }, now)[0]).toMatchObject({ status: "bad", time: now - 7_200_000 });
     expect(claimsOf({ nbf: seconds + 86400 * 3 }, now)[0].status).toBe("bad");
     expect(tokenValidity({ exp: seconds - 1 }, now).state).toBe("expired");
-    expect(tokenValidity({ exp: seconds + 90 }, now)).toEqual({ state: "valid", message: "Not expired: 1 minute left." });
+    expect(tokenValidity({ exp: seconds + 90 }, now)).toEqual({ state: "valid" });
     expect(tokenValidity({ nbf: seconds + 90, exp: seconds + 900 }, now).state).toBe("not-yet-valid");
-    expect(tokenValidity({ sub: "x" }, now).state).toBe("no-expiry");
+    expect(tokenValidity({ sub: "x" }, now)).toMatchObject({ state: "no-expiry", why: expect.stringContaining("never expires") });
+    expect(tokenValidity({ exp: "tomorrow" }, now)).toMatchObject({ state: "no-expiry", why: expect.stringContaining("not a number") });
+    expect(tokenValidity({ exp: 1e300 }, now)).toEqual({ state: "no-expiry", why: "Out of range for a date." });
   });
 
   it("warns about milliseconds and non-numeric dates", () => {
     expect(claimsOf({ exp: now + 60_000 }, now)[0].status).toBe("warn");
-    expect(claimsOf({ exp: now + 60_000 }, now)[0].detail).toMatch(/milliseconds/);
-    expect(claimsOf({ exp: "tomorrow" }, now)[0].status).toBe("warn");
+    // Read as what they are meant to be, not as a year far away.
+    expect(claimsOf({ exp: now + 60_000 }, now)[0].time).toBe(now + 60_000);
+    expect(claimsOf({ exp: "tomorrow" }, now)[0]).toMatchObject({ status: "warn", problem: "Should be a number of seconds since 1970-01-01 UTC." });
+    expect(claimsOf({ iat: 1e300 }, now)[0]).toMatchObject({ status: "warn", problem: "Out of range for a date." });
   });
 });
 
@@ -273,15 +276,40 @@ describe("timestamps", () => {
   });
 
   it("parses Unix timestamps", () => {
-    expect(parseTime("1700000000")).toEqual({ ms: 1_700_000_000_000, kind: "unix", unit: "s", guessed: true });
+    expect(parseTime("1700000000")).toEqual({ ms: 1_700_000_000_000, finer: "", kind: "unix", unit: "s", guessed: true });
     expect(parseTime("1700000000123").ms).toBe(1_700_000_000_123);
-    expect(parseTime("1700000000123456").ms).toBe(1_700_000_000_123.456);
-    expect(parseTime("1700000000123456789").ms).toBeCloseTo(1_700_000_000_123.4568, 3);
+    expect(parseTime("1700000000123456")).toMatchObject({ ms: 1_700_000_000_123, finer: "456", unit: "us" });
+    expect(parseTime("1700000000123456789")).toMatchObject({ ms: 1_700_000_000_123, finer: "456789", unit: "ns" });
     expect(parseTime("1700000000.5").ms).toBe(1_700_000_000_500);
     expect(parseTime("-86400").ms).toBe(-86_400_000);
     expect(parseTime("1700000000", "ms")).toMatchObject({ ms: 1_700_000_000, guessed: false });
     expect(parseTime("1,700,000,000").ms).toBe(1_700_000_000_000);
+    expect(parseTime("1.7e9").ms).toBe(1_700_000_000_000);
+    expect(parseTime("1700000000,5").ms).toBe(1_700_000_000_500);
     expect(() => parseTime("99999999999999999999999")).toThrow();
+  });
+
+  it("loses no millisecond of a number with a fraction", () => {
+    // A double makes 1696053981780.99… of this, and of every ninth like it.
+    expect(isoOf(parseTime("1696053981.781"))).toBe("2023-09-30T06:06:21.781Z");
+    for (let ms = 1_696_053_981_000; ms < 1_696_053_983_000; ms += 1) {
+      const seconds = `${Math.floor(ms / 1000)}.${String(ms % 1000).padStart(3, "0")}`;
+      expect(parseTime(seconds).ms).toBe(ms);
+      expect(parseTime(`-${seconds}`).ms).toBe(-ms);
+    }
+  });
+
+  it("keeps the digits below a millisecond", () => {
+    for (const text of ["1700000000.123456789", "1700000000123456789", "2023-11-14T22:13:20.123456789Z", "2023-11-15 03:43:20.123456789 +0530 IST"]) {
+      const time = parseTime(text);
+      expect(isoOf(time)).toBe("2023-11-14T22:13:20.123456789Z");
+      expect(isoInZone(time.ms, "Asia/Kolkata", true, time.finer)).toBe("2023-11-15T03:43:20.123456789+05:30");
+      expect(["s", "ms", "us", "ns"].map((unit) => toUnit(time.ms, unit as "s", time.finer))).toEqual(["1700000000", "1700000000123", "1700000000123456", "1700000000123456789"]);
+    }
+    // Before 1970 they still count upwards.
+    expect(parseTime("-1", "ns")).toMatchObject({ ms: -1, finer: "999999" });
+    expect(isoOf(parseTime("-0.5", "us"))).toBe("1969-12-31T23:59:59.9999995Z");
+    expect(toUnit(-1, "ns", "999999")).toBe("-1");
   });
 
   it("parses date strings", () => {
@@ -292,7 +320,21 @@ describe("timestamps", () => {
     expect(parseTime("2023-11-14 22:13:20", "auto", true).ms).toBe(1_700_000_000_000);
     expect(parseTime("Tue, 14 Nov 2023 22:13:20 GMT").ms).toBe(1_700_000_000_000);
     expect(parseTime("2023-11-14").ms).toBe(Date.UTC(2023, 10, 14));
+    // Logs: Python and Log4j, Go, Apache and nginx.
+    expect(parseTime("2023-11-14 22:13:20,123", "auto", true).ms).toBe(1_700_000_000_123);
+    expect(parseTime("2023-11-14 22:13:20.5 +0000 UTC").ms).toBe(1_700_000_000_500);
+    expect(parseTime("[14/Nov/2023:23:13:20 +0100]", "auto", true).ms).toBe(1_700_000_000_000);
+    // Dots mean that the day comes first, whatever the engine thinks.
+    expect(parseTime("11.12.2023").ms).toBe(Date.UTC(2023, 11, 11));
+    expect(parseTime("14.11.2023 22:13:20", "auto", true).ms).toBe(1_700_000_000_000);
+    expect(parseTime("1.2.2023, 09:05", "auto", true).ms).toBe(Date.UTC(2023, 1, 1, 9, 5));
+    expect(() => parseTime("31.11.2023")).toThrow("not a day that exists");
     expect(() => parseTime("not a date")).toThrow();
+    for (const text of ["14 Nov 2023", "14-Nov-2023", "Nov 14, 23", "2023/11/14", "11/14/2023", "Tue Nov 14 2023 00:00:00 GMT+0000 (Coordinated Universal Time)"]) expect(new Date(parseTime(text, "auto", true).ms).toISOString()).toBe("2023-11-14T00:00:00.000Z");
+    // Nothing is made up: these are the first of July and a November of 2001 to an engine.
+    expect(() => parseTime("Room 7")).toThrow("Could not read that as a date");
+    expect(() => parseTime("Nov 14 22:13:20")).toThrow("no year");
+    expect(() => parseTime("12/25")).toThrow();
     expect(() => parseTime("")).toThrow();
   });
 
@@ -364,6 +406,14 @@ describe("timestamps", () => {
     expect(relativeTime(now - 2 * 86_400_000, now)).toBe("2 days ago");
     expect(relativeTime(now + 400 * 86_400_000, now)).toBe("in 1 year");
     expect(relativeTime(0, now)).toBe("53 years ago");
+    // Months and years go by the calendar: the same day a year ago is one year, not eleven months.
+    const day = Date.UTC(2023, 10, 14);
+    expect(relativeTime(Date.UTC(2022, 10, 14), day)).toBe("1 year ago");
+    expect(relativeTime(Date.UTC(2022, 10, 15), day)).toBe("11 months ago");
+    expect(relativeTime(Date.UTC(2025, 10, 14), day)).toBe("in 2 years");
+    expect(relativeTime(Date.UTC(2023, 9, 14), day)).toBe("1 month ago");
+    expect(relativeTime(Date.UTC(2023, 9, 15), day)).toBe("4 weeks ago");
+    expect(relativeTime(Date.UTC(2024, 0, 31), Date.UTC(2024, 1, 29))).toBe("4 weeks ago");
   });
 
   it("computes calendar facts, including ISO weeks at year boundaries", () => {
