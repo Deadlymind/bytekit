@@ -28,13 +28,14 @@ const partsOf = ({ protocol, username, password, hostname, port, pathname, query
 const tracking = /^(utm_|fbclid$|gclid$|mc_eid$|msclkid$)/i;
 
 /**
- * Some parts cannot be put into the address letter by letter: a half-typed scheme or port makes another
- * address of it. Such a field keeps what is typed until it is left, or until Enter is pressed.
+ * The field shows what is typed, letter by letter. In the address it stands as addresses are written: a space
+ * becomes %20. Some parts wait until the field is left, or until Enter is pressed: a half-typed scheme or port
+ * makes another address of it.
  */
 function PartField({ label, value, placeholder, late, onCommit }: { label: string; value: string; placeholder: string; late: boolean; onCommit: (value: string) => void }) {
   const [typed, setTyped] = useState<string | null>(null);
   const commit = () => {
-    if (typed !== null && typed !== value) onCommit(typed);
+    if (late && typed !== null && typed !== value) onCommit(typed);
     setTyped(null);
   };
   return (
@@ -44,7 +45,10 @@ function PartField({ label, value, placeholder, late, onCommit }: { label: strin
       value={typed ?? value}
       placeholder={t(placeholder)}
       dir="ltr"
-      onChange={(event) => (late ? setTyped(event.target.value) : onCommit(event.target.value))}
+      onChange={(event) => {
+        setTyped(event.target.value);
+        if (!late) onCommit(event.target.value);
+      }}
       onBlur={commit}
       onKeyDown={(event) => {
         if (event.key === "Enter") commit();

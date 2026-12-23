@@ -13,6 +13,7 @@ import { Field } from "@/components/ui/fields";
 import { t } from "@/i18n";
 import { calendarFacts, exactOffset, httpDate, humanInZone, isoInZone, offsetSeconds, parseTime, parseWallTime, relativeTime, TIME_UNIT_LABELS, type TimeUnit, toUnit, wallTime, wallTimeToInput, zonedTimeToUtc } from "@/lib/bytekit/time";
 import { isValidTimeZone } from "@/lib/bytekit/lists";
+import { datesIn } from "@/lib/dates";
 import { useLocale } from "@/use-locale";
 import own from "./tools.module.css";
 
@@ -36,7 +37,7 @@ export default function Timestamp() {
   const { result: time, error } = useMemo(() => attempt(() => (input.trim() ? parseTime(input, unit, assumeUtc) : null)), [input, unit, assumeUtc]);
   const [picked, setPicked] = useState<{ text: string; change: "skipped" | "twice" } | null>(null);
   const ms = time?.ms ?? null;
-  const names = lang === "en" ? "en-GB" : lang;
+  const names = datesIn(lang);
   const written: TimeUnit = unit === "auto" ? (time?.unit ?? "s") : unit;
   const facts = ms === null ? null : calendarFacts(ms, zone);
   const relative = ms === null || now === null ? "" : relativeTime(ms, now, lang);

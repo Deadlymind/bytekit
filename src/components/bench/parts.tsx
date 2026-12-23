@@ -164,7 +164,7 @@ export function Writing({ label, value, onChange, placeholder, error, errorAt, m
       {hasFile ? (
         (file ?? <FileCard />)
       ) : (
-        <textarea ref={area} id={id} className={s.area} value={value} dir="auto" placeholder={placeholder ? t(placeholder) : undefined} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} onChange={(event) => onChange(event.target.value)} onPaste={onPaste} {...plainField} {...offer} />
+        <textarea ref={area} id={id} className={s.area} value={value} dir={value ? "auto" : undefined} placeholder={placeholder ? t(placeholder) : undefined} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} onChange={(event) => onChange(event.target.value)} onPaste={onPaste} {...plainField} {...offer} />
       )}
       {error && !hasFile ? (
         <Trouble id={`${id}-error`}>
@@ -189,7 +189,7 @@ export function Line({ label, value, onChange, placeholder, error, actions, chil
   return (
     <Pane label={label} htmlFor={id} wide={wide} low actions={actions}>
       <div className={s.lineRow}>
-        <input id={id} type="text" className={s.line} value={value} dir="auto" placeholder={placeholder ? t(placeholder) : undefined} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} onChange={(event) => onChange(event.target.value)} {...plainField} {...offer} />
+        <input id={id} type="text" className={s.line} value={value} dir={value ? "auto" : undefined} placeholder={placeholder ? t(placeholder) : undefined} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} onChange={(event) => onChange(event.target.value)} {...plainField} {...offer} />
         {after}
       </div>
       {error ? <Trouble id={`${id}-error`}>{error}</Trouble> : null}
@@ -238,7 +238,7 @@ export function Output({ label, text, file, meta, notes = [], waiting, pending, 
   const long = text.length > SHOWN;
   return (
     <Pane label={label} htmlFor={instead ? undefined : id} meta={meta ?? (text ? characters(text) : undefined)} actions={<ResultActions text={text} file={file} why={why}>{actions}</ResultActions>}>
-      {instead ?? <textarea id={id} className={s.area} data-result="" readOnly value={long ? text.slice(0, SHOWN) : text} dir="auto" placeholder={waiting ? t(waiting) : undefined} aria-busy={pending || undefined} spellCheck={false} />}
+      {instead ?? <textarea id={id} className={s.area} data-result="" readOnly value={long ? text.slice(0, SHOWN) : text} dir={text ? "auto" : undefined} placeholder={waiting ? t(waiting) : undefined} aria-busy={pending || undefined} spellCheck={false} />}
       {long ? (
         <Remark>{t("Here you see the first {count} characters. Copy and Save take all of them.", { count: SHOWN.toLocaleString(lang) })}</Remark>
       ) : null}

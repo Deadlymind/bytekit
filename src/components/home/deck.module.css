@@ -94,12 +94,10 @@
   display: grid;
   align-content: space-between;
   gap: 0.6rem;
-  padding: 0.9rem 3.4rem 0.9rem 1.15rem;
+  padding-block: 0.9rem;
+  padding-inline: 1.15rem 3.4rem;
   transform: rotateX(180deg);
   overflow: hidden;
-}
-html[dir="rtl"] .back {
-  padding: 0.9rem 1.15rem 0.9rem 3.4rem;
 }
 .back a {
   width: fit-content;
@@ -113,11 +111,9 @@ html[dir="rtl"] .back {
   align-content: start;
   gap: 0.35rem;
   margin-inline-end: 3rem;
-  padding: 0 8.75rem 0 1.35rem;
+  padding-block: 0;
+  padding-inline: 1.35rem 8.75rem;
   text-decoration: none;
-}
-html[dir="rtl"] .open {
-  padding: 0 1.35rem 0 8.75rem;
 }
 /* Of a card that stands behind another one only the strip above that one can be pressed. */
 .place:not(:last-child) .open {
@@ -189,5 +185,11 @@ html[dir="rtl"] .open {
   .stack {
     --strip: 3rem;
     margin-inline: calc(-1 * var(--side));
+  }
+}
+@media (max-width: 350px) {
+  .open b {
+    font-size: 1.02rem;
+    letter-spacing: -0.05em;
   }
 }

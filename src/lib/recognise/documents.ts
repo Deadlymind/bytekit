@@ -26,12 +26,13 @@ export const json: Detector = ({ text }) => {
 
 export const headers: Detector = ({ text }) => {
   if (text.length > 100_000 || /^[[{<]/.test(text)) return null;
-  const { headers: found, ignored } = splitHeaders(text);
+  const { headers: lines, ignored } = splitHeaders(text);
+  const found = lines.filter(({ opens }) => !opens);
   const known = found.filter(({ name }) => isKnownHeader(name));
   if (!known.length || ignored.length > found.length + 1 || known.length * 3 < found.length) return null;
   const { headers: readings } = readHeaders(text);
   const worst = readings.flatMap(({ notes }) => notes).filter(({ level }) => level === "bad" || level === "warn").length;
-  const [first] = readings.filter(({ known: is }) => is);
+  const [first] = readings.filter(({ known: is, opens }) => is && !opens);
   return {
     slug: "http-headers",
     sure: 93,

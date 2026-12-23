@@ -6,18 +6,41 @@ const notes = (text: string) => one(text).notes.map(({ level, says }) => `${leve
 const part = (text: string, name: string) => one(text).parts.find((entry) => entry.name.toLowerCase() === name);
 
 describe("splitting a block of headers", () => {
-  it("leaves the status line out and says so, and joins folded lines", () => {
+  it("knows the line above the headers, and joins folded lines", () => {
     const { headers, ignored } = splitHeaders("HTTP/2 200\r\ncache-control: max-age=60,\r\n  public\r\nETag: \"a:b\"\r\n\r\n");
     expect(headers).toEqual([
+      { name: "HTTP/2 200", value: "", opens: true },
       { name: "cache-control", value: "max-age=60, public" },
       { name: "ETag", value: '"a:b"' },
     ]);
-    expect(ignored).toEqual(["HTTP/2 200"]);
+    expect(ignored).toEqual([]);
   });
 
   it("reads what curl -v and network panels print", () => {
     expect(splitHeaders("< Vary: Accept\n< Age: 5").headers.map(({ name }) => name)).toEqual(["Vary", "Age"]);
-    expect(splitHeaders(":status: 200\nage: 5")).toEqual({ headers: [{ name: "age", value: "5" }], ignored: [":status: 200"] });
+    expect(splitHeaders(":status: 200\nage: 5")).toEqual({
+      headers: [
+        { name: ":status", value: "200", opens: true },
+        { name: "age", value: "5" },
+      ],
+      ignored: [],
+    });
+    expect(splitHeaders("* Connected to cards.example\n> GET /deck HTTP/1.1\n> Host: cards.example").ignored).toEqual(["* Connected to cards.example"]);
+  });
+
+  it("says what the line above the headers means", () => {
+    const says = (line: string) => readHeaders(line).headers.map(({ says: { text } }) => text);
+    expect(says("HTTP/1.1 200 OK")).toEqual(["The request succeeded. What the body contains depends on the method."]);
+    expect(says("HTTP/1.1 301 Moved Permanently\nLocation: /deck\n\nHTTP/2 404\nAge: 5")).toHaveLength(4);
+    expect(says("HTTP/2 404")[0]).toContain("cannot find the resource");
+    // A code that nobody has registered still says which kind it is.
+    expect(says("HTTP/1.1 299 Odd")).toEqual(["The request was received, understood and accepted."]);
+    expect(says("HTTP/1.1 799 Odd")).toEqual(["This is not one of the status codes of HTTP."]);
+    expect(says(":status: 204")[0]).toContain("no body");
+    expect(says("GET /deck?card=29 HTTP/1.1")).toEqual(["The first line of a request: the method, the address and the version of HTTP."]);
+    expect(says(":method: GET\n:path: /\n:scheme: https\n:authority: cards.example\n:protocol: websocket")).toHaveLength(5);
+    // A value on the next line does not become part of it.
+    expect(splitHeaders("HTTP/1.1 200 OK\n Age: 5").headers).toEqual([{ name: "HTTP/1.1 200 OK", value: "", opens: true }, { name: "Age", value: "5" }]);
   });
 
   it("knows a bare value by its contents", () => {

@@ -11,6 +11,7 @@ export function Dialog({ open, onClose, title, children, wide }: { open: boolean
   useLocale();
   const id = useId();
   const dialog = useRef<HTMLDialogElement>(null);
+  const outside = useRef(false);
   useEffect(() => {
     const element = dialog.current;
     if (open && !element?.open) {
@@ -29,8 +30,13 @@ export function Dialog({ open, onClose, title, children, wide }: { open: boolean
       data-wide={wide || undefined}
       aria-labelledby={id}
       onClose={onClose}
+      onPointerDown={(event) => {
+        outside.current = event.target === event.currentTarget;
+      }}
+      // A click beside the sheet closes it. Not the second half of the double click that opened it, and not
+      // the end of a line that was drawn with the pointer to select some text.
       onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
+        if (outside.current && event.target === event.currentTarget && event.detail < 2) onClose();
       }}
     >
       {open ? (

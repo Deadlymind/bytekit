@@ -46,6 +46,11 @@
 .shelf ul {
   display: grid;
   gap: 3px;
+  /* Hundreds of kept chains scroll by themselves, so that the ones to start from stay in reach. */
+  max-height: 27rem;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  scrollbar-width: thin;
 }
 .shelf button {
   display: grid;
@@ -135,15 +140,20 @@
   justify-content: space-between;
   gap: 0 0.75rem;
   min-height: 3rem;
-  padding: 0.2rem 0.4rem 0 1.05rem;
-}
-html[dir="rtl"] :is(.text, .result) > header {
+  padding-block: 0.2rem 0;
   padding-inline: 1.05rem 0.4rem;
 }
 .result > header > div {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
+  justify-content: end;
   gap: 0.1rem;
+  margin-inline-start: auto;
+}
+.result > header > div > button {
+  min-height: 2.6rem;
+  white-space: nowrap;
 }
 .result > header > div button:last-child {
   margin-inline-start: 0.25rem;
@@ -203,11 +213,10 @@ html[dir="rtl"] :is(.text, .result) > header {
 }
 .step > header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 0.75rem;
-  padding: 0.35rem 0.35rem 0.1rem 1.05rem;
-}
-html[dir="rtl"] .step > header {
+  gap: 0 0.75rem;
+  padding-block: 0.35rem 0.1rem;
   padding-inline: 1.05rem 0.35rem;
 }
 .number {
@@ -216,10 +225,13 @@ html[dir="rtl"] .step > header {
   letter-spacing: -0.05em;
   line-height: 1;
 }
-.step h3 {
-  flex: 1;
-  min-width: 0;
+/* As wide as its longest word at least. The buttons go to the next line when there is no room beside it. */
+.step > header > h3 {
+  flex: 1 1 0;
+  min-width: min-content;
   font-size: 1.15rem;
+  overflow-wrap: normal;
+  hyphens: manual;
 }
 .step h3 span {
   display: block;
@@ -233,6 +245,7 @@ html[dir="rtl"] .step > header {
 .step > header > div {
   display: flex;
   flex: none;
+  margin-inline-start: auto;
 }
 .settings {
   display: flex;
@@ -285,7 +298,7 @@ div.choices {
   width: 100%;
 }
 
-@media (max-width: 1100px) {
+@media (max-width: 1240px) {
   .bench {
     grid-template-columns: minmax(0, 1fr);
   }
@@ -316,6 +329,8 @@ div.choices {
   .shelf ul {
     display: flex;
     gap: 0.35rem;
+    max-height: none;
+    overflow: visible;
   }
   .shelf button {
     width: 13.5rem;
@@ -381,12 +396,6 @@ div.choices {
   }
   .add {
     padding-inline: var(--side);
-  }
-  .step > header {
-    flex-wrap: wrap;
-  }
-  .step h3 {
-    flex-basis: 9rem;
   }
   .chain > :last-child {
     padding-inline: var(--side);

@@ -1,4 +1,5 @@
 import { base64Decode, looksLikeText, utf8Decode } from "./bytes";
+import { findStatus, STATUS_CLASSES } from "./http-status";
 import { InputError } from "./input-error";
 import { type Say, say } from "./say";
 // Takes HTTP headers apart and says what every instruction in them does.
@@ -15,6 +16,8 @@ export type HeaderReading = {
   notes: HeaderNote[];
   /** False when this page has nothing to say about the header. */
   known: boolean;
+  /** The line above the headers: what was asked for, or how it went. */
+  opens?: true;
 };
 
 export class HeaderError extends InputError {}
@@ -454,7 +457,10 @@ export function guessHeader(value: string): string | null {
   return null;
 }
 
-export type HeaderLine = { name: string; value: string };
+export type HeaderLine = { name: string; value: string; opens?: true };
+
+/** "HTTP/1.1 200 OK" above an answer, "GET /deck HTTP/1.1" above a request. */
+const opening = /^(?:HTTP\/\d(?:\.\d)?\s+\d{3}(?:\s.*)?|[A-Z]{3,10}\s+\S+\s+HTTP\/\d(?:\.\d)?)$/;
 
 /** Splits a block of lines. Lines that begin with a space belong to the one before. */
 export function splitHeaders(text: string): { headers: HeaderLine[]; ignored: string[] } {
@@ -466,12 +472,18 @@ export function splitHeaders(text: string): { headers: HeaderLine[]; ignored: st
     // curl -v puts arrows in front of the names.
     const clean = line.replace(/^\s*[<>]\s+/, "");
     // HTTP/2 sends the status and the address in the same way as headers, with a colon in front.
-    if (/^\s*:[a-z]+:/.test(clean)) {
-      ignored.push(clean.trim());
+    const pseudo = /^\s*(:[a-z]+):\s*(.*)$/.exec(clean);
+    if (pseudo) {
+      headers.push({ name: pseudo[1], value: pseudo[2].trim(), opens: true });
       continue;
     }
-    if (/^\s/.test(clean) && headers.length) {
-      headers[headers.length - 1].value += ` ${clean.trim()}`;
+    if (opening.test(clean.trim())) {
+      headers.push({ name: clean.trim(), value: "", opens: true });
+      continue;
+    }
+    const before = headers.at(-1);
+    if (/^\s/.test(clean) && before && !before.opens) {
+      before.value += ` ${clean.trim()}`;
       continue;
     }
     const found = /^([!#$%&'*+.^_`|~\w-]+)\s*:\s*(.*)$/.exec(clean.trim());
@@ -483,10 +495,24 @@ export function splitHeaders(text: string): { headers: HeaderLine[]; ignored: st
   return { headers, ignored };
 }
 
+const openings: Record<string, string> = {
+  ":method": "What the request wants to do: GET reads, POST sends something.",
+  ":scheme": "Whether the request goes over HTTPS or without encryption.",
+  ":authority": "The site the request is for. One server can hold many.",
+  ":path": "The address on that site.",
+};
+
+function readOpening({ name, value }: HeaderLine): Say {
+  const code = Number(/^HTTP\/\S+\s+(\d+)/.exec(name)?.[1] ?? (name === ":status" ? value : Number.NaN));
+  if (Number.isNaN(code)) return say(openings[name] ?? "The first line of a request: the method, the address and the version of HTTP.");
+  return say(findStatus(code)?.description ?? STATUS_CLASSES[Math.floor(code / 100)]?.summary ?? "This is not one of the status codes of HTTP.");
+}
+
 export function readHeaders(text: string): { headers: HeaderReading[]; ignored: string[] } {
   const { headers, ignored } = splitHeaders(text);
   if (!headers.length) throw new HeaderError(text.trim() ? "No header found. A line looks like this: Cache-Control: max-age=3600" : "Paste one or more HTTP headers.");
-  const readings = headers.map(({ name, value }): HeaderReading => {
+  const readings = headers.map(({ name, value, opens }): HeaderReading => {
+    if (opens) return { name, value, says: readOpening({ name, value }), parts: [], notes: [], known: true, opens };
     const explain = Object.hasOwn(known, name.toLowerCase()) ? known[name.toLowerCase()] : undefined;
     if (!explain) return { name, value, says: say("This page does not know the header. It may belong to one site or program."), parts: [], notes: [], known: false };
     const { says, parts = [], notes = [] } = explain(value);

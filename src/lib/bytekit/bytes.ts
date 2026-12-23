@@ -1,4 +1,4 @@
-import { InputError } from "./input-error";
+import { InputError, visible } from "./input-error";
 /** Byte helpers shared by the encoders, hashes and decoders. Pure functions, no DOM. */
 
 const encoder = new TextEncoder();
@@ -80,7 +80,7 @@ export function base64Encode(bytes: Uint8Array, options: Base64Options = {}): st
 }
 
 const B64_LOOKUP = (() => {
-  const table = new Int16Array(128).fill(-1);
+  const table = new Uint8Array(128);
   for (let i = 0; i < 64; i++) {
     table[B64_STD.charCodeAt(i)] = i;
     table[B64_URL.charCodeAt(i)] = i;
@@ -89,6 +89,16 @@ const B64_LOOKUP = (() => {
 })();
 
 export class Base64Error extends InputError {}
+
+/** Points at a character. It was counted without white space, but people see the whole text. */
+function wrongCharacter(input: string, index: number): Base64Error {
+  let at = -1;
+  for (let left = index; left >= 0; left--) {
+    do at++;
+    while (/\s/.test(input[at]));
+  }
+  return new Base64Error("\"{char}\" at position {position} is not a Base64 character.", { char: visible(String.fromCodePoint(input.codePointAt(at)!)), position: at + 1 });
+}
 
 /**
  * Decodes standard or URL-safe Base64 (the two alphabets may even be mixed). Whitespace is ignored and
@@ -104,16 +114,16 @@ export function base64Decode(input: string): Uint8Array {
     if (!/^={1,2}$/.test(pad)) throw new Base64Error("Padding (=) is only allowed at the end.");
     text = text.slice(0, firstPad);
   }
+  // A stray character also makes the length wrong, so it is looked for first.
+  const wrong = /[^\w+/-]/.exec(text);
+  if (wrong) throw wrongCharacter(input, (dataUrl?.[0].length ?? 0) + wrong.index);
   if (text.length % 4 === 1) throw new Base64Error("The length is not valid for Base64 (one character is missing or extra).");
   const out = new Uint8Array(Math.floor((text.length * 3) / 4));
   let o = 0;
   let buffer = 0;
   let bits = 0;
   for (let i = 0; i < text.length; i++) {
-    const code = text.charCodeAt(i);
-    const value = code < 128 ? B64_LOOKUP[code] : -1;
-    if (value < 0) throw new Base64Error("\"{char}\" at position {position} is not a Base64 character.", { char: text[i], position: i + 1 });
-    buffer = (buffer << 6) | value;
+    buffer = (buffer << 6) | B64_LOOKUP[text.charCodeAt(i)];
     bits += 6;
     if (bits >= 8) {
       bits -= 8;

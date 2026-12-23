@@ -32,7 +32,6 @@ export default function Chmod() {
   const info = describeMode(mode, lang === "en" ? undefined : (rights) => new Intl.ListFormat(lang).format(rights.map((right) => t(right[0].toUpperCase() + right.slice(1)))));
   const target = state.file.trim() ? shellPath(state.file) : "file";
   const command = `chmod ${octal} ${target}`;
-  const known = COMMON_MODES.find((one) => one.mode === mode);
   return (
     <Panes>
       <Line wide={false} label="Mode" value={state.text} placeholder="755, rwxr-xr-x or u=rwx,go=rx" error={error ? errorText(error) : null} onChange={(text) => set({ text })}>
@@ -91,7 +90,7 @@ export default function Chmod() {
           <Remark key={line}>{t(line)}</Remark>
         ))}
       </Pane>
-      <Pane label="Modes that are often used" meta={known ? t(known.label) : undefined}>
+      <Pane label="Modes that are often used">
         <ul className={own.modes}>
           {COMMON_MODES.map(({ mode: one, label }) => (
             <li key={one}>

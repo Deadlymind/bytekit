@@ -5,11 +5,21 @@
   min-height: 4.5rem;
   padding-block: 0.5rem;
 }
+/* Outside English the shared style breaks words in the header anywhere, with three classes. Four keep them whole. */
+.header.header.header.header :is(.brand, .nav a) {
+  min-width: min-content;
+  overflow-wrap: normal;
+  hyphens: manual;
+}
 .brand svg {
   flex: none;
 }
+.brand span {
+  white-space: nowrap;
+}
 .brand {
   display: inline-flex;
+  flex: none;
   align-items: center;
   gap: 0.65rem;
   min-height: 2.75rem;
@@ -110,6 +120,17 @@ div.themeMenu {
   gap: 0.1rem 1.75rem;
 }
 
+/* Other languages need more room for the names of the pages. The keys are shown there without the words, which are still read aloud. */
+@media (max-width: 1500px) {
+  html:not([lang="en"]) .palette > svg + span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
 @media (max-width: 1240px) {
   .right .palette {
     display: none;

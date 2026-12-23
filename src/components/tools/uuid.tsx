@@ -11,6 +11,7 @@ import type { States } from "@/lib/bench/states";
 import { createUlidGenerator, createUuidV7Generator, inspectId, nanoid, nanoidEntropy, styleUuid, uuidV4 } from "@/lib/bytekit/ids";
 import { NANOID_PRESETS } from "@/lib/bytekit/lists";
 import { humanInZone, relativeTime } from "@/lib/bytekit/time";
+import { datesIn } from "@/lib/dates";
 import { useLocale } from "@/use-locale";
 
 type Settings = Pick<States["uuid"], "kind" | "size" | "preset">;
@@ -57,7 +58,7 @@ export default function Uuid() {
   const facts: Fact[] = info
     ? [
         { label: "Canonical form", value: info.canonical },
-        ...(info.timestamp === null ? [] : [{ label: "Created", value: humanInZone(info.timestamp, zone, lang === "en" ? "en-GB" : lang), words: true, copies: false as const, hint: now === null ? zone : `${zone}, ${relativeTime(info.timestamp, now, lang)}` }]),
+        ...(info.timestamp === null ? [] : [{ label: "Created", value: humanInZone(info.timestamp, zone, datesIn(lang)), words: true, copies: false as const, hint: now === null ? zone : `${zone}, ${relativeTime(info.timestamp, now, lang)}` }]),
         ...info.fields.map(({ label, value }) => ({ label, value: worded.has(label) || value === "out of range" ? t(value) : value, words: worded.has(label) })),
       ]
     : [];

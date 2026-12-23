@@ -23,7 +23,8 @@
   align-items: center;
   min-height: 1.62rem;
   margin-inline-end: 1.1rem;
-  padding: 0.1rem 0.4rem 0.1rem 0.8rem;
+  padding-block: 0.1rem;
+  padding-inline: 0.8rem 0.4rem;
   background: var(--stock);
   color: var(--ink);
   font-size: 0.9375rem;
@@ -369,7 +370,8 @@ html:global(.dark) .trouble {
   grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr) 2.75rem;
   align-items: start;
   gap: 0 1.1rem;
-  padding: 0.12rem 0.35rem 0.12rem 1.05rem;
+  padding-block: 0.12rem;
+  padding-inline: 1.05rem 0.35rem;
   border-top: 1px solid var(--line);
 }
 .facts > div:first-child {
@@ -772,10 +774,28 @@ div.passOn {
     grid-area: 1 / 2 / 3;
     padding: 0;
   }
+  /* So that the 32 digits of an MD5 or a UUID find room on one line. */
+  .facts dd > :global(.print) {
+    letter-spacing: -0.03em;
+  }
   .trouble,
   .remark,
   .answer,
   .more > summary {
     padding-inline: var(--side);
+  }
+}
+/* Five buttons in one row. The words are worth more than the drawings beside them. */
+@media (max-width: 400px) {
+  .tools {
+    margin-inline-end: -0.6rem;
+  }
+}
+@media (max-width: 380px) {
+  .tools button:not([aria-label]) svg {
+    display: none;
+  }
+  .tools button:not(:first-child):not(:nth-child(2)):not([aria-label]) {
+    padding-inline: 0.4rem;
   }
 }

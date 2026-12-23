@@ -111,11 +111,9 @@
   align-content: start;
   gap: 0.4rem;
   min-width: 0;
-  padding: 1rem 8.6rem 1rem 1.35rem;
-  text-decoration: none;
-}
-html[dir="rtl"] .card a {
+  padding-block: 1rem;
   padding-inline: 1.35rem 8.6rem;
+  text-decoration: none;
 }
 .card a:focus-visible {
   outline-offset: -4px;
@@ -249,6 +247,8 @@ button.star {
   font-weight: 650;
 }
 .stored dd {
+  max-height: 14rem;
+  overflow-y: auto;
   overflow-wrap: anywhere;
 }
 .sections {
@@ -343,9 +343,7 @@ button.star {
     min-height: 7rem;
   }
   .card a {
-    padding: 0.85rem 6.4rem 0.9rem var(--side);
-  }
-  html[dir="rtl"] .card a {
+    padding-block: 0.85rem 0.9rem;
     padding-inline: var(--side) 6.4rem;
   }
   .holes {

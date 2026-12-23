@@ -150,7 +150,7 @@ export function Entry() {
       <section className={`${s.slot} wrap`} aria-labelledby="slot-title">
         <div className={s.head}>
           <h1 id="slot-title">Paste anything</h1>
-          <p>ByteKit says what it is and pulls the card that answers it. {TOOLS.length} tools for developers, and nothing you paste leaves this browser.</p>
+          <p>{t("ByteKit says what it is and pulls the card that answers it. {count} tools for developers, and nothing you paste leaves this browser.", { count: TOOLS.length })}</p>
         </div>
         <div className={s.guides}>
           <div className={s.tabs} role="group" aria-label={t("Samples")}>
@@ -174,7 +174,7 @@ export function Entry() {
             ref={area}
             className={s.text}
             value={text}
-            dir="auto"
+            dir={text ? "auto" : undefined}
             spellCheck={false}
             autoComplete="off"
             autoCapitalize="off"

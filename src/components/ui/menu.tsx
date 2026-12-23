@@ -66,7 +66,21 @@ export function Menu({ label, name, icon: Icon, kind = "plain", className = "", 
   };
   return (
     <>
-      <button ref={button} type="button" popoverTarget={id} onPointerEnter={onNear} onFocus={onNear} disabled={disabled} aria-label={name} title={title} className={`${s.button} ${s[kind]} ${className}`}>
+      <button
+        ref={button}
+        type="button"
+        popoverTarget={id}
+        onPointerEnter={onNear}
+        onFocus={onNear}
+        // The second half of a double click would close what the first one has opened.
+        onClick={(event) => {
+          if (event.detail > 1) event.preventDefault();
+        }}
+        disabled={disabled}
+        aria-label={name}
+        title={title}
+        className={`${s.button} ${s[kind]} ${className}`}
+      >
         {Icon ? <Icon size={18} strokeWidth={2} aria-hidden="true" /> : null}
         <span className={s.label}>{label}</span>
         {caret ? <ChevronDown size={16} strokeWidth={2.25} aria-hidden="true" className={s.caret} /> : null}

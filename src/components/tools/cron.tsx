@@ -11,6 +11,7 @@ import { rtl, t } from "@/i18n";
 import { CRON_EXAMPLES, nextRuns, parseCron, usesDayOr } from "@/lib/bytekit/cron";
 import { describeSchedule } from "@/lib/bytekit/schedule-display";
 import { offsetMinutes, relativeTime } from "@/lib/bytekit/time";
+import { datesIn } from "@/lib/dates";
 import { useLocale } from "@/use-locale";
 import own from "./tools.module.css";
 
@@ -37,7 +38,7 @@ export default function Cron() {
   const runs = useMemo(() => (cron && now !== null ? nextRuns(cron, new Date(now), RUNS, zone === "utc") : null), [cron, now, zone]);
   const used = zone === "utc" ? "UTC" : here;
   const written = useMemo(
-    () => new Intl.DateTimeFormat(lang === "en" ? "en-GB" : lang, { weekday: "short", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: cron?.hasSeconds ? "2-digit" : undefined, hourCycle: "h23", timeZone: used }),
+    () => new Intl.DateTimeFormat(datesIn(lang), { weekday: "short", day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit", second: cron?.hasSeconds ? "2-digit" : undefined, hourCycle: "h23", timeZone: used }),
     [lang, cron?.hasSeconds, used],
   );
   const last = runs?.at(-1)?.getTime();

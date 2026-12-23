@@ -65,6 +65,21 @@ describe("Base64", () => {
     expect(() => base64Decode("Zg===")).toThrow(Base64Error);
   });
 
+  it("points at the wrong character where people see it", () => {
+    const where = (text: string) => {
+      try {
+        base64Decode(text);
+      } catch (error) {
+        return error instanceof Base64Error ? [error.values.char, error.values.position] : null;
+      }
+      return null;
+    };
+    expect(where("abc$")).toEqual(["$", 4]);
+    for (const text of ["no Base64 at all!", "RG8g\nbm90\n  !b28=", "data:text/plain;base64,ab!d", " data:text/plain;base64,\n ab!d"]) expect(where(text), text).toEqual(["!", text.indexOf("!") + 1]);
+    expect(where("RG\u200b8g")).toEqual(["U+200B", 3]);
+    expect(where("RG👋8")).toEqual(["👋", 3]);
+  });
+
   it("reads data URLs and sniffs file types", () => {
     const png = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
     expect(dataUrlMediaType(`data:image/png;base64,${png}`)).toBe("image/png");

@@ -14,7 +14,7 @@ import own from "./tools.module.css";
 const report = (headers: HeaderReading[], lang: string): string =>
   headers
     .map(({ name, value, says, parts, notes }) =>
-      [`${name}: ${value}`, `  ${inWords(says, lang)}`, ...parts.map((part) => `  - ${[part.name, part.value].filter(Boolean).join("=")}: ${inWords(part.says, lang)}`), ...notes.map((note) => `  ! ${inWords(note.says, lang)}`)].join("\n"),
+      [value ? `${name}: ${value}` : name, `  ${inWords(says, lang)}`, ...parts.map((part) => `  - ${[part.name, part.value].filter(Boolean).join("=")}: ${inWords(part.says, lang)}`), ...notes.map((note) => `  ! ${inWords(note.says, lang)}`)].join("\n"),
     )
     .join("\n\n");
 
@@ -23,6 +23,7 @@ export default function HttpHeaders() {
   const { state, set } = useTool("http-headers");
   const { result, error } = useMemo(() => attempt(() => (state.input.trim() ? readHeaders(state.input) : null)), [state.input]);
   const headers = result?.headers ?? [];
+  const count = headers.filter(({ opens }) => !opens).length;
   const doubts = headers.reduce((sum, { parts, notes }) => sum + [...parts, ...notes].filter(({ level }) => level === "warn" || level === "bad").length, 0);
   return (
     <Panes lean>
@@ -31,7 +32,7 @@ export default function HttpHeaders() {
       </Writing>
       <Pane
         label="What they say"
-        meta={headers.length ? `${plural(headers.length, "{count} header", "{count} headers")}${doubts ? `, ${plural(doubts, "{count} thing to look at", "{count} things to look at")}` : ""}` : undefined}
+        meta={count ? `${plural(count, "{count} header", "{count} headers")}${doubts ? `, ${plural(doubts, "{count} thing to look at", "{count} things to look at")}` : ""}` : undefined}
         actions={<ResultActions text={report(headers, lang)} file={{ name: "headers", ending: "txt" }} />}
       >
         {headers.length ? (
@@ -55,11 +56,11 @@ export default function HttpHeaders() {
                       </div>
                     ))}
                   </dl>
-                ) : (
+                ) : value ? (
                   <p className={own.raw} data-user-content="" dir="ltr">
                     {value}
                   </p>
-                )}
+                ) : null}
                 <Remarks notes={notes} />
               </li>
             ))}

@@ -342,7 +342,8 @@ html[dir="rtl"] .card {
   flex-direction: column;
   gap: 0.9rem;
   min-height: 17rem;
-  padding: 1.25rem 1.4rem 1.4rem 1.7rem;
+  padding-block: 1.25rem 1.4rem;
+  padding-inline: 1.7rem 1.4rem;
   background: var(--stock);
   color: var(--ink);
 }
@@ -583,5 +584,11 @@ html[dir="rtl"] .next {
   }
   .bigCard {
     margin-inline: calc(-1 * var(--side));
+  }
+}
+@media (max-width: 350px) {
+  .answer h2,
+  .answer[data-best] h2 {
+    font-size: 1.12rem;
   }
 }

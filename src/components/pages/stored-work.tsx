@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Dialog } from "@/components/ui/dialog";
 import { locale, t } from "@/i18n";
 import { toast } from "@/kit";
+import { datesIn } from "@/lib/dates";
 import { getTool, type Slug } from "@/lib/tools";
 import { useLocale } from "@/use-locale";
 import s from "./pages.module.css";
@@ -30,7 +31,7 @@ export function StoredWork() {
   const list = new Intl.ListFormat(lang);
   const names = (slugs: Slug[]) => list.format(slugs.map((slug) => t(getTool(slug).name)));
   const rows: { what: string; which: string }[] = [
-    ...(found?.here ?? []).map(({ slug, at }) => ({ what: slug === "chain" ? t("A text for a chain") : t("A text for the tool {tool}", { tool: t(getTool(slug).name) }), which: t("kept on {date}", { date: new Date(at).toLocaleString(locale(), { dateStyle: "long", timeStyle: "short" }) }) })),
+    ...(found?.here ?? []).map(({ slug, at }) => ({ what: slug === "chain" ? t("A text for a chain") : t("A text for the tool {tool}", { tool: t(getTool(slug).name) }), which: t("kept on {date}", { date: new Date(at).toLocaleString(datesIn(lang), { dateStyle: "long", timeStyle: "short" }) }) })),
     ...(found?.classic.length ? [{ what: t("Texts in the classic design"), which: names(found.classic) }] : []),
     ...(chains.length ? [{ what: t("Your chains"), which: list.format(chains.map(({ name }) => name)) }] : []),
     ...(stars.length ? [{ what: t("Favourites"), which: names(stars) }] : []),
@@ -67,8 +68,9 @@ export function StoredWork() {
           {rows.map(({ what, which }) => (
             <div key={what}>
               <dt>{what}</dt>
-              <dd data-user-content="" dir="auto">
-                {which}
+              {/* Two hundred chains scroll in their own place, also with the arrow keys. */}
+              <dd data-user-content="" tabIndex={which.length > 400 ? 0 : undefined}>
+                <bdi>{which}</bdi>
               </dd>
             </div>
           ))}
@@ -98,5 +100,5 @@ export function StoredWork() {
 /** A date in the words of the language of the page. */
 export function LastChanged({ date }: { date: string }) {
   useLocale();
-  return <p className={s.small}>{t("Last changed on {date}.", { date: new Date(date).toLocaleDateString(locale(), { dateStyle: "long", timeZone: "UTC" }) })}</p>;
+  return <p className={s.small}>{t("Last changed on {date}.", { date: new Date(date).toLocaleDateString(datesIn(locale()), { dateStyle: "long", timeZone: "UTC" }) })}</p>;
 }

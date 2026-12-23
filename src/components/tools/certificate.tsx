@@ -120,8 +120,8 @@ function Document({ one, index, total, others, host }: { one: KeyDocument; index
       <h3>
         <span>{title}</span>
         {name ? (
-          <b data-user-content="" dir="auto">
-            {name}
+          <b data-user-content="">
+            <bdi>{name}</bdi>
           </b>
         ) : null}
       </h3>

@@ -23,6 +23,12 @@
 .button svg {
   flex: none;
 }
+/* Outside English the shared style breaks words on buttons anywhere. Here they stay whole, and a row that is full takes another line. */
+.button.button {
+  min-width: min-content;
+  overflow-wrap: normal;
+  hyphens: manual;
+}
 .label {
   min-width: 0;
 }

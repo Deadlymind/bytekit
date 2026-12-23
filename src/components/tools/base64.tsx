@@ -10,7 +10,7 @@ import type { Opened } from "@/components/bench/bench";
 import { run } from "@/lib/bench/run/base64";
 import type { States } from "@/lib/bench/states";
 import type { Result } from "@/lib/bench/steps";
-import { base64Encode, sniffFileType, utf8Decode } from "@/lib/bytekit/bytes";
+import { Base64Error, base64Encode, sniffFileType, utf8Decode } from "@/lib/bytekit/bytes";
 import { byteCount, characters } from "@/lib/bytekit/display";
 import { useLocale } from "@/use-locale";
 import { FirstBytes, Picture } from "./picture";
@@ -39,6 +39,7 @@ export default function Base64() {
   const bytes = encode ? undefined : result?.bytes;
   const found = useMemo(() => (bytes?.length ? sniffFileType(bytes) : null), [bytes]);
   const binary = !encode && !text && bytes?.length ? bytes : null;
+  const wrong = error instanceof Base64Error ? error.values.position : undefined;
   const picture = opened && encode ? sniffFileType(opened.bytes) : null;
   return (
     <Panes>
@@ -47,6 +48,7 @@ export default function Base64() {
         value={state.input}
         placeholder={encode ? "Type or paste a text to encode, or drop a file" : "Paste Base64 or a data: URL to decode"}
         error={error ? errorText(error) : null}
+        errorAt={typeof wrong === "number" ? wrong - 1 : undefined}
         onChange={(input) => set({ input })}
         file={
           <FileCard>

@@ -2,7 +2,7 @@ import { createHash, createHmac, createPublicKey, X509Certificate } from "node:c
 import { readFile } from "node:fs/promises";
 import { deflateRawSync, gunzipSync, gzipSync, inflateRawSync } from "node:zlib";
 import { expect, type Locator, type Page, test } from "@playwright/test";
-import { settle, shoot, sizes, watch } from "./site";
+import { calm, settle, shoot, sizes, torn, watch } from "./site";
 // What a person does with ByteKit, with results worked out by Node and not by the code of the app.
 
 /** Opens a page and waits until it listens. */
@@ -81,7 +81,11 @@ const samples: [slug: string, check: (page: Page) => Promise<unknown>][] = [
     await expect(page.getByText("clerk-029").first()).toBeVisible();
     await expect(page.getByText("The signature fits", { exact: false }).first()).toBeVisible();
   }],
-  ["http-headers", (page) => expect(page.getByRole("heading", { name: "Content-Security-Policy" })).toBeVisible()],
+  ["http-headers", async (page) => {
+    await expect(page.getByRole("heading", { name: "Content-Security-Policy" })).toBeVisible();
+    await expect(page.getByText("The request succeeded. What the body contains depends on the method.")).toBeVisible();
+    await expect(page.getByText("were left out", { exact: false })).toHaveCount(0);
+  }],
   ["subnet", async (page) => {
     await expect(page.getByText("10.29.80.0/22").first()).toBeVisible();
     await expect(page.getByText("10.29.83.255").first()).toBeVisible();
@@ -469,10 +473,28 @@ test.describe("chains", () => {
     await expect(field(page, "Result")).toHaveValue(sha("sha256", "Do not fold,\nspindle or mutilate.\n"));
     await page.getByRole("button", { name: "Unpack a value from an address" }).click();
     await field(page, "Text to start with").fill("no Base64 at all!");
-    await expect(page.getByText("Step 2 stops here", { exact: false })).toBeVisible();
+    await expect(page.getByText("Step 2 stops here: \"!\" at position 17 is not a Base64 character.")).toBeVisible();
     await shoot(page, "chain.stopped");
     await button(page, "Remove “Base64”").click();
     await button(page, "Remove “JSON formatter”").click();
     await expect(field(page, "Result")).toHaveValue("no Base64 at all!");
   });
+});
+
+test("the names in the header stay whole in every language", async ({ page }) => {
+  test.slow();
+  const found: string[] = [];
+  for (const lang of "ar bn de en es fr hi id it ja ko nl pl pt ru tr uk ur vi zh".split(" ")) {
+    await page.goto(`/faq/?lang=${lang}`);
+    await page.waitForFunction((wanted) => document.documentElement.lang === wanted && document.documentElement.dataset.loadout === "ready", lang);
+    await calm(page);
+    for (const width of [1440, 1280, 1024, 900, 861]) {
+      await page.setViewportSize({ width, height: 800 });
+      const { high, wide } = await page.evaluate(() => ({ high: document.querySelector("header")?.offsetHeight ?? 0, wide: document.documentElement.scrollWidth - document.documentElement.clientWidth }));
+      if (high > 72 || wide > 0) found.push(`${lang} ${width}: ${high} px high, ${wide} px too wide`);
+      const broken = await torn(page);
+      if (broken.length) found.push(`${lang} ${width}: ${broken.join(", ")}`);
+    }
+  }
+  expect(found).toEqual([]);
 });
