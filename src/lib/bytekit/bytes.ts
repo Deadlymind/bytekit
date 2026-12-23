@@ -193,14 +193,16 @@ export function bytesEqual(a: Uint8Array, b: Uint8Array): boolean {
   return diff === 0;
 }
 
+/** In decimal units, the way the tool for data sizes explains them: 1 kB is 1000 bytes. */
 export function formatByteCount(n: number): string {
-  if (n < 1024) return `${n} ${n === 1 ? "byte" : "bytes"}`;
-  const units = ["KB", "MB", "GB", "TB"];
-  let value = n / 1024;
+  if (n < 1000) return `${n} ${n === 1 ? "byte" : "bytes"}`;
+  const units = ["kB", "MB", "GB", "TB"];
+  const written = (value: number) => (value >= 100 ? value.toFixed(0) : value >= 10 ? value.toFixed(1) : value.toFixed(2));
+  let value = n / 1000;
   let u = 0;
-  while (value >= 1024 && u < units.length - 1) {
-    value /= 1024;
+  while (Number(written(value)) >= 1000 && u < units.length - 1) {
+    value /= 1000;
     u++;
   }
-  return `${value >= 100 ? value.toFixed(0) : value >= 10 ? value.toFixed(1) : value.toFixed(2)} ${units[u]}`;
+  return `${written(value)} ${units[u]}`;
 }

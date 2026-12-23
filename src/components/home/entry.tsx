@@ -1,0 +1,208 @@
+"use client";
+
+import { ArrowUpFromLine, FileUp, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { type CSSProperties, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useNow } from "@/components/say/use-now";
+import { Button } from "@/components/ui/button";
+import { plural, t } from "@/i18n";
+import { toast, useCommands, useIntake } from "@/kit";
+import { handOver } from "@/lib/bench/handover";
+import { holePath, PITCH, punch, ROWS } from "@/lib/punch";
+import { type Guess, isClear, recognise } from "@/lib/recognise";
+import { FAMILIES, getTool, toolHref, TOOLS } from "@/lib/tools";
+import { useLocale } from "@/use-locale";
+import { Answer } from "./answer";
+import s from "./home.module.css";
+import { type SampleId, samples } from "./samples";
+
+/** The field of holes is wide and low, so that the answers stay in view. */
+const field = { step: 11.2, wide: 5.2, high: 8.8 };
+const HEIGHT = ROWS.length * field.step;
+/** A text file is read into the slot. Anything larger belongs into the tools that work with files. */
+const LARGEST = 2 * 1024 * 1024;
+
+type Texts = Record<SampleId, string>;
+const start = Object.fromEntries(samples.map(({ id, text }) => [id, text])) as Texts;
+// What was typed stays while the app is open, also when somebody comes back from a tool.
+let kept: { active: SampleId; texts: Texts } = { active: "token", texts: start };
+
+function Punched({ text }: { text: string }) {
+  const id = useId();
+  // One card holds one line.
+  const line = text.split("\n", 1)[0].slice(0, 80);
+  return (
+    <svg className={s.punched} viewBox={`0 0 ${80 * PITCH} ${HEIGHT}`} preserveAspectRatio="none" aria-hidden="true" focusable="false">
+      <defs>
+        <pattern id={id} width={PITCH} height={HEIGHT} patternUnits="userSpaceOnUse">
+          {ROWS.slice(2).map((row, index) => (
+            <text key={row} x={PITCH / 2} y={(index + 2) * field.step + 8.1} textAnchor="middle" fontSize="7" fill="var(--ink)" opacity="0.36" fontFamily="var(--print)">
+              {row}
+            </text>
+          ))}
+        </pattern>
+      </defs>
+      <rect width={80 * PITCH} height={HEIGHT} fill={`url(#${id})`} />
+      <path d={holePath(punch(line), field)} fill="var(--hole)" />
+    </svg>
+  );
+}
+
+/** The top edges of all cards that stay in the drawer. A card that was pulled leaves a gap. */
+function Edges({ pulled }: { pulled: string[] }) {
+  return (
+    <div className={s.edges} aria-hidden="true">
+      {FAMILIES.flatMap(({ id }) => TOOLS.filter(({ family }) => family === id)).map(({ slug, family }) => (
+        <i key={slug} data-family={family} data-pulled={pulled.includes(slug) || undefined} />
+      ))}
+    </div>
+  );
+}
+
+export function Entry() {
+  useLocale();
+  const router = useRouter();
+  const [{ active, texts }, setAll] = useState(kept);
+  useEffect(() => {
+    kept = { active, texts };
+  }, [active, texts]);
+  const text = texts[active];
+  const slow = useDeferredValue(text);
+  const now = useNow(60_000);
+  const guesses = useMemo(() => recognise(slow, { now }), [slow, now]);
+  const cards = guesses.slice(0, 3);
+  const more = guesses.slice(3);
+  const clear = isClear(guesses);
+  const area = useRef<HTMLTextAreaElement>(null);
+
+  const write = (id: SampleId, next: string) => setAll((all) => ({ active: id, texts: { ...all.texts, [id]: next } }));
+  const choose = (id: SampleId) => {
+    setAll((all) => ({ ...all, active: id }));
+    if (id === "own") area.current?.focus();
+  };
+  const open = (guess: Guess) => {
+    handOver(guess.slug, guess.state);
+    router.push(toolHref(guess.slug));
+  };
+  const intake = useIntake({
+    accept: "",
+    dropText: t("Drop a file to read it"),
+    onFiles: (files) => {
+      const [file] = files;
+      if (!file) return;
+      if (file.size > LARGEST) {
+        toast.error(t("{name} is too large for this slot. Open Hash, Base64 or Compress, which work with whole files.", { name: file.name }));
+        return;
+      }
+      void file.text().then((read) => {
+        const before = texts.own;
+        // Bytes that are not text turn into the sign for unreadable characters.
+        if (read.includes("\ufffd")) toast(t("{name} is not a text file, so some of it cannot be read here. Base64, Hash and Certificate open such files.", { name: file.name }));
+        write("own", read);
+        if (before) toast(t("{name} is in the slot.", { name: file.name }), { id: "slot", action: { label: t("Undo"), onClick: () => write("own", before) } });
+      });
+    },
+  });
+  const wipe = () => {
+    const before = text;
+    write(active, "");
+    area.current?.focus();
+    toast(t("The slot is empty."), { id: "slot", action: { label: t("Undo"), onClick: () => write(active, before) } });
+  };
+  useCommands([
+    { id: "best", title: cards[0] ? t("Open {tool} with this text", { tool: t(getTool(cards[0].slug).name) }) : t("Open the best card"), group: t("Slot"), keys: "mod+enter", when: cards.length > 0, run: () => cards[0] && open(cards[0]) },
+    { id: "file", title: t("Open a file"), group: t("Slot"), keys: "mod+o", run: () => intake.pick() },
+    { id: "clear", title: t("Empty the slot"), group: t("Slot"), when: text !== "", run: wipe },
+  ]);
+  const verdict = !guesses.length
+    ? t("The slot is empty.")
+    : clear
+      ? t("Best card: {tool}.", { tool: t(getTool(guesses[0].slug).name) }) + " " + plural(guesses.length - 1, "{count} other card fits.", "{count} other cards fit.")
+      : t("Nothing special about this text. These cards take any text.");
+
+  return (
+    <>
+      <section className={`${s.slot} wrap`} aria-labelledby="slot-title">
+        <div className={s.head}>
+          <h1 id="slot-title">Paste anything</h1>
+          <p>ByteKit says what it is and pulls the card that answers it. {TOOLS.length} tools for developers, and nothing you paste leaves this browser.</p>
+        </div>
+        <div className={s.guides}>
+          <div className={s.tabs} role="group" aria-label={t("Samples")}>
+            {samples.map(({ id, label }) => (
+              <button key={id} type="button" className={s.tab} aria-pressed={active === id} onClick={() => choose(id)}>
+                {t(label)}
+              </button>
+            ))}
+          </div>
+          <div className={s.helpers}>
+            <Button kind="quiet" icon={FileUp} onClick={() => intake.pick()}>
+              {t("Open a file")}
+            </Button>
+            <Button kind="quiet" icon={X} disabled={text === ""} title={text === "" ? t("The slot is already empty") : undefined} onClick={wipe}>
+              {t("Clear")}
+            </Button>
+          </div>
+        </div>
+        <div className={s.card} data-dragging={intake.dragging || undefined}>
+          <textarea
+            ref={area}
+            className={s.text}
+            value={text}
+            dir="auto"
+            spellCheck={false}
+            autoComplete="off"
+            autoCapitalize="off"
+            autoCorrect="off"
+            aria-label={t("Paste a text here")}
+            aria-describedby="slot-verdict"
+            placeholder={t("Paste or type something here")}
+            onChange={(event) => write(active, event.target.value)}
+          />
+          <Punched text={slow} />
+        </div>
+        {intake.field}
+      </section>
+      <section className={`${s.answers} on-bed`} aria-label={t("Cards that fit")}>
+        <p id="slot-verdict" className="sr" role="status">
+          {verdict}
+        </p>
+        <div className={`${s.pulled} wrap`}>
+          {cards.length ? (
+            <ol className={s.cards} key={cards.map(({ slug }) => slug).join()}>
+              {cards.map((guess, rank) => (
+                <li key={guess.slug} className={s.place} data-rank={rank} style={{ "--rank": rank } as CSSProperties}>
+                  <Answer guess={guess} best={rank === 0} onOpen={() => open(guess)} />
+                </li>
+              ))}
+            </ol>
+          ) : (
+            <p className={s.waiting}>
+              <ArrowUpFromLine size={26} aria-hidden="true" />
+              {t("Put something into the slot, and the cards that fit come up here.")}
+            </p>
+          )}
+        </div>
+        <Edges pulled={cards.map(({ slug }) => slug)} />
+        {more.length ? (
+          <p className={`${s.more} wrap`}>
+            <span>{t("These would take it too:")}</span>
+            {more.map((guess) => (
+              <a
+                key={guess.slug}
+                href={toolHref(guess.slug)}
+                onClick={(event) => {
+                  if (event.metaKey || event.ctrlKey || event.shiftKey) return;
+                  event.preventDefault();
+                  open(guess);
+                }}
+              >
+                {t(getTool(guess.slug).name)}
+              </a>
+            ))}
+          </p>
+        ) : null}
+      </section>
+    </>
+  );
+}

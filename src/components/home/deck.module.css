@@ -1,0 +1,193 @@
+.search {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  width: min(24rem, 100%);
+  min-height: 3rem;
+  padding-inline: 0.9rem;
+  border: 1.5px solid var(--edge);
+  background: var(--paper);
+}
+.search:focus-within {
+  border-color: var(--ink);
+  outline: 3px solid var(--red);
+  outline-offset: 1px;
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.9rem;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+}
+.search input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.none {
+  max-width: 36rem;
+  padding-block: 2rem 4rem;
+  font-size: 1.25rem;
+}
+
+.wallets {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: 2.5rem clamp(1.25rem, 2.4vw, 2.25rem);
+}
+.wallet h3 {
+  margin-bottom: 0.7rem;
+  font-size: 1.35rem;
+}
+
+/* The cards stand one behind the other. The front one shows its whole face, and moves down for one that is turned. */
+.stack {
+  --strip: 3.25rem;
+  --whole: 11.25rem;
+  height: calc((var(--cards) - 1) * var(--strip) + var(--whole) + 1.4rem);
+  padding: 0.7rem 0.7rem 0;
+  overflow: clip;
+  background: var(--bed);
+}
+.place {
+  position: relative;
+  height: var(--strip);
+  perspective: 60rem;
+  transition: height var(--calm) var(--ease);
+}
+.place[data-turned] {
+  height: calc(var(--whole) + 0.35rem);
+}
+.card {
+  position: absolute;
+  inset: 0 0 auto;
+  height: var(--whole);
+  color: var(--ink);
+  transform-style: preserve-3d;
+  transition: transform 420ms var(--ease);
+}
+.place[data-turned] .card {
+  transform: rotateX(180deg);
+}
+.face,
+.back {
+  --corner: 13px;
+  position: absolute;
+  inset: 0;
+  backface-visibility: hidden;
+  background: linear-gradient(var(--cut-angle), transparent var(--corner), var(--stock) calc(var(--corner) + 0.6px));
+}
+/* The upper edge of a card, where it lies on the one behind it. */
+.face::before {
+  content: "";
+  position: absolute;
+  inset: 0 0 auto;
+  height: 1.5px;
+  margin-inline-start: var(--corner);
+  background: color-mix(in srgb, var(--bed) 34%, var(--stock));
+}
+.back {
+  display: grid;
+  align-content: space-between;
+  gap: 0.6rem;
+  padding: 0.9rem 3.4rem 0.9rem 1.15rem;
+  transform: rotateX(180deg);
+  overflow: hidden;
+}
+html[dir="rtl"] .back {
+  padding: 0.9rem 1.15rem 0.9rem 3.4rem;
+}
+.back a {
+  width: fit-content;
+  font-weight: 650;
+}
+.open {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  align-content: start;
+  gap: 0.35rem;
+  margin-inline-end: 3rem;
+  padding: 0 8.75rem 0 1.35rem;
+  text-decoration: none;
+}
+html[dir="rtl"] .open {
+  padding: 0 1.35rem 0 8.75rem;
+}
+/* Of a card that stands behind another one only the strip above that one can be pressed. */
+.place:not(:last-child) .open {
+  bottom: auto;
+  height: var(--strip);
+  overflow: hidden;
+}
+.open b {
+  display: flex;
+  align-items: center;
+  min-height: var(--strip);
+  font-family: var(--print);
+  font-size: 1.16rem;
+  letter-spacing: -0.04em;
+  line-height: 1.1;
+  text-decoration: underline transparent 2px;
+  text-underline-offset: 0.25em;
+  transition: text-decoration-color var(--quick) var(--ease);
+}
+.open:hover b {
+  text-decoration-color: currentcolor;
+}
+.open span {
+  font-size: 0.9688rem;
+  line-height: 1.4;
+}
+.open:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -4px;
+}
+.holes {
+  position: absolute;
+  inset-inline-end: 3rem;
+  top: 0.55rem;
+  width: auto;
+  height: calc(100% - 1.1rem);
+  pointer-events: none;
+}
+.turn {
+  position: absolute;
+  inset-block-start: 0.2rem;
+  inset-inline-end: 0.1rem;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  background: none;
+  color: var(--ink);
+}
+.turn:hover {
+  background: var(--stock-over);
+}
+.turn:focus-visible {
+  outline: 3px solid var(--ink);
+  outline-offset: -3px;
+}
+
+@media (max-width: 1100px) {
+  .wallets {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 700px) {
+  .wallets {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.75rem;
+  }
+  .stack {
+    --strip: 3rem;
+    margin-inline: calc(-1 * var(--side));
+  }
+}

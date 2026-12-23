@@ -119,7 +119,7 @@ export function decodeEntities(text: string, resolveNamed?: (name: string) => st
     if (body[0] === "#") {
       const isHex = body[1] === "x" || body[1] === "X";
       let code = parseInt(body.slice(isHex ? 2 : 1), isHex ? 16 : 10);
-      if (code in WINDOWS_1252) code = WINDOWS_1252[code];
+      if (Object.hasOwn(WINDOWS_1252, code)) code = WINDOWS_1252[code];
       if (code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) code = 0xfffd;
       decoded++;
       return String.fromCodePoint(code);

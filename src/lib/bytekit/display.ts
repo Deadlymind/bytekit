@@ -6,7 +6,7 @@ import { humanDuration, splitDuration } from "./units";
 export function byteCount(n: number) {
   const lang = locale();
   if (lang === "en") return formatByteCount(n);
-  if (n < 1024) return unit(n, "byte", lang);
+  if (n < 1000) return unit(n, "byte", lang);
   const [amount, suffix] = formatByteCount(n).split(" ");
   return Number(amount).toLocaleString(lang, { minimumFractionDigits: amount.split(".")[1]?.length ?? 0 }) + " " + suffix;
 }

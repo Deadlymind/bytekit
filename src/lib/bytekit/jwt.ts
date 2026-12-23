@@ -1,4 +1,5 @@
 import { InputError } from "./input-error";
+import { type Say, say } from "./say";
 /** JSON Web Token decoding and HMAC signature verification (RFC 7519, RFC 7515). */
 
 import { Base64Error, base64Decode, base64Encode, bytesEqual, utf8Decode, utf8Encode } from "./bytes";
@@ -249,15 +250,15 @@ export const HMAC_ALGORITHMS: Record<string, "SHA-256" | "SHA-384" | "SHA-512"> 
   HS512: "SHA-512",
 };
 
-export function describeAlgorithm(alg: string | null): string {
-  if (!alg) return "The header has no alg value.";
-  if (alg in HMAC_ALGORITHMS) return `HMAC with ${HMAC_ALGORITHMS[alg]}: signed and verified with the same shared secret.`;
-  if (/^RS(256|384|512)$/.test(alg)) return `RSA PKCS#1 v1.5 with SHA-${alg.slice(2)}: signed with a private key, verified with the public key.`;
-  if (/^PS(256|384|512)$/.test(alg)) return `RSA-PSS with SHA-${alg.slice(2)}: signed with a private key, verified with the public key.`;
-  if (/^ES(256|384|512)$/.test(alg)) return `ECDSA with SHA-${alg.slice(2)}: signed with a private key, verified with the public key.`;
-  if (alg === "EdDSA") return "EdDSA (Ed25519 or Ed448): signed with a private key, verified with the public key.";
-  if (alg.toLowerCase() === "none") return "Unsigned token. Anyone can change it; a server must never accept it.";
-  return "Not a standard JWS algorithm.";
+export function describeAlgorithm(alg: string | null): Say {
+  if (!alg) return say("The header has no alg value.");
+  if (Object.hasOwn(HMAC_ALGORITHMS, alg)) return say("HMAC with {hash} uses the same secret for signing and verification.", { hash: HMAC_ALGORITHMS[alg] });
+  const family = { RS: "RSA PKCS#1 v1.5", PS: "RSA-PSS", ES: "ECDSA" };
+  const match = /^(RS|PS|ES)(256|384|512)$/.exec(alg);
+  const scheme = match ? `${family[match[1] as keyof typeof family]} (SHA-${match[2]})` : alg === "EdDSA" ? "EdDSA (Ed25519 / Ed448)" : null;
+  if (scheme) return say("{scheme} signs with a private key and verifies with the public key.", { scheme });
+  if (alg.toLowerCase() === "none") return say("Unsigned token. Anyone can change it; a server must never accept it.");
+  return say("Not a standard JWS algorithm.");
 }
 
 export interface VerifyResult {
@@ -276,7 +277,7 @@ export async function verifyHmacSignature(
   secret: Uint8Array,
 ): Promise<VerifyResult | null> {
   const algorithm = jwt.algorithm;
-  if (!algorithm || !(algorithm in HMAC_ALGORITHMS)) return null;
+  if (!algorithm || !Object.hasOwn(HMAC_ALGORITHMS, algorithm)) return null;
   if (secret.length === 0) return { valid: false, algorithm, expected: "" };
   const mac = await digest(HMAC_ALGORITHMS[algorithm], utf8Encode(jwt.signingInput), secret);
   return { valid: bytesEqual(mac, jwt.signature), algorithm, expected: base64Encode(mac, { urlSafe: true }) };
@@ -285,7 +286,7 @@ export async function verifyHmacSignature(
 /** Builds an HS256/384/512 token. Only used for the sample token, so that its dates are always current. */
 export async function signHmacJwt(header: Record<string, unknown>, payload: Record<string, unknown>, secret: Uint8Array): Promise<string> {
   const alg = String(header.alg);
-  if (!(alg in HMAC_ALGORITHMS)) throw new JwtError("Only HS256, HS384 and HS512 can be signed here.");
+  if (!Object.hasOwn(HMAC_ALGORITHMS, alg)) throw new JwtError("Only HS256, HS384 and HS512 can be signed here.");
   const encode = (value: unknown) => base64Encode(utf8Encode(JSON.stringify(value)), { urlSafe: true });
   const signingInput = `${encode(header)}.${encode(payload)}`;
   const mac = await digest(HMAC_ALGORITHMS[alg], utf8Encode(signingInput), secret);

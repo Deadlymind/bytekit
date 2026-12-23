@@ -1,4 +1,5 @@
 import { InputError } from "./input-error";
+import { type ReadNumber, readNumber } from "./number";
 /** Data size and duration conversion. */
 
 // --- Data size -------------------------------------------------------------------------------
@@ -64,17 +65,14 @@ export function resolveSizeUnit(text: string): SizeUnit | null {
 export class UnitParseError extends InputError {}
 
 /** Parses "1.5 GiB", "512MB", "100 Mbit" or a bare number (using `defaultUnit`). Returns the size in bits. */
-export function parseSize(input: string, defaultUnit = "B"): { bits: number; unit: SizeUnit; value: number } {
-  const raw = input.trim();
-  // "1,024 MB" uses the comma to group thousands; "1,5 GB" uses it as the decimal mark.
-  const text = /^[+-]?\d+,\d{1,2}(?!\d)/.test(raw) && !raw.includes(".") ? raw.replace(",", ".") : raw.replace(/,/g, "");
-  const match = /^([+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?)\s*([a-zA-Z/]*)$/.exec(text);
-  if (!match) throw new UnitParseError("Enter a number, optionally followed by a unit such as MB or GiB.");
-  const value = Number(match[1]);
-  if (!Number.isFinite(value) || value < 0) throw new UnitParseError("Enter a number that is zero or more.");
-  const unit = match[2] === "" ? sizeUnit(defaultUnit) : resolveSizeUnit(match[2]);
+export function parseSize(input: string, defaultUnit = "B"): { bits: number; unit: SizeUnit; value: number; doubt: ReadNumber["doubt"] } {
+  const match = /^(.*?\d[.,]?(?:e[+-]?\d+)?)\s*(\p{L}[\p{L}/]*)?$/iu.exec(input.trim());
+  const number = match ? readNumber(match[1]) : null;
+  if (!match || !number) throw new UnitParseError("Enter a number, optionally followed by a unit such as MB or GiB.");
+  if (number.value < 0) throw new UnitParseError("Enter a number that is zero or more.");
+  const unit = match[2] ? resolveSizeUnit(match[2]) : sizeUnit(defaultUnit);
   if (!unit) throw new UnitParseError("“{unit}” is not a unit this tool knows.", { unit: match[2] });
-  return { bits: value * unit.bits, unit, value };
+  return { bits: number.value * unit.bits, unit, value: number.value, doubt: number.doubt };
 }
 
 /** Formats a number with up to `digits` significant digits and no trailing zeros, without scientific notation where practical. */
@@ -165,11 +163,10 @@ export function durationUnit(id: string): DurationUnit {
 export function parseDuration(input: string, defaultUnit = "s"): number {
   const text = input.trim();
   if (text === "") throw new UnitParseError("Enter a duration.");
-  // "1,500" groups thousands; "1,5" uses the comma as the decimal mark (the same rule as parseSize).
-  const bare = /^[+-]?\d+,\d{1,2}$/.test(text) ? text.replace(",", ".") : text.replace(/,/g, "");
-  if (/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(bare)) return Number(bare) * durationUnit(defaultUnit).ns;
+  const bare = readNumber(text);
+  if (bare) return bare.value * durationUnit(defaultUnit).ns;
 
-  const iso = /^([+-])?P(?:(\d+(?:\.\d+)?)Y)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)W)?(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:\.\d+)?)H)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:[.,]\d+)?)S)?)?$/i.exec(text);
+  const iso = /^([+-])?P(?:(\d+(?:\.\d+)?)Y)?(?:(\d+(?:\.\d+)?)M)?(?:(\d+(?:\.\d+)?)W)?(?:(\d+(?:\.\d+)?)D)?(?:T(?:(\d+(?:[.,]\d+)?)H)?(?:(\d+(?:[.,]\d+)?)M)?(?:(\d+(?:[.,]\d+)?)S)?)?$/i.exec(text);
   if (iso && text.length > 1 && !/^[+-]?PT?$/i.test(text)) {
     const n = (v: string | undefined) => (v ? Number(v.replace(",", ".")) : 0);
     const total =
@@ -178,29 +175,46 @@ export function parseDuration(input: string, defaultUnit = "s"): number {
     return iso[1] === "-" ? -total : total;
   }
 
-  const clock = /^(-)?(?:(\d+):)?(\d+):(\d+(?:\.\d+)?)$/.exec(text);
+  const clock = /^(-)?(?:(\d+):)?(\d+):(\d+(?:[.,]\d+)?)$/.exec(text);
   if (clock) {
-    const total = (Number(clock[2] ?? 0) * 3600 + Number(clock[3]) * 60 + Number(clock[4])) * 1e9;
+    const total = (Number(clock[2] ?? 0) * 3600 + Number(clock[3]) * 60 + Number(clock[4].replace(",", "."))) * 1e9;
     return clock[1] ? -total : total;
   }
 
   const negative = text.startsWith("-");
-  const pattern = /((?:\d+\.?\d*|\.\d+))\s*([\p{L}\p{M}]+)/gu;
+  const pattern = /(\d[\d.,]*|\.\d+)\s*([\p{L}\p{M}]+)/gu;
   let total = 0;
   let count = 0;
   let match: RegExpExecArray | null;
-  const body = text.replace(/^[+-]\s*/, "").replace(/,|\band\b/gi, " ");
+  // Commas between the parts of a list, not the ones inside a number.
+  const body = text.replace(/^[+-]\s*/, "").replace(/,(?!\d)|(?<!\d),|\band\b/gi, " ");
   while ((match = pattern.exec(body))) {
     const raw = match[2];
-    const id = DURATION_ALIASES[raw] ?? DURATION_ALIASES[raw.toLowerCase()];
-    if (!id) throw new UnitParseError("“{unit}” is not a time unit this tool knows.", { unit: raw });
-    total += Number(match[1]) * durationUnit(id).ns;
+    const name = [raw, raw.toLowerCase()].find((word) => Object.hasOwn(DURATION_ALIASES, word));
+    if (!name) throw new UnitParseError("“{unit}” is not a time unit this tool knows.", { unit: raw });
+    const number = readNumber(match[1]);
+    if (!number) break;
+    total += number.value * durationUnit(DURATION_ALIASES[name]).ns;
     count++;
   }
   if (count === 0 || body.replace(pattern, "").trim() !== "") {
     throw new UnitParseError("Could not read that duration. Try “1h 30m”, “90 minutes”, “1:30:00” or “PT1H30M”.");
   }
   return negative ? -total : total;
+}
+
+/** The first number in a duration that can be read in two ways, as 1,500 can. */
+export function durationDoubt(input: string): ReadNumber["doubt"] {
+  const text = input.trim();
+  // ISO 8601 knows only decimal marks, and a clock has its own rules.
+  if (/^[+-]?P/i.test(text) || text.includes(":")) return null;
+  const bare = readNumber(text);
+  if (bare) return bare.doubt;
+  for (const [, number] of text.matchAll(/(\d[\d.,]*|\.\d+)\s*[\p{L}\p{M}]+/gu)) {
+    const doubt = readNumber(number)?.doubt;
+    if (doubt) return doubt;
+  }
+  return null;
 }
 
 export function convertDuration(ns: number): { unit: DurationUnit; value: number; text: string }[] {

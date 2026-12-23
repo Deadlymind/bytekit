@@ -60,7 +60,7 @@ describe("JWT decoding", () => {
     expect(jwt.payload).toBeNull();
     expect(jwt.payloadText).toBe("hello");
     expect(jwt.signature.length).toBe(0);
-    expect(describeAlgorithm(jwt.algorithm)).toMatch(/Unsigned/);
+    expect(describeAlgorithm(jwt.algorithm).text).toMatch(/Unsigned/);
   });
 });
 
@@ -127,7 +127,7 @@ describe("JWT signature verification", () => {
       expect((await verifyHmacSignature(decodeJwt(token), utf8Encode("other")))?.valid).toBe(false);
     }
     expect(await verifyHmacSignature({ algorithm: "RS256", signingInput: "a.b", signature: new Uint8Array(1) }, secret)).toBeNull();
-    expect(describeAlgorithm("RS256")).toMatch(/public key/);
+    expect(describeAlgorithm("RS256")).toEqual({ text: "{scheme} signs with a private key and verifies with the public key.", values: { scheme: "RSA PKCS#1 v1.5 (SHA-256)" } });
   });
 });
 

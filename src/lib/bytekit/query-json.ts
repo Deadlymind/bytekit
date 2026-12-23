@@ -1,6 +1,7 @@
 import { InputError } from "./input-error";
 /** Query string / form data to JSON, and back. */
 
+import { readJson } from "./json";
 import { parseQuery, urlEncode, type QueryParam } from "./url";
 
 export interface QueryToJsonOptions {
@@ -108,7 +109,10 @@ export function pairsToJson(pairs: QueryParam[], options: QueryToJsonOptions = {
       } else {
         let child = node.get(segment);
         if (!(child instanceof Map)) {
+          // "a=1&a[b]=2": the plain value goes first, under an empty name.
+          const plain = child;
           child = new Map() as Node;
+          if (plain !== undefined) child.set(path[i + 1] === "" ? "0" : "", plain);
           node.set(segment, child);
         }
         node = child;
@@ -147,6 +151,14 @@ function flatten(value: Json, prefix: string, style: ArrayStyle, out: QueryParam
   out.push({ key: prefix, value: value === null ? "" : String(value) });
 }
 
+/** Lists and objects without anything in them, which a query string has no way to write. */
+export function emptyParts(value: unknown, prefix = ""): string[] {
+  if (value === null || typeof value !== "object") return [];
+  const entries = Object.entries(value);
+  if (!entries.length) return prefix ? [prefix] : [];
+  return entries.flatMap(([key, inner]) => emptyParts(inner, prefix ? `${prefix}[${key}]` : key));
+}
+
 /** Turns a JSON object into a query string. Nested objects use bracket keys: `user[name]=a`. */
 export function jsonToQuery(json: string, style: ArrayStyle = "brackets", encode = true): string {
   let value: Json;
@@ -155,8 +167,9 @@ export function jsonToQuery(json: string, style: ArrayStyle = "brackets", encode
     const reviver = (_key: string, v: unknown, context?: { source?: string }) =>
       typeof v === "number" && !Number.isSafeInteger(v) && context?.source && /^-?\d+$/.test(context.source) ? context.source : v;
     value = JSON.parse(json, reviver as (key: string, value: unknown) => unknown) as Json;
-  } catch (error) {
-    throw new QueryJsonError("Not valid JSON: {detail}", { detail: error instanceof Error ? error.message : "parse error" });
+  } catch {
+    readJson(json); // Says where it is broken.
+    throw new QueryJsonError("This is not valid JSON.");
   }
   if (value === null || typeof value !== "object" || Array.isArray(value)) throw new QueryJsonError("The JSON must be an object, such as {\"page\": 2}.");
   const pairs: QueryParam[] = [];

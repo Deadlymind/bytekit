@@ -1,3 +1,4 @@
+import { InputError } from "./input-error";
 /** URL encoding, decoding and parsing. */
 
 export type UrlEncodeMode = "component" | "uri" | "form" | "all";
@@ -85,6 +86,8 @@ export function urlDecode(text: string, options: { plusAsSpace?: boolean } = {})
 export interface QueryParam {
   key: string;
   value: string;
+  /** Written without an equals sign. */
+  bare?: true;
 }
 
 /** Splits a query string (with or without the leading `?`) into decoded pairs, keeping order and duplicates. */
@@ -101,6 +104,7 @@ export function parseQuery(query: string): QueryParam[] {
       return {
         key: urlDecode(rawKey, { plusAsSpace: true }).text,
         value: urlDecode(rawValue, { plusAsSpace: true }).text,
+        ...(eq === -1 ? { bare: true as const } : {}),
       };
     });
 }
@@ -113,7 +117,7 @@ function encodeQueryPart(text: string): string {
 export function buildQuery(params: QueryParam[]): string {
   return params
     .filter((p) => p.key !== "" || p.value !== "")
-    .map((p) => (p.value === "" ? encodeQueryPart(p.key) : `${encodeQueryPart(p.key)}=${encodeQueryPart(p.value)}`))
+    .map((p) => (p.value === "" && p.bare ? encodeQueryPart(p.key) : `${encodeQueryPart(p.key)}=${encodeQueryPart(p.value)}`))
     .join("&");
 }
 
@@ -146,7 +150,7 @@ export interface ParsedUrl extends UrlParts {
 
 const DEFAULT_PORTS: Record<string, string> = { "http:": "80", "https:": "443", "ws:": "80", "wss:": "443", "ftp:": "21", "ssh:": "22", "sftp:": "22" };
 
-export class UrlParseError extends Error {}
+export class UrlParseError extends InputError {}
 
 export function parseUrl(input: string): ParsedUrl {
   const text = input.trim();

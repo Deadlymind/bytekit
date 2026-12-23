@@ -156,7 +156,7 @@ describe("URL parser", () => {
     expect(parseQuery("?a=1&b=two%20words&c")).toEqual([
       { key: "a", value: "1" },
       { key: "b", value: "two words" },
-      { key: "c", value: "" },
+      { key: "c", value: "", bare: true },
     ]);
     expect(buildQuery([{ key: "a", value: "1" }, { key: "", value: "" }, { key: "redirect", value: "https://x.test/a?b=c" }])).toBe(
       "a=1&redirect=https://x.test/a%3Fb%3Dc",

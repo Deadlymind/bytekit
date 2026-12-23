@@ -1,0 +1,449 @@
+import { createHash, createHmac, createPublicKey, X509Certificate } from "node:crypto";
+import { readFile } from "node:fs/promises";
+import { deflateRawSync, gunzipSync, gzipSync, inflateRawSync } from "node:zlib";
+import { expect, type Locator, type Page, test } from "@playwright/test";
+import { settle, shoot, sizes, watch } from "./site";
+// What a person does with ByteKit, with results worked out by Node and not by the code of the app.
+
+/** Opens a page and waits until it listens. */
+async function open(page: Page, address: string): Promise<void> {
+  await page.goto(address);
+  await page.waitForFunction(() => document.documentElement.dataset.loadout === "ready");
+}
+const field = (page: Page | Locator, name: string) => page.getByRole("textbox", { name, exact: true });
+const button = (page: Page | Locator, name: string) => page.getByRole("button", { name, exact: true });
+/** The value that stands beside a name. */
+const fact = (page: Page, name: string) => page.locator("dl > div", { has: page.locator("dt", { hasText: new RegExp(`^${name.replace(/[()]/g, "\\$&")}$`) }) }).locator("dd > :first-child");
+const copied = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
+async function saved(page: Page, act: () => Promise<unknown>): Promise<{ name: string; bytes: Buffer; text: string }> {
+  const [download] = await Promise.all([page.waitForEvent("download"), act()]);
+  const bytes = await readFile(await download.path());
+  return { name: download.suggestedFilename(), bytes, text: bytes.toString("utf8") };
+}
+async function choose(page: Page, name: string, content: Buffer, mimeType = "text/plain"): Promise<void> {
+  const chooser = page.waitForEvent("filechooser");
+  await button(page, "Open a file").click();
+  await (await chooser).setFiles({ name, mimeType, buffer: content });
+}
+/** Everything this browser has stored for the site, as one text. */
+const everythingStored = (page: Page) =>
+  page.evaluate(async () => {
+    const found = [JSON.stringify({ ...localStorage }), JSON.stringify({ ...sessionStorage })];
+    for (const { name } of await indexedDB.databases()) {
+      if (!name) continue;
+      const db = await new Promise<IDBDatabase>((done, failed) => {
+        const request = indexedDB.open(name);
+        request.onsuccess = () => done(request.result);
+        request.onerror = () => failed(request.error);
+      });
+      for (const store of db.objectStoreNames) {
+        const all = await new Promise<unknown[]>((done, failed) => {
+          const request = db.transaction(store).objectStore(store).getAll();
+          request.onsuccess = () => done(request.result);
+          request.onerror = () => failed(request.error);
+        });
+        found.push(JSON.stringify(all));
+      }
+      db.close();
+    }
+    return found.join("\n");
+  });
+const keepOn = async (page: Page) => {
+  await page.getByText("Keep my work", { exact: true }).click();
+  await expect(page.getByRole("checkbox", { name: "Keep my work" })).toBeChecked();
+};
+const keptNow = (page: Page) => expect(page.getByText("Kept in this browser, and nowhere else.")).toBeVisible();
+
+const sha = (algorithm: string, data: string | Buffer) => createHash(algorithm).update(data).digest("hex");
+const deckText = "Do not fold, spindle or mutilate.";
+
+/** What every tool shows with the sample it opens with. */
+const samples: [slug: string, check: (page: Page) => Promise<unknown>][] = [
+  ["base64", (page) => expect(field(page, "Base64")).toHaveValue(Buffer.from(deckText).toString("base64"))],
+  ["url-encode", (page) => expect(field(page, "Encoded")).toHaveValue(encodeURIComponent("cards & holes: 80 columns, 12 rows?"))],
+  ["html-entities", async (page) => {
+    const escaped = await field(page, "Escaped").inputValue();
+    expect(escaped).not.toMatch(/[<>"']/);
+    expect(await page.evaluate((html) => new DOMParser().parseFromString(html, "text/html").body.textContent, escaped)).toBe(`<p title="Nora's card">Punched & sorted, 80 × 12 © 1928</p>`);
+  }],
+  ["unicode-escape", (page) => expect(field(page, "Escaped")).toHaveValue("Gr\\u00f6\\u00dfe \\u6d1e \\u2713 \\ud83d\\udc4b")],
+  ["compress", async (page) => {
+    await expect(field(page, "Compressed")).not.toHaveValue("");
+    expect(gunzipSync(Buffer.from(await field(page, "Compressed").inputValue(), "base64")).toString()).toContain("Card 32: do not fold, spindle or mutilate.\n");
+  }],
+  ["url-parser", async (page) => {
+    await expect(field(page, "Address")).toHaveValue(/^https:\/\/cards\.example:8443/);
+    await expect(page.getByRole("textbox", { name: "Value of sort" })).toHaveValue("colour");
+  }],
+  ["jwt", async (page) => {
+    await expect(page.getByText("clerk-029").first()).toBeVisible();
+    await expect(page.getByText("The signature fits", { exact: false }).first()).toBeVisible();
+  }],
+  ["http-headers", (page) => expect(page.getByRole("heading", { name: "Content-Security-Policy" })).toBeVisible()],
+  ["subnet", async (page) => {
+    await expect(page.getByText("10.29.80.0/22").first()).toBeVisible();
+    await expect(page.getByText("10.29.83.255").first()).toBeVisible();
+    await expect(page.getByText("1,022").first()).toBeVisible();
+  }],
+  ["http-status", async (page) => {
+    await field(page, "Code or words").fill("teapot");
+    await expect(page.getByText("418", { exact: true })).toBeVisible();
+    await field(page, "Code or words").fill("");
+  }],
+  ["mime-types", async (page) => {
+    await field(page, "Ending, file name or type").fill("deck.tar.gz");
+    await expect(page.getByText("application/gzip").first()).toBeVisible();
+    await field(page, "Ending, file name or type").fill("");
+  }],
+  ["hash", async (page) => {
+    await expect(page.locator("output")).toHaveText(sha("sha256", deckText));
+    for (const [name, node] of [["SHA-512", "sha512"], ["SHA-384", "sha384"], ["SHA-1", "sha1"], ["MD5", "md5"]]) await expect(fact(page, name)).toHaveText(sha(node, deckText));
+  }],
+  ["uuid", async (page) => {
+    const ids = field(page, "New IDs");
+    await expect(ids).toHaveValue(/^([0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\n?){5}$/);
+  }],
+  ["certificate", async (page) => {
+    const pem = await field(page, "Certificate or key").inputValue();
+    const first = new X509Certificate(pem);
+    await expect(page.getByText(first.fingerprint256.toLowerCase().replaceAll(":", ""), { exact: false }).or(page.getByText(first.fingerprint256)).first()).toBeVisible();
+  }],
+  ["timestamp", async (page) => {
+    await expect(page.getByText("2009-02-13T23:31:30.000Z").first()).toBeVisible();
+  }],
+  ["number-base", async (page) => {
+    await expect(field(page, "Hexadecimal")).toHaveValue("788");
+    await expect(field(page, "Binary")).toHaveValue("111 1000 1000");
+    await expect(field(page, "Octal")).toHaveValue("3 610");
+    await expect(field(page, "Base 36")).toHaveValue((1928).toString(36));
+  }],
+  ["color", (page) => expect(field(page, "RGB")).toHaveValue("rgb(246 201 189)")],
+  ["data-size", (page) => expect(fact(page, "Exact bytes")).toHaveText((1.5 * 1024 ** 3).toLocaleString("en-US"))],
+  ["duration", (page) => expect(fact(page, "ISO 8601")).toHaveText("P2DT5H30M")],
+  ["json", async (page) => {
+    const text = await field(page, "Formatted").inputValue();
+    expect(JSON.parse(text)).toEqual({ deck: "Drawer nine", cards: [{ no: 29, stock: "salmon", holes: [12, 1] }, { no: 80, stock: "manila", holes: [] }], sorted: true, weight: 1.1 });
+    // Another parser would have written 1.1.
+    expect(text).toContain('"weight": 1.10');
+  }],
+  ["query-to-json", async (page) => {
+    expect(JSON.parse(await field(page, "JSON").inputValue())).toEqual({ deck: "drawer nine", hole: ["12", "1"], reader: { name: "Nora", shift: "night" }, sorted: "true" });
+  }],
+  ["string-escape", (page) => expect(field(page, "Escaped")).toHaveValue(JSON.stringify(`Nora said: "Don't fold it."\nC:\\decks\\nine\t29`))],
+  ["text-inspector", (page) => expect(page.getByText("U+200B").first()).toBeVisible()],
+  ["chmod", async (page) => {
+    await expect(fact(page, "Symbolic")).toHaveText("rwxr-xr-x");
+    await expect(page.locator("output")).toHaveText("chmod 755 punch.sh");
+  }],
+  ["cron", async (page) => {
+    await expect(page.locator("output").first()).toContainText("15");
+    await expect(fact(page, "10")).not.toHaveText("–");
+  }],
+];
+
+for (const [slug, check] of samples) {
+  test(`${slug} answers its sample, on a desktop and on a phone`, async ({ page }) => {
+    const problems = watch(page);
+    await open(page, `/tools/${slug}/`);
+    await check(page);
+    await settle(page);
+    await shoot(page, `tool.${slug}.desktop`);
+    await page.setViewportSize(sizes.phone);
+    await settle(page);
+    await shoot(page, `tool.${slug}.phone`, true);
+    await page.setViewportSize(sizes.desktop);
+    await page.emulateMedia({ colorScheme: "dark" });
+    await settle(page);
+    await shoot(page, `tool.${slug}.dark`);
+    expect(problems).toEqual([]);
+  });
+}
+
+test.describe("the slot on the front page", () => {
+  test("knows what was pasted, and hands it over without writing it into the address", async ({ page }) => {
+    await open(page, "/");
+    await expect(page.getByRole("heading", { level: 2, name: "JWT decoder", exact: true })).toBeVisible();
+    await button(page, "Your own").click();
+    const slot = page.getByRole("textbox", { name: "Paste a text here" });
+    for (const [text, card] of [
+      ["1767225600", "Timestamps"],
+      ["*/5 8-18 * * mon-fri", "Cron explainer"],
+      ["192.168.4.0/24", "Subnet calculator"],
+      ["%7B%22deck%22%3A9%7D", "URL encode"],
+      ["d41d8cd98f00b204e9800998ecf8427e", "Hash generator"],
+      ["0199d6c1-7e00-7029-8080-123456789abc", "UUID generator"],
+      ["https://cards.example/drawer?sort=colour", "URL parser"],
+      ['{"deck": 9, "cards": [29]}', "JSON formatter"],
+      ["#b3261e", "Colour converter"],
+      ["rwxr-x---", "chmod"],
+    ]) {
+      await slot.fill(text);
+      await expect(page.getByRole("article").first().getByRole("heading"), text).toHaveText(card);
+    }
+    await slot.fill("rwxr-x---");
+    await page.getByRole("article").first().getByRole("button", { name: /^Open/ }).click();
+    await expect(page).toHaveURL(/\/tools\/chmod\/$/);
+    await expect(page.locator("output")).toHaveText("chmod 750 punch.sh");
+    await page.goBack();
+    await expect(page.getByRole("textbox", { name: "Paste a text here" })).toHaveValue("rwxr-x---");
+  });
+
+  test("works with the keyboard alone, from the text to the copied answer", async ({ page }) => {
+    await open(page, "/");
+    await page.keyboard.press("Tab");
+    await expect(page.getByRole("link", { name: "Skip to the content" })).toBeFocused();
+    await page.getByRole("textbox", { name: "Paste a text here" }).focus();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("RG8gbm90IGZvbGQ=");
+    await expect(page.getByRole("article").first().getByRole("heading")).toHaveText("Base64");
+    await page.keyboard.press("Control+Enter");
+    await expect(page).toHaveURL(/\/tools\/base64\/$/);
+    await expect(field(page, "Decoded")).toHaveValue("Do not fold");
+    await field(page, "Decoded").focus();
+    for (let step = 0; step < 12; step += 1) {
+      await page.keyboard.press("Shift+Tab");
+      if (await button(page, "Copy").evaluate((element) => element === document.activeElement)) break;
+    }
+    await expect(button(page, "Copy")).toBeFocused();
+    await page.keyboard.press("Enter");
+    await expect.poll(() => copied(page)).toBe("Do not fold");
+  });
+});
+
+test.describe("a bench", () => {
+  test("is edited, undone, redone, cleared and brought back", async ({ page }) => {
+    await open(page, "/tools/base64/");
+    const text = field(page, "Text");
+    await text.click();
+    await page.keyboard.type("Kärtchen 👋🏽 \u0000?");
+    const wanted = Buffer.from(await text.inputValue()).toString("base64");
+    await expect(field(page, "Base64")).toHaveValue(wanted);
+    await button(page, "Undo").click();
+    await expect(text).toHaveValue(deckText);
+    await button(page, "Redo").click();
+    await expect(field(page, "Base64")).toHaveValue(wanted);
+    await page.keyboard.press("Control+z");
+    await expect(text).toHaveValue(deckText);
+    await button(page, "Clear").click();
+    await expect(text).toHaveValue("");
+    await page.locator("[data-toast], .k-toasts").getByRole("button", { name: "Undo" }).first().click();
+    await expect(text).toHaveValue(deckText);
+  });
+
+  test("copies and saves every byte", async ({ page }) => {
+    await open(page, "/tools/base64/");
+    const bytes = Buffer.from(Array.from({ length: 1000 }, (_, index) => (index * 37) % 256));
+    await choose(page, "holes.bin", bytes, "application/octet-stream");
+    await expect(field(page, "Base64")).toHaveValue(bytes.toString("base64"));
+    await button(page, "Copy").click();
+    await expect.poll(() => copied(page)).toBe(bytes.toString("base64"));
+    const text = await saved(page, () => button(page, "Save").click());
+    expect(text.text).toBe(bytes.toString("base64"));
+    await button(page, "Close the file").click();
+    await page.getByText("Decode", { exact: true }).click();
+    // Without padding, in the alphabet for addresses, and broken into lines.
+    await field(page, "Base64").fill(bytes.toString("base64url").replace(/(.{40})/g, "$1\n"));
+    const file = await saved(page, () => button(page, "Save").click());
+    expect(file.bytes.equals(bytes)).toBe(true);
+  });
+
+  test("packs and unpacks what Node packs and unpacks", async ({ page }) => {
+    await open(page, "/tools/compress/");
+    const text = "Größe 洞 👋\r\n".repeat(400);
+    await field(page, "Text").fill(text);
+    const gz = await saved(page, () => button(page, "Save").click());
+    // A text field knows only one kind of line end.
+    expect(gunzipSync(gz.bytes).toString()).toBe(text.replaceAll("\r\n", "\n"));
+    expect(gz.name).toBe("text.txt.gz");
+    await page.getByText("Unpack", { exact: true }).click();
+    await choose(page, "deck.csv.gz", gzipSync(Buffer.from(text)), "application/gzip");
+    const back = await saved(page, () => button(page, "Save").click());
+    expect(back.name).toBe("deck.csv");
+    expect(back.text).toBe(text);
+    await button(page, "Close the file").click();
+    await field(page, "Compressed data").fill(deflateRawSync(Buffer.from(deckText)).toString("base64"));
+    await expect(field(page, "Unpacked")).toHaveValue(deckText);
+  });
+
+  test("hashes files byte by byte, small ones and large ones", async ({ page }) => {
+    test.setTimeout(120_000);
+    await open(page, "/tools/hash/");
+    const windows = Buffer.from("Deck nine\r\nDo not fold\r\n");
+    await choose(page, "windows.txt", windows);
+    await expect(page.locator("output")).toHaveText(sha("sha256", windows));
+    await expect(fact(page, "MD5")).toHaveText(sha("md5", windows));
+    await button(page, "Close the file").click();
+    // Larger than what is read in one go.
+    const large = Buffer.alloc(33_000_001, "punched card ");
+    await choose(page, "large.bin", large, "application/octet-stream");
+    await expect(page.locator("output")).toHaveText(sha("sha256", large), { timeout: 90_000 });
+    for (const [name, node] of [["SHA-512", "sha512"], ["SHA-1", "sha1"], ["MD5", "md5"]]) await expect(fact(page, name)).toHaveText(sha(node, large));
+    await field(page, "Compare with a hash you were given").fill(sha("sha1", large).toUpperCase());
+    await expect(page.getByText("The expected hash matches the SHA-1 result.", { exact: false })).toBeVisible();
+    await button(page, "Close the file").click();
+    await page.getByText("HMAC", { exact: true }).click();
+    await field(page, "Text").fill(deckText);
+    await field(page, "Secret key").fill("drawer nine");
+    await expect(page.locator("output")).toHaveText(createHmac("sha256", "drawer nine").update(deckText).digest("hex"));
+  });
+
+  test("reads tokens signed by Node, and says when one was changed", async ({ page }) => {
+    await open(page, "/tools/jwt/");
+    const part = (value: object) => Buffer.from(JSON.stringify(value)).toString("base64url");
+    const body = `${part({ alg: "HS512", typ: "JWT", kid: "dräwer/9" })}.${part({ sub: "洞-29", exp: 1_600_000_000, admin: false })}`;
+    const signature = createHmac("sha512", "spindle").update(body).digest("base64url");
+    await field(page, "Token").fill(`Bearer ${body}.${signature}`);
+    await field(page, "The shared secret").fill("spindle");
+    await expect(page.getByText("The signature fits", { exact: false }).first()).toBeVisible();
+    await expect(page.getByText("洞-29").first()).toBeVisible();
+    await field(page, "The shared secret").fill("spindel");
+    await expect(page.getByText("The signature fits", { exact: false })).toHaveCount(0);
+  });
+
+  test("shows a time in the zone of the visitor", async ({ browser }) => {
+    const context = await browser.newContext({ timezoneId: "America/New_York", locale: "en-US" });
+    const page = await context.newPage();
+    await open(page, "/tools/timestamp/");
+    // One second before and at the moment the clocks go back in 2026: 2:00 becomes 1:00.
+    await field(page, "Timestamp or date").fill("1793512799");
+    await expect(page.getByText("01:59:59", { exact: false }).first()).toBeVisible();
+    await expect(page.getByText("-04:00", { exact: false }).first()).toBeVisible();
+    await field(page, "Timestamp or date").fill("1793512800");
+    await expect(page.getByText("01:00:00", { exact: false }).first()).toBeVisible();
+    await expect(page.getByText("-05:00", { exact: false }).first()).toBeVisible();
+    await context.close();
+  });
+
+  test("reads a public key the way Node does", async ({ page }) => {
+    await open(page, "/tools/certificate/");
+    const pem = await field(page, "Certificate or key").inputValue();
+    const key = createPublicKey(new X509Certificate(pem).publicKey.export({ type: "spki", format: "pem" }));
+    await field(page, "Certificate or key").fill(key.export({ type: "spki", format: "pem" }).toString());
+    const { modulusLength, namedCurve } = key.asymmetricKeyDetails ?? {};
+    await expect(page.getByText(String(modulusLength ?? (namedCurve === "prime256v1" ? "P-256" : namedCurve)), { exact: false }).first()).toBeVisible();
+  });
+
+  test("makes sorted UUIDs of version 7", async ({ page }) => {
+    await open(page, "/tools/uuid/");
+    await page.getByRole("radio", { name: /UUID v7/ }).check({ force: true });
+    await field(page, "How many").fill("1000");
+    await expect.poll(async () => (await field(page, "New IDs").inputValue()).split("\n").length).toBe(1000);
+    const ids = (await field(page, "New IDs").inputValue()).split("\n");
+    expect(new Set(ids).size).toBe(1000);
+    expect([...ids].sort()).toEqual(ids);
+    expect(ids.every((id) => /^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id))).toBe(true);
+    const made = Number.parseInt(ids[0].replaceAll("-", "").slice(0, 12), 16);
+    expect(Math.abs(made - Date.now())).toBeLessThan(60_000);
+  });
+});
+
+test.describe("what is kept", () => {
+  test("nothing, until somebody asks for it", async ({ page }) => {
+    await open(page, "/tools/base64/");
+    await field(page, "Text").fill("my private note 4711");
+    // Another tool and back: still there, as long as the page is open.
+    await page.getByRole("navigation", { name: "Tools" }).getByRole("link", { name: "JSON formatter", exact: true }).click();
+    await expect(page).toHaveURL(/\/tools\/json\/$/);
+    await page.goBack();
+    await expect(field(page, "Text")).toHaveValue("my private note 4711");
+    await page.waitForTimeout(1200);
+    expect(await everythingStored(page)).not.toContain("4711");
+    await page.reload();
+    await expect(field(page, "Text")).toHaveValue(deckText);
+  });
+
+  test("the last text of a tool once it is switched on, and never a token", async ({ page }) => {
+    await open(page, "/tools/base64/");
+    await keepOn(page);
+    await field(page, "Text").fill("my own note 0815");
+    await keptNow(page);
+    await page.reload();
+    await expect(field(page, "Text")).toHaveValue("my own note 0815");
+    await expect(field(page, "Base64")).toHaveValue(Buffer.from("my own note 0815").toString("base64"));
+    const token = `${Buffer.from('{"alg":"HS256"}').toString("base64url")}.${Buffer.from('{"sub":"secret-clerk"}').toString("base64url")}.${"q".repeat(43)}`;
+    await field(page, "Text").fill(token);
+    await expect(page.getByText("This looks like a token or a key, so it is not kept.")).toBeVisible();
+    await open(page, "/tools/jwt/");
+    await field(page, "Token").fill(token);
+    await field(page, "The shared secret").fill("hunter2-hunter2");
+    await page.waitForTimeout(1500);
+    const stored = await everythingStored(page);
+    expect(stored).toContain("0815");
+    expect(stored).not.toContain(token.slice(0, 30));
+    expect(stored).not.toContain("hunter2");
+    // Off again: what was kept goes.
+    await page.getByText("Keep my work", { exact: true }).click();
+    await expect.poll(() => everythingStored(page)).not.toContain("0815");
+    await page.goto("/tools/base64/");
+    await expect(field(page, "Text")).toHaveValue(deckText);
+  });
+
+  test("is listed on the page about privacy, and removed there", async ({ page }) => {
+    await open(page, "/tools/duration/");
+    await keepOn(page);
+    await field(page, "Duration").fill("90 minutes");
+    await keptNow(page);
+    await page.goto("/privacy/");
+    await expect(page.getByText("A text for the tool Duration")).toBeVisible();
+    await shoot(page, "privacy.kept");
+    await button(page, "Clear saved work").click();
+    await page.getByRole("dialog").getByRole("button", { name: "Clear saved work" }).click();
+    await expect(page.getByText("Nothing.", { exact: true })).toBeVisible();
+    await page.goto("/tools/duration/");
+    await expect(field(page, "Duration")).toHaveValue("2d 5h 30m");
+  });
+});
+
+test.describe("chains", () => {
+  test("a result goes on from tool to tool, and the steps are kept and run again", async ({ page }) => {
+    const data = { deck: "Drawer nine", cards: [29, 80] };
+    await open(page, "/tools/url-encode/");
+    await page.getByText("Decode", { exact: true }).click();
+    await field(page, "Encoded").fill(encodeURIComponent(Buffer.from(JSON.stringify(data)).toString("base64")));
+    await button(page, "Pass on").click();
+    await page.getByRole("button", { name: /^Base64/ }).first().click();
+    await expect(page).toHaveURL(/\/tools\/base64\/$/);
+    await expect(field(page, "Decoded")).toHaveValue(JSON.stringify(data));
+    await button(page, "Pass on").click();
+    await page.getByRole("button", { name: /^JSON/ }).first().click();
+    await expect(field(page, "Formatted")).toHaveValue(JSON.stringify(data, null, 2));
+    await shoot(page, "chain.trail");
+    await button(page, "Keep this chain").click();
+    await field(page.getByRole("dialog"), "Name").fill("Unpack a deck");
+    await button(page.getByRole("dialog"), "Keep").click();
+    await page.getByRole("button", { name: "Open it" }).click();
+    await expect(page).toHaveURL(/\/chains\/$/);
+    await expect(field(page, "Result")).toHaveValue(JSON.stringify(data, null, 2));
+    // Another text, tomorrow.
+    await page.reload();
+    await page.getByRole("button", { name: "Unpack a deck" }).click();
+    const other = { deck: "Größe 洞", cards: [] };
+    await field(page, "Text to start with").fill(encodeURIComponent(Buffer.from(JSON.stringify(other)).toString("base64")));
+    await expect(field(page, "Result")).toHaveValue(JSON.stringify(other, null, 2));
+    await button(page, "Copy").click();
+    await expect.poll(() => copied(page)).toBe(JSON.stringify(other, null, 2));
+    await shoot(page, "chain.kept", true);
+    await button(page, "Delete this chain").click();
+    await expect(page.getByRole("button", { name: "Unpack a deck" })).toHaveCount(0);
+    await button(page, "Undo").last().click();
+    await expect(page.getByRole("button", { name: "Unpack a deck" })).toHaveCount(1);
+  });
+
+  test("the ready ones give what Node gives, and say where they stop", async ({ page }) => {
+    await open(page, "/chains/");
+    await page.getByRole("button", { name: "Put JSON into an address, packed small" }).click();
+    const input = await field(page, "Text to start with").inputValue();
+    await expect(field(page, "Result")).not.toHaveValue("");
+    const packed = Buffer.from(decodeURIComponent(await field(page, "Result").inputValue()), "base64");
+    expect(inflateRawSync(packed).toString()).toBe(JSON.stringify(JSON.parse(input)));
+    await page.getByRole("button", { name: "Clean a text, then hash it" }).click();
+    await expect(field(page, "Result")).toHaveValue(sha("sha256", "Do not fold,\nspindle or mutilate.\n"));
+    await page.getByRole("button", { name: "Unpack a value from an address" }).click();
+    await field(page, "Text to start with").fill("no Base64 at all!");
+    await expect(page.getByText("Step 2 stops here", { exact: false })).toBeVisible();
+    await shoot(page, "chain.stopped");
+    await button(page, "Remove “Base64”").click();
+    await button(page, "Remove “JSON formatter”").click();
+    await expect(field(page, "Result")).toHaveValue("no Base64 at all!");
+  });
+});

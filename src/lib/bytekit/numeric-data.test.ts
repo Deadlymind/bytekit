@@ -74,8 +74,12 @@ describe("number bases", () => {
     expect(bitView(-129n, 8).truncated).toBe(true);
     expect(bitView(0xdeadbeefn, 32).bytes).toEqual(["de", "ad", "be", "ef"]);
     expect(bitView(5n, 16).setBits).toBe(2);
-    expect(toggleBit(5n, 1)).toBe(7n);
-    expect(toggleBit(5n, 0)).toBe(4n);
+    expect(toggleBit(5n, 1, 8)).toBe(7n);
+    expect(toggleBit(5n, 0, 8)).toBe(4n);
+    // A view of 8 bits must not throw away the bits it does not show.
+    expect(toggleBit(0x1234n, 0, 8)).toBe(0x1235n);
+    expect(toggleBit(-1n, 0, 8)).toBe(-2n);
+    expect(toggleBit(-1n, 7, 8)).toBe(127n);
   });
 
   it("picks a fitting width", () => {
@@ -334,18 +338,24 @@ describe("cron", () => {
       ["0 0 1 * *", "At 00:00, on the 1st of the month."],
       ["0 0 1 1 *", "At 00:00, on the 1st of the month, in January."],
       ["0 */6 * * *", "At minute 0, every 6 hours."],
-      ["*/5 9-17 * * *", "Every 5 minutes, every hour from 09:00 through 17:00."],
+      ["*/5 9-17 * * *", "Every 5 minutes, from 09:00 through 17:59."],
+      ["0 9-17 * * *", "At minute 0, every hour from 09:00 through 17:00."],
+      ["*/7 * * * *", "At minutes 0, 7, 14, 21, 28, 35, 42, 49 and 56 past every hour."],
+      ["10/25 * * * *", "At minutes 10 and 35 past every hour."],
+      ["0 */5 * * *", "At 00:00, 05:00, 10:00, 15:00 and 20:00."],
+      ["0 0 */10 * *", "At 00:00, on the 1st, the 11th, the 21st and the 31st of the month."],
+      ["0 0 * * */2", "At 00:00, on Sunday, Tuesday, Thursday and Saturday."],
       ["0 8-18/2 * * mon-fri", "At minute 0, every 2 hours from 08:00 through 18:00, Monday through Friday."],
       ["15 14 1 * 5", "At 14:15, on the 1st of the month or on Friday."],
       ["0 0 * * 0", "At 00:00, on Sunday."],
       ["0 0 * * 7", "At 00:00, on Sunday."],
       ["0 12 * jan,jul *", "At 12:00, in January and July."],
-      ["0 0 */2 * *", "At 00:00, every 2nd day of the month."],
+      ["0 0 */2 * *", "At 00:00, every 2nd day of the month, starting on the 1st."],
       ["0 0 1,15 * *", "At 00:00, on the 1st and the 15th of the month."],
       ["5/20 * * * *", "Every 20 minutes starting at minute 5 past every hour."],
       ["10-20 3 * * *", "Every minute from 10 through 20 during the hour of 03:00."],
       ["0 0 * 6-8 *", "At 00:00, in June through August."],
-      ["0 0 * */3 *", "At 00:00, every 3rd month."],
+      ["0 0 * */3 *", "At 00:00, in January, April, July and October."],
       ["@daily", "At 00:00."],
       ["@hourly", "At minute 0 past every hour."],
       ["*/10 * * * * *", "Every 10 seconds, every minute."],

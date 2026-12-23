@@ -1,0 +1,284 @@
+import { bitLength, formatInBase, parseInBase } from "../bytekit/bases";
+import { COMMON_MODES, parseMode, toOctal, toSymbolic } from "../bytekit/chmod";
+import { colorNames, nameOfColor, parseColor, summarizeColor } from "../bytekit/color";
+import { parseCron } from "../bytekit/cron";
+import { algorithmsForHash, normalizeExpectedHash } from "../bytekit/hash";
+import { findStatus } from "../bytekit/http-status";
+import { inspectId } from "../bytekit/ids";
+import { mimeForExtension, mimeForType } from "../bytekit/mime";
+import { say } from "../bytekit/say";
+import { describeBlock, readBlock } from "../bytekit/subnet";
+import { parseTime } from "../bytekit/time";
+import { compactDuration, formatNumber, humanSize, isoDuration, parseDuration, parseSize } from "../bytekit/units";
+import { parseUrl } from "../bytekit/url";
+import { splitPairs } from "../bytekit/query-json";
+import { attempt, cut, type Detector, type Row } from "./guess";
+// Short things: one value that is written in a way of its own.
+
+const word = (text: string): boolean => !/\s/.test(text);
+
+export const id: Detector = ({ text }) => {
+  const found = attempt(() => inspectId(text));
+  if (!found) return null;
+  const time: Row[] = found.timestamp !== null && Math.abs(found.timestamp) < 8.64e15 ? [{ label: "Made", value: { time: found.timestamp } }] : [];
+  if (found.kind === "ulid") {
+    // Any 26 letters fit the pattern, a date of our time does not come by chance.
+    if (found.timestamp === null || found.timestamp < Date.UTC(2010, 0) || found.timestamp > Date.UTC(2045, 0)) return null;
+    return { slug: "uuid", sure: 93, why: say("26 characters of the ULID alphabet, and they begin with a date."), main: "ULID", rows: time, state: { inspect: text } };
+  }
+  const dashes = text.includes("-");
+  const random = found.version === 4;
+  return {
+    slug: "uuid",
+    sure: dashes ? 98 : random ? 72 : found.version ? 48 : 22,
+    why: dashes ? say("Five groups of hexadecimal digits: 8, 4, 4, 4 and 12.") : say("32 hexadecimal digits are also a UUID without its dashes."),
+    main: found.version ? say("UUID, version {version}", { version: found.version }) : say("UUID"),
+    rows: [...time, ...(dashes ? [] : [{ label: "With dashes", value: found.canonical }])],
+    state: { inspect: text },
+  };
+};
+
+export const time: Detector = ({ text }) => {
+  if (/^\d{9,19}(?:\.\d{1,9})?$/.test(text)) {
+    const digits = text.split(".")[0].length;
+    if (![9, 10, 13, 16, 19].includes(digits)) return null;
+    const found = attempt(() => parseTime(text));
+    if (!found || found.ms < Date.UTC(1990, 0)) return null;
+    const near = found.ms > Date.UTC(2001, 0) && found.ms < Date.UTC(2040, 0);
+    const unit = { s: say("{digits} digits: seconds since 1970.", { digits }), ms: say("{digits} digits: milliseconds since 1970.", { digits }), us: say("{digits} digits: microseconds since 1970.", { digits }), ns: say("{digits} digits: nanoseconds since 1970.", { digits }) };
+    return { slug: "timestamp", sure: digits === 9 ? 45 : near ? 90 : 52, why: unit[found.unit ?? "s"], main: { time: found.ms }, rows: [{ label: "ISO 8601", value: new Date(found.ms).toISOString() }], state: { input: text, unit: "auto" } };
+  }
+  const iso = /^\d{4}-\d{2}-\d{2}(?:[T ]\d{2}:\d{2}(?::\d{2}(?:[.,]\d+)?)?\s*(?:Z|[+-]\d{2}:?\d{2}|UTC|GMT)?)?$/i.test(text);
+  const spoken = /^(?:(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,?\s+)?(?:\d{1,2}[\s-](?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*[\s-]\d{4}|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\s+\d{1,2},?\s+\d{4})\b[\d:\s.apmgutcz+-]*$/i.test(text);
+  if (!iso && !spoken) return null;
+  const zoned = /(?:Z|[+-]\d{2}:?\d{2}|UTC|GMT)$/i.test(text);
+  const found = attempt(() => parseTime(text, "auto", true));
+  if (!found) return null;
+  return {
+    slug: "timestamp",
+    sure: iso ? 95 : 90,
+    why: iso ? say("A date in the order year, month, day.") : say("A date with the month in letters."),
+    main: { time: found.ms },
+    rows: [{ label: "Unix seconds", value: String(Math.floor(found.ms / 1000)) }, ...(zoned || text.length <= 10 ? [] : [{ label: "Time zone", value: say("None given, so read as UTC") }])],
+    state: { input: text, unit: "auto", assumeUtc: !zoned },
+  };
+};
+
+export const hash: Detector = ({ text }) => {
+  const integrity = /^(sha(?:256|384|512))-([A-Za-z0-9+/]{43,88}={0,2})$/.exec(text);
+  const listed = /^(?:(?:md5|sha-?\d{1,3})\s*[:=]\s*)?([0-9a-f]{32,128})(?:\s+[*]?\S.*)?$/i.exec(text);
+  if (!integrity && !listed) return null;
+  const expected = normalizeExpectedHash(integrity ? integrity[2] : text);
+  const fits = algorithmsForHash(expected);
+  if (!fits.length) return null;
+  const named = integrity !== null || /^(?:md5|sha)/i.test(text) || /\s/.test(text);
+  return {
+    slug: "hash",
+    sure: named ? 94 : expected.length === 32 ? 70 : 87,
+    why: integrity ? say("Written as pages do for the integrity of a script.") : say("{count} hexadecimal digits: the length of {algorithm}.", { count: expected.length, algorithm: fits.join(", ") }),
+    main: fits.join(", "),
+    rows: [{ label: "Turning it back", value: say("Not possible. Compare it with a text or a file.") }],
+    state: { expected, input: "" },
+  };
+};
+
+/** Short words that are far more often words than colours. */
+const usualWords = new Set(["add", "bad", "bed", "bee", "cab", "dad", "dab", "ebb", "fab", "fad", "fed", "fee", "face", "fade", "cafe", "beef", "dead", "deaf", "feed", "babe", "bead", "decade", "facade", "accede", "efface", "deface"]);
+
+export const color: Detector = ({ text }) => {
+  const lower = text.toLowerCase().replace(/;$/, "");
+  const marked = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.test(lower);
+  const written = /^(?:rgba?|hsla?|oklch)\(.+\)$/.test(lower);
+  const named = colorNames().includes(lower);
+  const bare = /^[0-9a-f]{6}$|^([0-9a-f])\1\1$/.test(lower) && !/^\d+$/.test(lower) && !usualWords.has(lower);
+  if (!marked && !written && !named && !bare) return null;
+  const found = attempt(() => parseColor(lower));
+  if (!found) return null;
+  const facts = summarizeColor(found.rgb);
+  const name = nameOfColor(found.rgb);
+  return {
+    slug: "color",
+    sure: marked ? 97 : written ? 98 : named ? 80 : 60,
+    why: marked ? say("A # and {count} hexadecimal digits.", { count: lower.length - 1 }) : written ? say("A colour as CSS writes it.") : named ? say("One of the 148 colour names of CSS.") : say("{count} hexadecimal digits, as colours have.", { count: lower.length }),
+    main: marked && name ? name : written || named ? facts.hex : facts.rgbText,
+    rows: [{ label: "HSL", value: facts.hslText }, { label: "OKLCH", value: facts.oklchText }],
+    swatch: facts.hex,
+    state: { text: marked || written || named ? text : `#${lower}` },
+  };
+};
+
+export const network: Detector = ({ text }) => {
+  const shape = /^\[?((?:\d{1,3}\.){3}\d{1,3}|[0-9a-f]*:[0-9a-f:.]*(?:%\w+)?)\]?((?::\d{1,5})?)(\/\d{1,3}|\s+(?:\d{1,3}\.){3}\d{1,3})?$/i.exec(text);
+  if (!shape || (shape[1].includes(":") && (shape[1].match(/:/g)?.length ?? 0) < 2)) return null;
+  if (shape[2] && shape[1].includes(":") && !text.startsWith("[")) return null;
+  const input = shape[1].replace(/%\w+$/, "") + (shape[3] ?? "").replace(/\s+/, " ");
+  const found = attempt(() => describeBlock(readBlock(input)));
+  if (!found) return null;
+  const { version, prefix } = found.block;
+  const block = Boolean(shape[3]);
+  return {
+    slug: "subnet",
+    sure: 96,
+    why: block ? say("An IPv{version} address with the size of its network.", { version }) : say("An IPv{version} address.", { version }),
+    main: block ? `${found.network} – ${found.last}` : found.purpose.name === "Public address" ? say("Public address") : say(found.purpose.name),
+    rows: [
+      ...(block ? [{ label: "Machines", value: found.hosts > 10n ** 15n ? `2^${(version === 4 ? 32 : 128) - prefix}` : formatNumber(Number(found.hosts), 15) }, { label: "Mask", value: found.mask }] : [{ label: "Reverse lookup", value: found.reverse.length > 60 ? `…${found.reverse.slice(-40)}` : found.reverse }]),
+      ...(shape[2] ? [{ label: "Port", value: shape[2].slice(1) }] : []),
+    ],
+    state: { input },
+  };
+};
+
+export const address: Detector = ({ text }) => {
+  if (!word(text)) return null;
+  const scheme = /^(?:[a-z][a-z0-9+.-]*:\/\/|mailto:|tel:)\S+$/i.test(text) && !/^data:/i.test(text);
+  const bare = /^(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+\p{L}{2,}(?::\d{1,5})?(?:[/?#]\S*)?$/u.test(text);
+  if (!scheme && !bare) return null;
+  const found = attempt(() => parseUrl(text));
+  if (!found) return null;
+  const more = /[/?#]./.test(text.replace(/^[a-z]+:\/\//i, ""));
+  // "report.pdf" is a file, "example.com" is an address.
+  const file = !scheme && !more && mimeForExtension(text) !== undefined;
+  return {
+    slug: "url-parser",
+    sure: scheme ? 96 : file ? 24 : more ? 82 : 56,
+    why: scheme ? say("It starts with {scheme}", { scheme: found.protocol }) : say("Names with dots between them, as an address has."),
+    main: cut(found.host || found.pathname, 60),
+    rows: [...(found.pathname.length > 1 && found.host ? [{ label: "Path", value: cut(found.pathname, 60) }] : []), ...(found.params.length ? [{ label: "Parameters", value: String(found.params.length) }] : []), ...(found.port ? [{ label: "Port", value: found.port }] : [])],
+    state: { input: text },
+  };
+};
+
+export const query: Detector = ({ text }) => {
+  if (!/^\??[^\s=&?#]+(?:=[^\s&]*)?(?:&[^\s=&]+(?:=[^\s&]*)?)*$/.test(text) || !text.includes("=")) return null;
+  const pairs = splitPairs(text.replace(/^\?/, ""));
+  const several = pairs.length > 1;
+  if (!pairs.length || (!several && (!text.startsWith("?") || pairs[0].key === ""))) return null;
+  return {
+    slug: "query-to-json",
+    sure: 87,
+    why: say("Names and values with = and & between them, as after the ? of an address."),
+    main: say("{count} parameters", { count: pairs.length }),
+    rows: pairs.slice(0, 3).map(({ key, value }) => ({ label: cut(key, 24), value: cut(value, 50) })),
+    state: { mode: "to-json", input: text },
+  };
+};
+
+export const cron: Detector = ({ text }) => {
+  const line = text.replace(/\s+/g, " ");
+  const fields = line.split(" ");
+  const macro = /^@(?:yearly|annually|monthly|weekly|daily|midnight|hourly)$/i.test(line);
+  // Five plain numbers are far more often just five numbers.
+  if (!macro && ((fields.length !== 5 && fields.length !== 6) || !/[*/]|\d-\d|,/.test(line) || !fields.every((field) => /^[\d*?/,a-z-]+$/i.test(field)))) return null;
+  const found = attempt(() => parseCron(line));
+  if (!found) return null;
+  const sure = macro || fields.filter((field) => field.includes("*")).length > 0 ? 95 : 55;
+  return { slug: "cron", sure, why: macro ? say("One of the shortcuts of cron.") : say("{count} fields of numbers and stars, as in a crontab.", { count: fields.length }), main: { cron: line }, state: { input: text } };
+};
+
+export const mode: Detector = ({ text }) => {
+  const command = /^(?:sudo\s+)?chmod\s+(?:-R\s+)?(\S+)(?:\s+(\S.*))?$/.exec(text);
+  const body = command?.[1] ?? text;
+  const letters = /^[-dlcbps]?(?:[r-][w-][xsS-]){2}[r-][w-][xtT-]$/.test(body) && /[rwx]/.test(body);
+  const clauses = /^[ugoa]*[+=-][rwxXst]+(?:,[ugoa]*[+=-][rwxXst]*)*$/.test(body) && (command !== null || /^[ugoa]/.test(body));
+  const octal = /^[0-7]{3,4}$/.test(body);
+  if (!letters && !clauses && !octal) return null;
+  const value = attempt(() => parseMode(body));
+  if (value === null) return null;
+  const common = COMMON_MODES.find((one) => one.mode === value);
+  const four = body.length === 4;
+  if (octal && !command && four && !body.startsWith("0") && !common) return null;
+  const sure = command || letters ? 97 : clauses ? 88 : four ? (body.startsWith("0") ? 91 : 58) : common ? 86 : 28;
+  return {
+    slug: "chmod",
+    sure,
+    why: letters ? say("Nine letters as ls prints them for the rights of a file.") : clauses ? say("Rights as chmod takes them in letters.") : say("Three digits from 0 to 7, as chmod takes them."),
+    main: letters ? toOctal(value) : toSymbolic(value),
+    rows: common ? [{ label: "Usual for", value: say(common.label) }] : [],
+    state: { text: body, ...(command?.[2] ? { file: command[2] } : {}) },
+  };
+};
+
+export const status: Detector = ({ text }) => {
+  const shape = /^(?:(?:HTTP(?:\/\d(?:\.\d)?)?|status|error)\s*:?\s+)?([1-5]\d\d)(\s+[a-z' -]+)?$/i.exec(text);
+  const found = shape ? findStatus(Number(shape[1])) : undefined;
+  if (!shape || !found) return null;
+  const said = shape[2] !== undefined && found.name.toLowerCase().startsWith(shape[2].trim().toLowerCase().slice(0, 4));
+  if (shape[2] && !said) return null;
+  const bare = /^\d+$/.test(text);
+  return { slug: "http-status", sure: bare ? (COMMON_MODES.some((one) => toOctal(one.mode) === text) && text !== "400" ? 45 : 90) : 96, why: say("One of the status codes of HTTP."), main: `${found.code} ${found.name}`, rows: [{ label: "Meaning", value: say(found.description) }], state: { query: shape[1], family: "all" } };
+};
+
+export const mime: Detector = ({ text }) => {
+  if (!word(text)) return null;
+  const type = /^[a-z]+\/[a-z0-9][a-z0-9.+-]*(?:;\S*)?$/i.test(text);
+  if (type) {
+    const found = mimeForType(text);
+    if (found) return { slug: "mime-types", sure: 93, why: say("Two words with a slash between them: a media type."), main: say(found.label), rows: found.extensions.length ? [{ label: "File endings", value: found.extensions.map((one) => `.${one}`).join(" ") }] : [], state: { query: text, category: "all" } };
+    return null;
+  }
+  const file = /^(?:[^\s/\\:?=&]*)\.([a-z0-9]{1,8})$/i.exec(text);
+  const ending = file ? file[1] : /^[a-z0-9]{2,6}$/i.test(text) ? text : null;
+  const found = ending ? mimeForExtension(ending) : undefined;
+  if (!found || !ending) return null;
+  return {
+    slug: "mime-types",
+    sure: file ? 81 : 38,
+    why: file ? say("It ends in .{ending}, so it is the name of a file.", { ending: ending.toLowerCase() }) : say(".{ending} is also the ending of files.", { ending: ending.toLowerCase() }),
+    main: found.type,
+    rows: [{ label: "Kind", value: say(found.label) }],
+    state: { query: text, category: "all" },
+  };
+};
+
+export const size: Detector = ({ text }) => {
+  const shape = /^[\d.,'\s\u00a0\u202f]*\d\s*([a-z/]+)$/i.exec(text);
+  if (!shape || !/^(?:[kmgtp]i?)?(?:b|bits?|bytes?)(?:ps|\/s)?$/i.test(shape[1])) return null;
+  const found = attempt(() => parseSize(text));
+  if (!found) return null;
+  const bytes = found.bits / 8;
+  return {
+    slug: "data-size",
+    sure: shape[1].length > 1 ? 93 : 57,
+    why: say("A number with a unit for amounts of data."),
+    main: say("{count} bytes", { count: formatNumber(bytes, 15) }),
+    rows: [{ label: "By 1,000", value: humanSize(found.bits, "si") }, { label: "By 1,024", value: humanSize(found.bits, "iec") }],
+    state: { input: text },
+  };
+};
+
+export const duration: Detector = ({ text }) => {
+  const iso = /^[+-]?P(?=.*\d)[\dYMWDTHS.,]+$/.test(text);
+  const clock = /^\d{1,3}:[0-5]\d:[0-5]\d(?:[.,]\d+)?$/.test(text);
+  const short = /^\d{1,3}:[0-5]\d$/.test(text);
+  const words = /^[-+]?\s*\d[\d.,]*\s*[a-zµμ]+(?:[\s,]*(?:and\s+)?\d[\d.,]*\s*[a-zµμ]+)*$/i.test(text);
+  if (!iso && !clock && !short && !words) return null;
+  const found = attempt(() => parseDuration(text));
+  if (found === null) return null;
+  const single = /^\d[\d.,]*\s*[a-zµμ]$/i.test(text);
+  return {
+    slug: "duration",
+    sure: iso ? 94 : clock ? 76 : short ? 40 : single ? 66 : 92,
+    why: iso ? say("A length of time as ISO 8601 writes it.") : clock || short ? say("Numbers with colons: hours, minutes and seconds.") : say("Numbers with units of time."),
+    main: { seconds: found / 1e9 },
+    rows: [{ label: "Seconds", value: formatNumber(found / 1e9, 15) }, { label: "ISO 8601", value: iso ? compactDuration(found) : isoDuration(found) }],
+    state: { input: text },
+  };
+};
+
+export const number: Detector = ({ text }) => {
+  const shape = /^([+-]?)(0x[0-9a-f_]+|0b[01_]+|0o[0-7_]+|\d[\d_]*|\d{1,3}(?:,\d{3})+)$/i.exec(text);
+  if (!shape || text.length > 400) return null;
+  const prefix = /^0[xbo]/i.exec(shape[2])?.[0].toLowerCase();
+  const base = prefix === "0x" ? 16 : prefix === "0b" ? 2 : prefix === "0o" ? 8 : 10;
+  const value = attempt(() => parseInBase(text, base));
+  if (value === null) return null;
+  return {
+    slug: "number-base",
+    sure: prefix ? 95 : text.length > 9 ? 44 : 50,
+    why: prefix ? say("{prefix} at the start marks a number in base {base}.", { prefix, base }) : say("A whole number, which can be written in other bases."),
+    main: base === 10 ? formatInBase(value, 16, { prefix: true, uppercase: false }) : formatInBase(value, 10, { group: 3 }),
+    rows: [...(base === 2 ? [{ label: "Hexadecimal", value: formatInBase(value, 16, { prefix: true }) }] : [{ label: "Binary", value: cut(formatInBase(value, 2, { group: 4 }), 60) }]), { label: "Bits", value: String(bitLength(value)) }],
+    state: { base: String(base) as "2" | "8" | "10" | "16", text },
+  };
+};

@@ -1,3 +1,4 @@
+/** Questions and answers. The page shows them, and search engines read them from there. */
 export const faqs: { q: string; a: string }[] = [
   {
     q: "Is ByteKit really free?",
@@ -8,12 +9,20 @@ export const faqs: { q: string; a: string }[] = [
     a: "No. ByteKit is a static site with no backend. Text, files, tokens and keys are processed by JavaScript inside your browser tab and never leave your device. You can confirm it by opening your browser's network panel while you use a tool, or by going offline after the page has loaded: everything keeps working.",
   },
   {
-    q: "Is it safe to paste a real JWT or secret?",
-    a: "The token is decoded in your browser and is not transmitted, logged or stored, and the same is true of an HMAC key or signing secret. They are held in the tab's memory only and are excluded from “Remember input” even when it is on. That said, a production token is a credential: treat any tool you paste it into with care, and prefer a test token when one will do.",
+    q: "How does ByteKit know what I pasted?",
+    a: "It checks the text against the shape of each kind of data: the three parts of a token, the length of a hash, the fields of a cron line, the first bytes of a decoded value. The cards come up in the order of how sure it is, and each one says why it fits. Some texts can be two things. The digits of a timestamp are also a plain number, so you get both cards and choose.",
   },
   {
-    q: "What does “Remember input” do?",
-    a: "By default nothing you type is saved: closing or reloading the tab clears it. If you switch on “Remember input”, the inputs and options of each tool are kept in your browser's local storage so they are still there next time. Secrets, tokens and generated IDs are never saved. Switching it off again deletes everything that was stored.",
+    q: "Is it safe to paste a real JWT or secret?",
+    a: "The token is decoded in your browser and is not sent, logged or stored, and the same is true of an HMAC key, a signing secret and a private key. They stay in the memory of the tab and are left out even when “Keep my work” is on. That said, a production token is a credential: be careful with every tool you paste it into, and use a test token when one will do.",
+  },
+  {
+    q: "What does “Keep my work” do?",
+    a: "It is off until you switch it on, and as long as it is off nothing you type outlives the page. Switched on, each tool keeps its last text and settings in this browser, so they are still there tomorrow. Tokens, keys and files are never kept. Switching it off deletes what was kept. If you had “Remember input” switched on in the classic design, it starts switched on here as well.",
+  },
+  {
+    q: "What is a chain?",
+    a: "Several tools in a row. A value in a web address is often percent-encoded, below that Base64, and below that JSON. Pass the result on from tool to tool, then press “Keep this chain” and give it a name. On the page “Chains” you run it again on another text, change the steps or put them in another order. Only the steps are kept, never the text.",
   },
   {
     q: "Should I use MD5 or SHA-1?",
@@ -21,7 +30,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "How large a file can I hash?",
-    a: "There is no fixed limit. Small files are hashed in one go with the browser's Web Crypto implementation. Larger files are read from disk in chunks and fed through incremental hash functions, so memory use stays flat and a multi-gigabyte file works; it just takes longer, and you can cancel it.",
+    a: "There is no fixed limit. Files up to 32 MB are read in one go and hashed by the browser itself. Larger files are read from disk piece by piece, so memory use stays flat and a file of several gigabytes works; it just takes longer. The card shows how far it is, and closing the file stops it.",
   },
   {
     q: "Does the JWT tool verify signatures?",
@@ -41,11 +50,15 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "Does it work offline?",
-    a: "Once a tool's page has loaded, yes. Nothing is fetched while you work, so you can disconnect and carry on. Opening a tool you have not visited yet needs a connection to download its page.",
+    a: "Yes. When you open a tool for the first time, your browser keeps a copy of the whole app. From then on every page opens without a connection, also the ones you have not visited yet.",
   },
   {
     q: "Does it work on a phone?",
-    a: "Yes. Every tool is responsive and works in current versions of Chrome, Edge, Firefox and Safari on desktop and mobile. On a desktop, press Ctrl+K (⌘K on a Mac) or / to jump to any tool by name.",
+    a: "Yes. Every tool works in current versions of Chrome, Edge, Firefox and Safari, on a phone as well as on a desktop. With a keyboard, Ctrl+K (⌘K on a Mac) opens a search for every tool and every command, and the question mark shows all shortcuts.",
+  },
+  {
+    q: "What do the holes in the cards say?",
+    a: "The name of the tool. They follow the code of the 80-column punched card, in the version of the 1960s that also knew small letters: one letter in each column, and the rows that are punched say which one. Turn a card over to read it letter by letter, or punch a card of your own on the front page and save it as a drawing.",
   },
   {
     q: "Is ByteKit open source?",

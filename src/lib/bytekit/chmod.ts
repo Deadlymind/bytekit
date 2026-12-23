@@ -161,6 +161,14 @@ export function describeMode(mode: number, format?: PermissionFormatter): ModeDe
   return { lines, special, warnings, umask: ((~mode) & 0o777).toString(8).padStart(3, "0") };
 }
 
+/** A file name for a shell. A leading ~/ and stars keep their meaning, everything else is taken literally. */
+export function shellPath(name: string): string {
+  const path = name.startsWith("-") ? `./${name}` : name;
+  const home = /^~[\w-]*\//.exec(path)?.[0] ?? "";
+  const quoted = (part: string) => (part === "" || /^[\w./:@%+=,-]+$/.test(part) ? part : `'${part.replaceAll("'", "'\\''")}'`);
+  return home + path.slice(home.length).split("*").map(quoted).join("*");
+}
+
 export const COMMON_MODES: { mode: number; label: string }[] = [
   { mode: 0o644, label: "Regular file: owner writes, everyone reads" },
   { mode: 0o755, label: "Directory or program: owner writes, everyone reads and runs" },

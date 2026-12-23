@@ -117,9 +117,11 @@ export function bitView(value: bigint, width: number): BitView {
   };
 }
 
-/** Flips one bit (index 0 is the least significant) and returns the new unsigned value. */
-export function toggleBit(unsigned: bigint, index: number): bigint {
-  return unsigned ^ (1n << BigInt(index));
+/** Flips one bit (index 0 is the least significant) and keeps what the view of `width` bits does not show. */
+export function toggleBit(value: bigint, index: number, width: number): bigint {
+  const flipped = value ^ (1n << BigInt(index));
+  // The top bit of a negative number is its sign, so the shorter reading is the one that is meant.
+  return value < 0n && !bitView(value, width).truncated ? bitView(flipped, width).signed : flipped;
 }
 
 /** Shows the value as text when its bytes are printable ASCII, which is handy for magic numbers. */

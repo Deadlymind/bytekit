@@ -154,6 +154,32 @@ function isHidden(code: number): boolean {
   return false;
 }
 
+const joining = /[\p{Script=Arabic}\p{Script=Syriac}\p{Script=Nko}\p{Script=Mongolian}\p{Script=Devanagari}\p{Script=Bengali}\p{Script=Gurmukhi}\p{Script=Gujarati}\p{Script=Oriya}\p{Script=Tamil}\p{Script=Telugu}\p{Script=Kannada}\p{Script=Malayalam}\p{Script=Sinhala}\p{Script=Khmer}\p{Script=Tibetan}]/u;
+const beforeInEmoji = /[\p{Extended_Pictographic}\p{Emoji_Modifier}\ufe0f\u{e007f}]/u;
+
+/** The code point that ends at `end`, so that half of a pair is never looked at. */
+function characterBefore(text: string, end: number): string {
+  const low = text.charCodeAt(end - 1);
+  return low >= 0xdc00 && low <= 0xdfff ? text.slice(Math.max(0, end - 2), end) : text.slice(Math.max(0, end - 1), end);
+}
+const characterAt = (text: string, at: number): string => (at < text.length ? String.fromCodePoint(text.codePointAt(at) ?? 0) : "");
+
+/** Invisible characters that do real work: joiners inside emoji and inside words, and the letters of a flag. */
+function isNeeded(code: number, text: string, at: number): boolean {
+  if (code === 0x200c || code === 0x200d) {
+    const [before, after] = [characterBefore(text, at), characterAt(text, at + 1)];
+    if (code === 0x200d && beforeInEmoji.test(before) && /\p{Extended_Pictographic}/u.test(after)) return true;
+    return joining.test(before) && (code === 0x200d || joining.test(after));
+  }
+  if (code >= 0xe0020 && code <= 0xe007f) {
+    // England, Scotland and Wales: a black flag followed by letters nobody sees.
+    let start = at;
+    while (start >= 2 && (text.codePointAt(start - 2) ?? 0) >= 0xe0020 && (text.codePointAt(start - 2) ?? 0) <= 0xe007f) start -= 2;
+    return characterBefore(text, start) === "\u{1f3f4}";
+  }
+  return false;
+}
+
 export function inspectText(text: string): TextInspection {
   let lf = 0;
   let crlf = 0;
@@ -188,7 +214,7 @@ export function inspectText(text: string): TextInspection {
       column = 0;
       continue;
     }
-    if (isHidden(code)) {
+    if (isHidden(code) && !isNeeded(code, text, code > 0xffff ? i - 1 : i)) {
       const entry = hidden.get(code);
       if (entry) entry.count++;
       else {
@@ -303,7 +329,7 @@ export function visualize(text: string, maxChars = 20000): { lines: VisibleToken
       mark("·", "space", "Space");
     } else if (code === 9) {
       mark("→", "tab", "Tab");
-    } else if (isHidden(code)) {
+    } else if (isHidden(code) && !isNeeded(code, source, code > 0xffff ? i - 1 : i)) {
       const notation = `U+${code.toString(16).toUpperCase().padStart(4, "0")}`;
       mark(MARK_LABELS[code] ?? notation, "hidden", `${notation} ${categorize(code)}`);
     } else {
@@ -322,10 +348,12 @@ export function convertLineEndings(text: string, to: LineEnding): string {
 /** Removes invisible characters. No-break spaces become ordinary spaces; tabs, spaces and line breaks stay. */
 export function stripHidden(text: string): string {
   let out = "";
+  let at = 0;
   for (const char of text) {
-    const code = char.codePointAt(0)!;
+    const code = char.codePointAt(0) ?? 0;
     if (code === 0xa0 || code === 0x202f || code === 0x3000 || (code >= 0x2000 && code <= 0x200a)) out += " ";
-    else if (!isHidden(code)) out += char;
+    else if (!isHidden(code) || isNeeded(code, text, at)) out += char;
+    at += char.length;
   }
   return out;
 }

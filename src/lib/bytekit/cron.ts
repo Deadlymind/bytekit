@@ -174,6 +174,21 @@ function ordinal(n: number): string {
 
 const two = (n: number) => String(n).padStart(2, "0");
 
+/**
+ * Steps that do not fit the hour, the day or the year start anew each time, so "every 7 minutes" would be wrong:
+ * such a field is described by its values.
+ */
+function settled(field: CronField): CronField {
+  const cycle: Partial<Record<FieldName, number>> = { second: 60, minute: 60, hour: 24 };
+  const whole = cycle[field.name];
+  const uneven = field.parts.some(({ start, end, step, stepped }) => {
+    if (!stepped || step === 1) return false;
+    if (whole) return end === SPECS[field.name].max && (Math.floor((end - start) / step) + 1) * step !== whole;
+    return field.values.length <= 7;
+  });
+  return uneven ? { ...field, parts: field.values.map((value) => ({ start: value, end: value, step: 1, wildcard: false, stepped: false })) } : field;
+}
+
 /** Describes a field such as minutes or hours: "every 5 minutes", "minutes 0, 15 and 30", "every minute from 10 through 20". */
 function describeNumeric(field: CronField, unit: string, format: (n: number) => string = String): string {
   if (field.any) return `every ${unit}`;
@@ -217,7 +232,11 @@ function describeTime(cron: CronExpression): string {
     } else if (fixed(hour)) {
       text = `${minuteText} during the ${hour.values.length > 1 ? "hours" : "hour"} of ${joinList(hour.values.map(clock))}`;
     } else {
-      text = `${minuteText}, ${describeNumeric(hour, "hour", clock)}`;
+      // "0-30 9-17" goes on until 17:30, so the last hour is given with its end.
+      const ranges = hour.parts.every((part) => part.step === 1) && !(fixed(minute) && minute.values.length === 1);
+      text = ranges
+        ? `${minuteText}, from ${joinList(hour.parts.map((part) => `${clock(part.start)} through ${two(part.end)}:59`))}`
+        : `${minuteText}, ${describeNumeric(hour, "hour", clock)}`;
     }
   }
   return secondsText ? `${secondsText}, ${text}` : text;
@@ -241,7 +260,7 @@ function describeDays(cron: CronExpression): string {
   const domText = () => {
     const pieces = dom.parts.map((part) => {
       if (part.stepped && part.step > 1) {
-        if (part.wildcard || (part.start === 1 && part.end === 31)) return `every ${ordinal(part.step)} day of the month`;
+        if (part.wildcard || (part.start === 1 && part.end === 31)) return `every ${ordinal(part.step)} day of the month, starting on the 1st`;
         return `every ${ordinal(part.step)} day of the month from the ${ordinal(part.start)} through the ${ordinal(part.end)}`;
       }
       if (part.start === part.end) return `the ${ordinal(part.start)}`;
@@ -273,7 +292,9 @@ function describeMonths(cron: CronExpression): string {
 }
 
 /** A sentence describing when the expression runs. */
-export function describeCron(cron: CronExpression): string {
+export function describeCron(source: CronExpression): string {
+  const cron: CronExpression = { ...source };
+  for (const name of ["second", "minute", "hour", "dayOfMonth", "month", "dayOfWeek"] as const) cron[name] = settled(source[name]);
   const parts = [describeTime(cron), describeDays(cron), describeMonths(cron)].filter(Boolean);
   const text = parts.join(", ");
   return `${text[0].toUpperCase()}${text.slice(1)}.`;
@@ -356,7 +377,11 @@ export function nextRuns(cron: CronExpression, from: Date, count = 5, utc = fals
       else if (!minutes.has(f.mi)) next = make(f.y, f.mo, f.d, f.h, f.mi + 1, 0);
       else if (!seconds.has(f.s)) next = make(f.y, f.mo, f.d, f.h, f.mi, f.s + 1);
       else {
-        runs.push(cursor);
+        // When the clocks go back an hour happens twice. A job at a fixed hour still runs once.
+        const last = runs.at(-1);
+        const before = last && read(last);
+        const twice = before && !cron.hour.any && (["y", "mo", "d", "h", "mi", "s"] as const).every((key) => before[key] === f[key]);
+        if (!twice) runs.push(cursor);
         next = cron.hasSeconds ? new Date(cursor.getTime() + 1000) : new Date(cursor.getTime() + 60_000);
       }
     }

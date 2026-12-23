@@ -1,0 +1,394 @@
+/* Chains: the text, the cards it goes through one after another, and what comes out at the end. */
+.bed {
+  padding-block: 1.75rem clamp(2rem, 4vw, 3.25rem);
+  background: var(--bed);
+  color: var(--on-bed);
+}
+.bench {
+  display: grid;
+  grid-template-columns: 15.5rem minmax(0, 1fr);
+  align-items: start;
+  gap: 1.4rem 1.75rem;
+}
+.head {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: auto minmax(0, 34rem);
+  align-items: end;
+  gap: 0.5rem 2.5rem;
+}
+.head h1 {
+  font-size: calc(var(--big) * clamp(2.2rem, 5vw, 4rem));
+  letter-spacing: -0.07em;
+  line-height: 0.98;
+}
+.head p {
+  color: var(--on-bed-muted);
+  line-height: 1.45;
+}
+
+.shelf {
+  display: grid;
+  gap: 0.6rem;
+}
+.shelf h2 {
+  font-size: 1.1rem;
+}
+.shelf ul + h2,
+.shelf p + h2 {
+  margin-top: 1rem;
+}
+.shelf > p {
+  color: var(--on-bed-muted);
+  font-size: 1rem;
+  line-height: 1.45;
+}
+.shelf ul {
+  display: grid;
+  gap: 3px;
+}
+.shelf button {
+  display: grid;
+  gap: 0.5rem;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0.65rem 0.8rem;
+  border: 0;
+  background: var(--bed-2);
+  line-height: 1.3;
+  text-align: start;
+  overflow-wrap: anywhere;
+}
+.shelf button:hover {
+  background: var(--bed-line);
+}
+.shelf button[aria-pressed="true"] {
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 650;
+}
+.strip {
+  display: flex;
+  gap: 2px;
+}
+.strip i {
+  width: 1.6rem;
+  height: 0.45rem;
+  background: var(--stock);
+}
+.shelf button[aria-pressed="true"] .strip i {
+  box-shadow: inset 0 0 0 1px var(--edge);
+}
+
+.chain {
+  --corner: 1.5rem;
+  --stock: var(--system);
+  min-width: 0;
+  padding: 1.2rem 1.5rem 0.8rem;
+  background: linear-gradient(var(--cut-angle), transparent var(--corner), var(--ground-2) calc(var(--corner) + 0.6px));
+  color: var(--ink);
+}
+.top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.4rem 1.5rem;
+  padding-bottom: 0.8rem;
+  border-bottom: 2.5px solid var(--red);
+}
+.top h2 {
+  flex: 1 1 14rem;
+  min-width: 0;
+  font-size: calc(var(--big) * clamp(1.35rem, 2vw, 1.8rem));
+  overflow-wrap: anywhere;
+}
+.top > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.2rem;
+}
+.top > div button:last-child {
+  margin-inline-start: 0.4rem;
+}
+.columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 1.5rem;
+  padding-top: 1rem;
+}
+.way {
+  display: grid;
+  gap: 0.65rem;
+}
+.text,
+.result {
+  background: var(--paper);
+}
+.text > header,
+.result > header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 0.75rem;
+  min-height: 3rem;
+  padding: 0.2rem 0.4rem 0 1.05rem;
+}
+html[dir="rtl"] :is(.text, .result) > header {
+  padding-inline: 1.05rem 0.4rem;
+}
+.result > header > div {
+  display: flex;
+  align-items: center;
+  gap: 0.1rem;
+}
+.result > header > div button:last-child {
+  margin-inline-start: 0.25rem;
+}
+.text h3,
+.result h3 {
+  font-size: 1.15rem;
+}
+.chain textarea {
+  width: 100%;
+  padding: 0.5rem 1.05rem 0.9rem;
+  border: 0;
+  border-radius: 0;
+  background: none;
+  font-family: var(--print);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.chain textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.chain textarea:focus-visible {
+  outline-offset: 0;
+}
+.result {
+  position: sticky;
+  top: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  min-height: 24rem;
+  height: calc(100dvh - 1.5rem);
+  max-height: 44rem;
+}
+.result textarea {
+  flex: 1;
+}
+
+.steps {
+  display: grid;
+  gap: 0.65rem;
+}
+.step {
+  position: relative;
+  background: var(--stock);
+}
+/* The way from one card to the next */
+.step::before,
+.add::before {
+  content: "";
+  position: absolute;
+  inset-inline-start: 1.65rem;
+  top: -0.65rem;
+  width: 0.5rem;
+  height: 0.65rem;
+  background: var(--red);
+}
+.step > header {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.35rem 0.35rem 0.1rem 1.05rem;
+}
+html[dir="rtl"] .step > header {
+  padding-inline: 1.05rem 0.35rem;
+}
+.number {
+  font-family: var(--print);
+  font-size: 1.9rem;
+  letter-spacing: -0.05em;
+  line-height: 1;
+}
+.step h3 {
+  flex: 1;
+  min-width: 0;
+  font-size: 1.15rem;
+}
+.step h3 span {
+  display: block;
+  margin-top: 0.15rem;
+  font-family: var(--text);
+  font-size: 0.9688rem;
+  font-weight: 400;
+  letter-spacing: 0;
+  line-height: 1.3;
+}
+.step > header > div {
+  display: flex;
+  flex: none;
+}
+.settings {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.35rem 1.4rem;
+  padding: 0.35rem 1.05rem 0.85rem;
+}
+.settings:empty {
+  padding-block: 0 0.4rem;
+}
+.step > textarea {
+  display: block;
+  min-height: 3.4rem;
+  padding-block: 0.65rem;
+  background: var(--paper);
+}
+.waits,
+.stops {
+  padding: 0.65rem 1.05rem;
+  background: var(--paper);
+  line-height: 1.4;
+}
+.waits {
+  color: var(--muted);
+}
+.stops {
+  background: var(--red);
+  color: var(--paper);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+html:global(.dark) .stops {
+  color: var(--ground);
+}
+.add {
+  position: relative;
+}
+div.choices {
+  width: 29rem;
+  max-width: calc(100vw - 1rem);
+}
+
+.naming {
+  display: grid;
+  gap: 1.1rem;
+  justify-items: start;
+}
+.naming > div {
+  width: 100%;
+}
+
+@media (max-width: 1100px) {
+  .bench {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .shelf {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    margin-inline: calc(-1 * var(--side));
+    padding-inline: var(--side);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .shelf h2 {
+    flex: none;
+    font-size: 1rem;
+  }
+  .shelf ul + h2,
+  .shelf p + h2 {
+    margin-top: 0;
+  }
+  .shelf > p {
+    display: none;
+  }
+  .shelf h2:has(+ p) {
+    display: none;
+  }
+  .shelf ul {
+    display: flex;
+    gap: 0.35rem;
+  }
+  .shelf button {
+    width: 13.5rem;
+    height: 100%;
+    align-content: space-between;
+  }
+}
+@media (max-width: 860px) {
+  .columns {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0.65rem;
+  }
+  .result {
+    position: static;
+    height: auto;
+    min-height: 15rem;
+    max-height: none;
+  }
+  .result textarea {
+    min-height: 11rem;
+  }
+}
+@media (max-width: 700px) {
+  .bed {
+    padding-block: 1.1rem 0;
+  }
+  .bench {
+    padding-inline: 0;
+    gap: 1rem;
+  }
+  .head {
+    grid-template-columns: minmax(0, 1fr);
+    padding-inline: var(--side);
+  }
+  .shelf {
+    margin-inline: 0;
+  }
+  .chain {
+    --corner: 1rem;
+    padding: 0.9rem 0 0.6rem;
+  }
+  .top {
+    padding-inline: var(--side);
+  }
+  .top > div {
+    margin-inline-start: -0.6rem;
+  }
+  .columns {
+    padding-top: 0.65rem;
+  }
+  .text > header,
+  .result > header,
+  .step > header {
+    padding-inline: var(--side) 0.35rem;
+  }
+  .settings,
+  .waits,
+  .stops {
+    padding-inline: var(--side);
+  }
+  .chain textarea {
+    padding-inline: var(--side);
+  }
+  .add {
+    padding-inline: var(--side);
+  }
+  .step > header {
+    flex-wrap: wrap;
+  }
+  .step h3 {
+    flex-basis: 9rem;
+  }
+  .chain > :last-child {
+    padding-inline: var(--side);
+  }
+}

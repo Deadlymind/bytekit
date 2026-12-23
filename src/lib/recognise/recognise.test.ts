@@ -1,0 +1,224 @@
+import { gzipSync } from "node:zlib";
+import { describe, expect, it } from "vitest";
+import { sampleToken, settle, startOf } from "../bench/states";
+import { request, sshKeys } from "../bytekit/x509.fixtures";
+import { sampleCertificate } from "../samples/certificates";
+import { type Guess, isClear, looksSecret, recognise } from "./index";
+
+const NOW = Date.UTC(2026, 5, 1);
+const first = (text: string): Guess => recognise(text, { now: NOW })[0];
+const slugs = (text: string) => recognise(text, { now: NOW, most: 20 }).map(({ slug }) => slug);
+const main = (guess: Guess | undefined) => {
+  const shown = guess?.main;
+  if (shown === undefined || typeof shown === "string") return shown;
+  if ("time" in shown) return new Date(shown.time).toISOString();
+  if ("cron" in shown) return `cron ${shown.cron}`;
+  if ("seconds" in shown) return `${shown.seconds} s`;
+  return shown.text.replace(/\{(\w+)\}/g, (_, name: string) => String(shown.values?.[name]));
+};
+
+describe("what a text is", () => {
+  it.each([
+    // Tokens and keys
+    [sampleToken, "jwt", "Nora Punch"],
+    [`Authorization: Bearer ${sampleToken}`, "jwt", "Nora Punch"],
+    [sampleCertificate, "certificate", "cardroom.example"],
+    [sampleCertificate.split("\n").slice(1, -1).join("\n"), "certificate", "cardroom.example"],
+    [request, "certificate", "cardroom.example"],
+    [sshKeys, "certificate", "Ed25519"],
+    // Encoded
+    ["RG8gbm90IGZvbGQ=", "base64", "Do not fold"],
+    ["R3LDvMOfZSBhdXMgZGVtIEtlbGxlcg", "base64", "Grüße aus dem Keller"],
+    ["Basic bm9yYTpob3BwZXIyOQ==", "base64", "nora:hopper29"],
+    ["data:text/plain;base64,aGk=", "base64", "hi"],
+    ["iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJ", "base64", "PNG image"],
+    ["cards%20%26%20holes", "url-encode", "cards & holes"],
+    ["Punched &amp; sorted &copy; 1928", "html-entities", "Punched & sorted © 1928"],
+    ["&#72;&#x69;", "html-entities", "Hi"],
+    ["Gr\\u00fc\\u00dfe", "unicode-escape", "Grüße"],
+    ["U+2713 U+1F44B", "unicode-escape", "✓👋"],
+    ["48 65 6c 6c 6f", "unicode-escape", "Hello"],
+    ["\"one\\ntwo \\\"three\\\"\"", "string-escape", "one\ntwo \"three\""],
+    // Web
+    ["https://cards.example/drawer/9?card=29&hole=1", "url-parser", "cards.example"],
+    ["cards.example/drawer/9", "url-parser", "cards.example"],
+    ["mailto:nora@cards.example", "url-parser", "nora@cards.example"],
+    ["deck=nine&hole[]=1&hole[]=12", "query-to-json", "3 parameters"],
+    ["?card=29", "query-to-json", "1 parameters"],
+    ["Cache-Control: no-store", "http-headers", undefined],
+    ["max-age=600, must-revalidate", "http-headers", undefined],
+    ["HTTP/1.1 200 OK\nContent-Type: text/html\nETag: \"29\"", "http-headers", "2 headers"],
+    ["192.168.1.17", "subnet", "Private network"],
+    ["10.29.80.12/22", "subnet", "10.29.80.0 – 10.29.83.255"],
+    ["10.0.0.0 255.255.255.0", "subnet", "10.0.0.0 – 10.0.0.255"],
+    ["2001:db8::1", "subnet", undefined],
+    ["[::1]:8080", "subnet", undefined],
+    ["404", "http-status", "404 Not Found"],
+    ["HTTP 418", "http-status", "418 I'm a teapot"],
+    ["503 Service Unavailable", "http-status", "503 Service Unavailable"],
+    ["image/webp", "mime-types", "WebP image"],
+    ["report.pdf", "mime-types", "application/pdf"],
+    // Hashes and IDs
+    ["d41d8cd98f00b204e9800998ecf8427e", "hash", "MD5"],
+    ["da39a3ee5e6b4b0d3255bfef95601890afd80709", "hash", "SHA-1"],
+    ["e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855  deck.tar", "hash", "SHA-256"],
+    ["sha384-oqVuAfXRKap7fdgcCY5uykM6+R9GqQ8K/uxy9rx7HNQlGYl1kPzQho1wx4JwY8wC", "hash", "SHA-384"],
+    ["0199d6c1-7e00-7029-8080-123456789abc", "uuid", "UUID, version 7"],
+    ["{6BA7B810-9DAD-11D1-80B4-00C04FD430C8}", "uuid", "UUID, version 1"],
+    ["9b2f8c5e7d3a4f1e8a6b0c2d4e6f8a1b", "uuid", "UUID, version 4"],
+    ["01K7BC2ZG0ABCDEFGHJKMNPQRS", "uuid", "ULID"],
+    // Conversions
+    ["1700000000", "timestamp", "2023-11-14T22:13:20.000Z"],
+    ["1700000000000", "timestamp", "2023-11-14T22:13:20.000Z"],
+    ["2026-02-28T23:59:60Z", "timestamp", undefined],
+    ["2025-03-14T09:26:53Z", "timestamp", "2025-03-14T09:26:53.000Z"],
+    ["Fri, 14 Mar 2025 09:26:53 GMT", "timestamp", "2025-03-14T09:26:53.000Z"],
+    ["14 March 2025", "timestamp", "2025-03-14T00:00:00.000Z"],
+    ["0xDEADBEEF", "number-base", "3,735,928,559"],
+    ["0b1010", "number-base", "10"],
+    ["1928", "number-base", "0x788"],
+    ["#F6C9BD", "color", "rgb(246 201 189)"],
+    ["#7fff00", "color", "chartreuse"],
+    ["oklch(0.7 0.1 200)", "color", undefined],
+    ["PapayaWhip", "color", "#ffefd5"],
+    ["7fff00", "color", undefined],
+    ["1.5 GiB", "data-size", "1,610,612,736 bytes"],
+    ["100 Mbit/s", "data-size", "12,500,000 bytes"],
+    ["2d 5h 30m", "duration", "192600 s"],
+    ["PT1H30M", "duration", "5400 s"],
+    ["90 minutes", "duration", "5400 s"],
+    ["1:30:00", "duration", "5400 s"],
+    // Text and system
+    ['{"deck":"nine","cards":[29,30]}', "json", "An object with 2 keys"],
+    ["[1, 2, 3]", "json", "A list with 3 entries"],
+    ["*/15 9-17 * * 1-5", "cron", "cron */15 9-17 * * 1-5"],
+    ["@daily", "cron", "cron @daily"],
+    ["0 9 * * mon", "cron", "cron 0 9 * * mon"],
+    ["755", "chmod", "rwxr-xr-x"],
+    ["0644", "chmod", "rw-r--r--"],
+    ["-rwxr-x---", "chmod", "750"],
+    ["chmod -R 750 /srv/cards", "chmod", "rwxr-x---"],
+    ["u+x", "chmod", "--x------"],
+    ["pass\u200bword", "text-inspector", "Zero-width space"],
+  ])("%s", (text, slug, answer) => {
+    // A second that does not exist is no date.
+    if (text.includes(":60Z")) return expect(first(text).sure).toBeLessThan(60);
+    const guess = first(text);
+    expect(guess.slug).toBe(slug);
+    expect(isClear([guess]) || text === "1928").toBe(true);
+    if (answer !== undefined) expect(main(guess)).toBe(answer);
+  });
+
+  it("unpacks what is packed inside Base64", async () => {
+    const guess = first(gzipSync("Card 29: do not fold").toString("base64"));
+    expect(guess.slug).toBe("compress");
+    expect(await guess.later?.()).toMatchObject({ main: "Card 29: do not fold" });
+  });
+
+  it("notices that a token has expired, and does not claim it without a clock", () => {
+    const token = `eyJhbGciOiJIUzI1NiJ9.${Buffer.from(JSON.stringify({ sub: "nora", exp: 1700000000 })).toString("base64url")}.xx`;
+    expect(main(first(token))).toBe("This token has expired");
+    expect(main(recognise(token)[0])).toBe("nora");
+  });
+
+  it("says when only half of a token was copied", () => {
+    expect(first(sampleToken.slice(0, 120))).toMatchObject({ slug: "jwt", main: { text: "A signed JWT has three parts separated by dots (header.payload.signature). This has {count}." } });
+  });
+
+  it("names the place where JSON is broken", () => {
+    const guess = first('{\n  "deck": nine\n}');
+    expect(guess).toMatchObject({ slug: "json", rows: [{ label: "Line", value: "2" }] });
+  });
+
+  it("offers several readings where there are several", () => {
+    expect(slugs("700")).toEqual(expect.arrayContaining(["chmod", "number-base"]));
+    expect(slugs("400").slice(0, 2)).toEqual(["http-status", "chmod"]);
+    expect(slugs("1700000000")).toContain("number-base");
+    expect(slugs("https://cards.example/?q=a%20b")).toEqual(expect.arrayContaining(["url-parser", "url-encode"]));
+  });
+
+  it("hands over a state that the tool accepts", () => {
+    for (const text of [sampleToken, "RG8gbm90IGZvbGQ=", "chmod 755 a b.sh", "0x1f", "2025-03-14T09:26:53", "Basic bm9yYTpob3BwZXIyOQ==", "a=1&b=2", "hello & <you>"]) {
+      for (const guess of recognise(text, { most: 20 })) expect(settle(guess.slug, guess.state), `${text} ${guess.slug}`).toMatchObject(guess.state);
+    }
+    expect(settle("chmod", first("chmod 755 a b.sh").state)).toEqual({ text: "755", file: "a b.sh" });
+    expect(startOf("chmod").text).toBe("755");
+  });
+});
+
+describe("what a text is not", () => {
+  it.each([
+    "password",
+    "Do not fold, spindle or mutilate.",
+    "deadbeef",
+    "cafe",
+    "beef",
+    "decade",
+    "some five words right here",
+    "1 2 3 4 5",
+    "nora@cards.example",
+    "ratio 16:9",
+    "Total: 5",
+    "Note: remember the milk",
+    "It is 50% off today",
+    "AT&T and Marks & Spencer",
+    "C:\\new\\table",
+    "and/or",
+    "24/7",
+    "he/she",
+    "3.14",
+    "20",
+    "2024",
+    "v1.2.3",
+    "Hello, World",
+    "supercalifragilistic",
+    "ABCDEFGHIJKLMNOP",
+    "a-b-c",
+    "00:1a:2b:3c:4d:5e",
+    "+44 20 7946 0958",
+    "12345678",
+    "Mississippi",
+    "x = 5",
+    "true",
+    "{ color }",
+    "[draft] minutes of the meeting",
+    "P.S.",
+    "5 apples",
+    "10 downing street",
+    "Karl der Große",
+    "今日は",
+    "مرحبا بالعالم",
+    "me=you",
+  ])("“%s” is nothing special", (text) => {
+    const guesses = recognise(text, { now: NOW });
+    expect(isClear(guesses), `${guesses[0]?.slug} ${guesses[0]?.sure}`).toBe(false);
+    expect(guesses.length).toBeGreaterThan(0);
+  });
+
+  it("says nothing about nothing", () => {
+    expect(recognise("")).toEqual([]);
+    expect(recognise("  \n\t")).toEqual([]);
+  });
+
+  it("does not fail, whatever comes", () => {
+    const parts = ["%", "%zz", "\\u", "&;", "{", "[[[[", "data:", "data:;base64,", "-----BEGIN X-----", "eyJ.", "#", "@", "0x", "::", "//", "?=&", "\u0000", "\ud800", "MI".padEnd(90, "A"), "ssh-rsa AAAA", "%E0%A4%A", "PT", "1e999 GB", "9".repeat(300)];
+    for (const a of parts) for (const b of parts) expect(() => recognise(a + b, { now: NOW }), a + b).not.toThrow();
+  });
+
+  it("stays quick with a long text", () => {
+    const start = performance.now();
+    recognise("Card 29: do not fold. ".repeat(20_000), { now: NOW });
+    recognise("a".repeat(400_000), { now: NOW });
+    recognise("%41".repeat(100_000), { now: NOW });
+    expect(performance.now() - start).toBeLessThan(4000);
+  });
+});
+
+describe("texts that open a door", () => {
+  it.each([sampleToken, "Authorization: Basic bm9yYTpob3BwZXI=", "-----BEGIN OPENSSH PRIVATE KEY-----\nb3Bl", "ghp_0123456789abcdefghijklmnopqrstuvwxyz", "AKIAIOSFODNN7EXAMPLE", "password=hopper29", "https://nora:hopper@cards.example/", 'const apiKey = "0123456789"', "Cookie: session=29"])("%s", (text) => {
+    expect(looksSecret(text)).toBe(true);
+  });
+  it.each(["Do not fold", "The secret of good cards", "https://cards.example:8443/a@b", "-----BEGIN CERTIFICATE-----", "a password is needed", "basic training", "0199d6c1-7e00-7029-8080-123456789abc"])("not %s", (text) => {
+    expect(looksSecret(text)).toBe(false);
+  });
+});

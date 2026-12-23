@@ -1,0 +1,367 @@
+/* The pages around the tools: all cards laid out, questions, privacy, and the address nobody has punched. */
+.head {
+  display: grid;
+  gap: 0.9rem;
+  padding-block: clamp(1.25rem, 3.4vw, 3rem) clamp(1.5rem, 3vw, 2.5rem);
+}
+.head h1 {
+  max-width: 16ch;
+  font-size: calc(var(--big) * clamp(2.4rem, 6.4vw, 5.25rem));
+  letter-spacing: -0.07em;
+  line-height: 0.98;
+}
+.head p {
+  max-width: 40rem;
+  font-size: 1.125rem;
+}
+
+/* All tools */
+.shelf {
+  display: grid;
+  grid-template-columns: minmax(15rem, 20rem) minmax(0, 1fr) minmax(0, 1.4fr);
+  align-items: start;
+  gap: 1rem 2.5rem;
+  padding-bottom: 2.25rem;
+}
+.search {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  min-height: 3.25rem;
+  padding-inline: 0.9rem;
+  border: 1.5px solid var(--edge);
+  background: var(--paper);
+}
+.search:focus-within {
+  border-color: var(--ink);
+  outline: 3px solid var(--red);
+  outline-offset: 1px;
+}
+.search input {
+  flex: 1;
+  min-width: 0;
+  min-height: 3rem;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+}
+.search input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.edges {
+  min-height: 4.6rem;
+}
+.edges h2 {
+  font-size: 1.05rem;
+  line-height: 1.3;
+}
+.edges p {
+  padding-top: 0.35rem;
+  color: var(--muted);
+}
+.edges ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  padding-top: 0.35rem;
+}
+.edges a {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.3rem 0.85rem;
+  background: var(--stock);
+  line-height: 1.2;
+  text-decoration: none;
+}
+.edges a:hover {
+  background: var(--stock-over);
+}
+.family {
+  display: grid;
+  grid-template-columns: 12.5rem minmax(0, 1fr);
+  gap: 1rem 2rem;
+  padding-block: 1.4rem;
+  border-top: 1.5px solid var(--ink);
+}
+.family > h2 {
+  position: sticky;
+  top: 1rem;
+  align-self: start;
+  font-size: calc(var(--big) * 1.55rem);
+}
+.cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 25rem), 1fr));
+  gap: 0.75rem;
+}
+.card {
+  --corner: 14px;
+  position: relative;
+  display: flex;
+  min-height: 9rem;
+  background: linear-gradient(var(--cut-angle), transparent var(--corner), var(--stock) calc(var(--corner) + 0.6px));
+  color: var(--ink);
+}
+.card a {
+  flex: 1;
+  display: grid;
+  align-content: start;
+  gap: 0.4rem;
+  min-width: 0;
+  padding: 1rem 8.6rem 1rem 1.35rem;
+  text-decoration: none;
+}
+html[dir="rtl"] .card a {
+  padding-inline: 1.35rem 8.6rem;
+}
+.card a:focus-visible {
+  outline-offset: -4px;
+  outline-color: var(--ink);
+}
+.card b {
+  font-family: var(--print);
+  font-size: 1.35rem;
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+  text-decoration: underline transparent 2px;
+  text-underline-offset: 0.22em;
+  transition: text-decoration-color var(--quick) var(--ease);
+}
+.card a:hover b {
+  text-decoration-color: currentcolor;
+}
+.card span {
+  font-size: 1rem;
+  line-height: 1.4;
+}
+.holes {
+  position: absolute;
+  inset-inline-end: 0.7rem;
+  top: 50%;
+  width: 7.4rem;
+  height: auto;
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+/* With a star at its end a card has room for both */
+.card:has(button) a {
+  padding-inline-end: 11.4rem;
+}
+.card:has(button) .holes {
+  inset-inline-end: 3.1rem;
+}
+button.star {
+  position: absolute;
+  inset-inline-end: 0.15rem;
+  top: 0.15rem;
+}
+.star[aria-pressed="true"] svg {
+  fill: currentcolor;
+}
+.none {
+  padding-block: 1.5rem 5rem;
+  font-size: 1.25rem;
+}
+
+/* Below a tool */
+.about {
+  display: grid;
+  gap: clamp(2.5rem, 5vw, 4rem);
+  padding-block: clamp(2.5rem, 5vw, 4.5rem);
+}
+.about > section {
+  display: grid;
+  grid-template-columns: minmax(12rem, 1fr) minmax(0, 3fr);
+  gap: 1.25rem 2.5rem;
+}
+.about h2 {
+  font-size: calc(var(--big) * clamp(1.6rem, 2.6vw, 2.25rem));
+}
+.prose {
+  display: grid;
+  gap: 1rem;
+  max-width: 44rem;
+  font-size: 1.125rem;
+}
+
+/* Questions */
+.questions {
+  columns: 2;
+  column-gap: clamp(2rem, 5vw, 4.5rem);
+}
+.questions section {
+  break-inside: avoid;
+  padding-block: 1.25rem 1.9rem;
+  border-top: 1.5px solid var(--ink);
+}
+.questions h2 {
+  margin-bottom: 0.6rem;
+  font-size: calc(var(--big) * 1.4rem);
+  line-height: 1.15;
+}
+.next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem 1.5rem;
+  padding-block: 1.5rem 4rem;
+  font-size: 1.125rem;
+}
+
+/* Privacy */
+.policy {
+  display: grid;
+  grid-template-columns: minmax(18rem, 25rem) minmax(0, 44rem);
+  align-items: start;
+  gap: 2.5rem clamp(2rem, 6vw, 6rem);
+  padding-bottom: 5rem;
+}
+.stored {
+  --corner: 1.25rem;
+  position: sticky;
+  top: 1rem;
+  display: grid;
+  gap: 1.1rem;
+  justify-items: start;
+  padding: 1.6rem 1.5rem 1.5rem;
+  background: linear-gradient(var(--cut-angle), transparent var(--corner), var(--system) calc(var(--corner) + 0.6px));
+}
+.stored h2 {
+  padding-inline-start: 0.6rem;
+  font-size: calc(var(--big) * 1.45rem);
+}
+.stored dl {
+  width: 100%;
+  background: var(--paper);
+}
+.stored dl > div {
+  padding: 0.7rem 0.9rem;
+  border-top: 1px solid var(--line);
+  line-height: 1.4;
+}
+.stored dl > div:first-child {
+  border-top: 0;
+}
+.stored dt {
+  font-weight: 650;
+}
+.stored dd {
+  overflow-wrap: anywhere;
+}
+.sections {
+  display: grid;
+  gap: 2.25rem;
+}
+.sections section {
+  display: grid;
+  gap: 0.75rem;
+}
+.sections h2 {
+  font-size: calc(var(--big) * 1.55rem);
+}
+.small {
+  color: var(--muted);
+}
+
+/* An address that does not exist */
+.lost {
+  display: grid;
+  gap: 1rem;
+  justify-items: start;
+  width: 100%;
+  max-width: calc(var(--page) + 2 * var(--side));
+  margin-inline: auto;
+  padding: clamp(1.25rem, 4vw, 3rem) var(--side) 5rem;
+}
+.lostCard {
+  width: min(56rem, 100%);
+  margin-bottom: 1rem;
+  overflow: hidden;
+  transform: rotate(-1.2deg);
+}
+.lostCard svg {
+  width: 100%;
+  height: auto;
+}
+.lost h1 {
+  font-size: calc(var(--big) * clamp(2rem, 5vw, 3.75rem));
+}
+.lost h2 {
+  margin-top: 0.75rem;
+  font-size: 1.3rem;
+}
+.lost li a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+}
+.ways {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  padding-top: 0.5rem;
+}
+
+@media (max-width: 1100px) {
+  .shelf {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .search {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 900px) {
+  .family,
+  .about > section,
+  .policy {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .family > h2,
+  .stored {
+    position: static;
+  }
+  .questions {
+    columns: auto;
+  }
+}
+@media (max-width: 700px) {
+  .shelf {
+    grid-template-columns: minmax(0, 1fr);
+    padding-bottom: 1.5rem;
+  }
+  .edges {
+    min-height: 0;
+  }
+  .cards {
+    margin-inline: calc(-1 * var(--side));
+    gap: 3px;
+  }
+  .card {
+    min-height: 7rem;
+  }
+  .card a {
+    padding: 0.85rem 6.4rem 0.9rem var(--side);
+  }
+  html[dir="rtl"] .card a {
+    padding-inline: var(--side) 6.4rem;
+  }
+  .holes {
+    width: 5.4rem;
+  }
+  .card:has(button) a {
+    padding-inline-end: 8.9rem;
+  }
+  .card:has(button) .holes {
+    inset-inline-end: 3rem;
+  }
+  .card b {
+    font-size: 1.2rem;
+  }
+  .stored {
+    margin-inline: calc(-1 * var(--side));
+    padding-inline: var(--side);
+  }
+}
