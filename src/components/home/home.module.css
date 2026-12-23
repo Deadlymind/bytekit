@@ -182,8 +182,8 @@ html[dir="rtl"] .card {
   font-family: var(--print);
   font-size: 1.05rem;
   font-weight: 700;
-  letter-spacing: -0.04em;
-  line-height: 1.16;
+  letter-spacing: calc(var(--snug) * -0.04em);
+  line-height: var(--lines);
   overflow-wrap: anywhere;
 }
 .main > span {
@@ -205,11 +205,11 @@ html[dir="rtl"] .card {
 }
 .answer[data-best] .main[data-size="large"] {
   font-size: clamp(1.75rem, 2.9vw, 2.6rem);
-  letter-spacing: -0.06em;
+  letter-spacing: calc(var(--snug) * -0.06em);
 }
 .answer[data-best] .main[data-size="middle"] {
   font-size: 1.6rem;
-  letter-spacing: -0.05em;
+  letter-spacing: calc(var(--snug) * -0.05em);
 }
 .swatch {
   flex: none;

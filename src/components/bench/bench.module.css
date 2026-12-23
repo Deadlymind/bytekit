@@ -211,7 +211,7 @@ button.mark {
   flex: 1 1 min-content;
   max-width: max-content;
   font-size: 0.9375rem;
-  line-height: 1.25;
+  line-height: max(1.25, var(--lines));
   color: var(--stock-muted);
 }
 .actions {
@@ -466,8 +466,8 @@ html:global(.dark) .trouble {
   display: block;
   font-family: var(--print);
   font-weight: 700;
-  letter-spacing: -0.055em;
-  line-height: 1.12;
+  letter-spacing: calc(var(--snug) * -0.055em);
+  line-height: var(--lines);
   overflow-wrap: anywhere;
   text-align: start;
 }
@@ -476,7 +476,7 @@ html:global(.dark) .trouble {
 }
 .said {
   font-size: calc(var(--big) * clamp(1.2rem, 2vw, 1.6rem));
-  letter-spacing: -0.045em;
+  letter-spacing: calc(var(--snug) * -0.045em);
 }
 
 .more {
@@ -511,7 +511,7 @@ html:global(.dark) .trouble {
   padding: 0.55rem 0.75rem;
   border-top: 1px solid var(--line);
   text-align: start;
-  vertical-align: top;
+  vertical-align: baseline;
 }
 .table thead th {
   border-top: 0;

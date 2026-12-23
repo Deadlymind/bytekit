@@ -55,8 +55,10 @@
 
   --page: 86rem;
   --side: clamp(1rem, 3.6vw, 3.5rem);
-  /* Scripts with wider or taller letters need smaller headings. */
+  /* Scripts with wider or taller letters need smaller headings, and more room between the lines of an answer. */
   --big: 1;
+  --lines: 1.15;
+  --snug: 1;
   --quick: 140ms;
   --calm: 230ms;
   --ease: cubic-bezier(0.2, 0.75, 0.25, 1);
@@ -118,6 +120,14 @@ html:lang(ko),
 html:lang(zh),
 html:lang(vi) {
   --big: 0.86;
+  --lines: 1.28;
+}
+html:lang(ar),
+html:lang(ur),
+html:lang(hi),
+html:lang(bn) {
+  --lines: 1.42;
+  --snug: 0;
 }
 
 [data-family="encode"] {

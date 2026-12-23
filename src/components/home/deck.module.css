@@ -39,6 +39,9 @@
   align-items: start;
   gap: 2.5rem clamp(1.25rem, 2.4vw, 2.25rem);
 }
+.wallet {
+  container-type: inline-size;
+}
 .wallet h3 {
   margin-bottom: 0.7rem;
   font-size: 1.35rem;
@@ -127,8 +130,8 @@
   min-height: var(--strip);
   font-family: var(--print);
   font-size: 1.16rem;
-  letter-spacing: -0.04em;
-  line-height: 1.1;
+  letter-spacing: calc(var(--snug) * -0.04em);
+  line-height: min(1.28, var(--lines));
   text-decoration: underline transparent 2px;
   text-underline-offset: 0.25em;
   transition: text-decoration-color var(--quick) var(--ease);
@@ -181,14 +184,20 @@
   .wallets {
     grid-template-columns: minmax(0, 1fr);
     gap: 1.75rem;
+    margin-inline: calc(-1 * var(--side));
+  }
+  .wallet h3 {
+    margin-inline: var(--side);
   }
   .stack {
     --strip: 3rem;
-    margin-inline: calc(-1 * var(--side));
   }
 }
-/* Names of tools have up to 15 letters in one word. On small phones the holes make room for them. */
-@media (max-width: 380px) {
+/* Names of tools have up to 15 letters in one word. In a narrow wallet, on a small phone or two beside each other on a tablet, the holes make room for them. */
+@container (max-width: 385px) {
+  .stack {
+    --whole: 13rem;
+  }
   .holes {
     width: 5.9rem;
     height: auto;
@@ -198,11 +207,13 @@
   }
   .open b {
     font-size: 1.02rem;
-    letter-spacing: -0.05em;
-    line-height: 1.02;
+    letter-spacing: calc(var(--snug) * -0.05em);
   }
 }
-@media (max-width: 340px) {
+@container (max-width: 340px) {
+  .stack {
+    --whole: 14.5rem;
+  }
   .holes {
     width: 5rem;
   }
@@ -212,4 +223,9 @@
   .open b {
     font-size: 0.95rem;
   }
+}
+/* "Séquences d’échappement Unicode" takes three lines, and all three have room above the next card. */
+.open b[data-long] {
+  font-size: 0.95rem;
+  line-height: 1.04;
 }

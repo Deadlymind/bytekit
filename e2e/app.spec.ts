@@ -658,6 +658,35 @@ test("the samples fit beside each other, and where they do not, a press brings t
   }
 });
 
+test("every card in the drawer shows its whole name and its whole text, however narrow the wallet is", async ({ page }) => {
+  test.slow();
+  const found: string[] = [];
+  for (const lang of ["en", "fr", "es", "pl", "vi", "ar", "hi"]) {
+    await page.goto(`/?lang=${lang}`);
+    await page.waitForFunction((wanted) => document.documentElement.lang === wanted && document.documentElement.dataset.loadout === "ready", lang);
+    await calm(page);
+    for (const width of [320, 360, 390, 701, 768, 820, 1024, 1101, 1280, 1440]) {
+      await page.setViewportSize({ width, height: 900 });
+      const cut = await page.evaluate(() => {
+        const range = document.createRange();
+        const lower = (one: Element) => {
+          range.selectNodeContents(one);
+          return range.getBoundingClientRect().bottom;
+        };
+        return [...document.querySelectorAll('section[aria-labelledby^="family-"] li')].flatMap((place) => {
+          const [name, text, card] = [place.querySelector("a > b"), place.querySelector("a > span"), place.firstElementChild];
+          if (!name || !text || !card) return ["a card without a name"];
+          const { top, bottom } = card.getBoundingClientRect();
+          const strip = top + parseFloat(getComputedStyle(name).minHeight);
+          return [lower(name) > strip + 1 ? `the name ${name.textContent}` : "", !place.nextElementSibling && lower(text) > bottom - 4 ? `the text of ${name.textContent}` : ""].filter(Boolean);
+        });
+      });
+      found.push(...cut.map((one) => `${lang} ${width}: ${one}`));
+    }
+  }
+  expect(found).toEqual([]);
+});
+
 test("the header has one line, a search and the names of the pages in every language", async ({ page }) => {
   test.slow();
   const found: string[] = [];

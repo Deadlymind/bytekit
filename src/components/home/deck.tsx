@@ -19,7 +19,7 @@ function Card({ tool, turned, onTurn }: { tool: Tool; turned: boolean; onTurn: (
       <div className={s.card}>
         <div className={s.face} inert={turned}>
           <Link href={toolHref(tool.slug)} className={s.open}>
-            <b>{name}</b>
+            <b data-long={name.length > 26 || undefined}>{name}</b>
             <span>{whole(t(tool.summary))}</span>
           </Link>
           <Holes text={tool.punch} columns={13} digits className={s.holes} />
