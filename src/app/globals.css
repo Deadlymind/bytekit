@@ -173,3 +173,26 @@
     font-size: 2rem;
   }
 }
+
+/* The examples beside a schedule stay inside the page on phones. */
+html:not([lang="en"]) .flex.flex-wrap.gap-1\.5 > button[data-slot="button"] {
+  max-width: 100%;
+  height: auto;
+  min-height: 32px;
+  padding-block: 4px;
+  line-height: 1.2;
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+/* The letters of the headlines are wide, and German has words of twenty. */
+@media (max-width: 480px) {
+  html[lang="de"] h1.mt-2.text-4xl.font-semibold {
+    font-size: clamp(22px, 7.4vw, 36px);
+  }
+}
+@media (max-width: 345px) {
+  html[lang="de"] h1.text-2xl.font-semibold {
+    font-size: 20px;
+  }
+}
