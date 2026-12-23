@@ -4,6 +4,10 @@ import { directionOf } from "./direction";
 describe("the direction of a field", () => {
   it("is left to the browser for the texts of everyday, and to the page while the field is empty", () => {
     expect(directionOf("")).toBeUndefined();
+    expect(directionOf("", "الصق نصًا مثل &amp;")).toBeUndefined();
+    expect(directionOf("", "404, redirect, rate limit")).toBe("ltr");
+    expect(directionOf("", "10.29.81.7")).toBe("ltr");
+    expect(directionOf("لا تطو", "404, redirect, rate limit")).toBe("auto");
     expect(directionOf("Do not fold")).toBe("auto");
     expect(directionOf("لا تطو")).toBe("auto");
   });

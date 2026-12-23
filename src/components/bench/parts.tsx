@@ -152,6 +152,7 @@ export function Writing({ label, value, onChange, placeholder, error, errorAt, l
   };
   const { intake, opened, reading } = useBench();
   const offer = useOffer();
+  const hint = placeholder ? t(placeholder) : undefined;
   const hasFile = opened !== null;
   return (
     <Pane
@@ -175,7 +176,7 @@ export function Writing({ label, value, onChange, placeholder, error, errorAt, l
       {hasFile ? (
         (file ?? <FileCard />)
       ) : (
-        <textarea ref={area} id={id} className={s.area} value={value} wrap={lines && value.includes("\n") ? "off" : undefined} dir={directionOf(value)} placeholder={placeholder ? t(placeholder) : undefined} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} onChange={(event) => onChange(event.target.value)} onPaste={onPaste} {...plainField} {...offer} />
+        <textarea ref={area} id={id} className={s.area} value={value} wrap={lines && value.includes("\n") ? "off" : undefined} dir={directionOf(value, hint)} placeholder={hint} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} onChange={(event) => onChange(event.target.value)} onPaste={onPaste} {...plainField} {...offer} />
       )}
       {error && !hasFile ? (
         <Trouble id={`${id}-error`}>
@@ -197,10 +198,11 @@ export function Line({ label, value, onChange, placeholder, error, actions, chil
   useLocale();
   const id = useId();
   const offer = useOffer();
+  const hint = placeholder ? t(placeholder) : undefined;
   return (
     <Pane label={label} htmlFor={id} wide={wide} low actions={actions}>
       <div className={s.lineRow}>
-        <input id={id} type="text" className={s.line} value={value} dir={directionOf(value)} placeholder={placeholder ? t(placeholder) : undefined} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} onChange={(event) => onChange(event.target.value)} {...plainField} {...offer} />
+        <input id={id} type="text" className={s.line} value={value} dir={directionOf(value, hint)} placeholder={hint} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} onChange={(event) => onChange(event.target.value)} {...plainField} {...offer} />
         {after}
       </div>
       {error ? <Trouble id={`${id}-error`}>{error}</Trouble> : null}

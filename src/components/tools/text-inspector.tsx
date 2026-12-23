@@ -160,7 +160,7 @@ export default function TextInspector() {
         <Facts columns={2} facts={text ? findings(report, file, lang).map((fact) => ({ ...fact, copies: false })) : []} />
         {report.hidden.length ? (
           <div className={s.scroll} tabIndex={0} role="group" aria-label={t("Hidden and unusual characters")}>
-            <table className={s.table}>
+            <table className={`${s.table} ${own.signs}`}>
               <caption className={own.caption}>{plural(hidden, "{count} hidden or unusual character", "{count} hidden or unusual characters")}</caption>
               <thead>
                 <tr>

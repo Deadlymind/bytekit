@@ -540,6 +540,7 @@ describe("cron", () => {
     expect(pieces("192\u202f600\u202f000\u202f000")).toEqual(["192\u202f", "600\u202f", "000\u202f", "000"]);
     expect(pieces("১৯,২৬,০০,০০,০০০")).toEqual(["১৯,", "২৬,", "০০,", "০০,", "০০০"]);
     expect(pieces("application/manifest+json")).toEqual(["application/", "manifest+json"]);
+    expect(pieces("application/vnd.oasis.opendocument.text")).toEqual(["application/", "vnd.", "oasis.", "opendocument.", "text"]);
     for (const whole of ["1,234,567", "1.0245678901234567", "d41d8cd98f00b204e9800998ecf8427e", "2023-11-14T22:13:20.5Z"]) expect(pieces(whole)).toEqual([whole]);
   });
 

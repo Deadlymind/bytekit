@@ -49,9 +49,9 @@ export function durationWords(length: Exact, lang: string): string {
   return (negative ? "−" : "") + new Intl.ListFormat(lang, { type: "unit" }).format(parts);
 }
 
-const PLACES = /(?<=\p{Nd}[.,'’\u00a0\u202f\u066c])(?=\p{Nd}{2,3}(?!\p{Nd}))|(?<=[\p{L}\p{Nd}]\/)(?=\p{L})/u;
+const PLACES = /(?<=\p{Nd}[.,'’\u00a0\u202f\u066c])(?=\p{Nd}{2,3}(?!\p{Nd}))|(?<=[\p{L}\p{Nd}]\/)(?=\p{L})|(?<=\p{L}\.)(?=\p{L}{3})/u;
 
-/** Where a value may go on in the next line: a long number after a group of its digits, a media type or a path after its slash. */
+/** Where a value may go on in the next line: a long number after a group of its digits, a media type, a path or the name of a machine after a part of it. */
 export function pieces(text: string): string[] {
   return text.length > 12 && text.length < 2000 ? text.split(PLACES) : [text];
 }

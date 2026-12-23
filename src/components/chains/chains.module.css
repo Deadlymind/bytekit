@@ -221,7 +221,7 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0 0.75rem;
-  padding-block: 0.35rem 0.1rem;
+  padding-block: 0.6rem 0.2rem;
   padding-inline: 1.05rem 0.35rem;
 }
 .number {
@@ -262,10 +262,12 @@
 .settings:empty {
   padding-block: 0 0.4rem;
 }
+/* Three whole lines. The room below them belongs to the edge, where no part of a fourth one shows. */
 .step > textarea {
   display: block;
   min-height: 3.4rem;
-  padding-block: 0.65rem;
+  padding-block: 0.65rem 0;
+  border-bottom: 0.65rem solid transparent;
   background: var(--paper);
 }
 .waits,

@@ -137,7 +137,7 @@ export default function Jwt() {
           {claims.length ? (
             <Pane wide label="Claims" meta={t("{count} in the payload", { count: claims.length })}>
               <div className={s.scroll} tabIndex={0} role="group" aria-label={t("Claims")}>
-                <table className={s.table}>
+                <table className={`${s.table} ${own.claims}`}>
                   <thead>
                     <tr>
                       <th scope="col">{t("Claim")}</th>

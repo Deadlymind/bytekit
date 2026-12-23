@@ -111,6 +111,13 @@ html[dir="rtl"] {
   --cut-angle: 225deg;
   --mark: -0.35rem;
 }
+/* What is read from left to right stands on such a page where its column begins, below its label and beside what is said about it. */
+html[dir="rtl"] main :is(h3, p, dt, dd, dd > span)[dir="ltr"] {
+  width: fit-content;
+}
+html[dir="rtl"] main :is(th, td)[dir="ltr"] {
+  text-align: right;
+}
 html:lang(ar),
 html:lang(ur),
 html:lang(hi),

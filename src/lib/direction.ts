@@ -8,10 +8,14 @@ const LEFTWARD = /[\u0590-\u08ff\ufb1d-\ufdff\ufe70-\ufefc\u{10800}-\u{10fff}\u{
  * of its lines: a text of 680,000 letters then took nine seconds to appear. With the answer given it takes a
  * tenth of one.
  */
-export function directionOf(text: string): "auto" | "ltr" | "rtl" | undefined {
-  // An empty field shows its placeholder in the direction of the page.
-  if (text === "") return undefined;
+export function directionOf(text: string, hint = ""): "auto" | "ltr" | "rtl" | undefined {
+  // An empty field has the direction of the page, unless its hint begins with code.
+  if (text === "") return hint && !leftward(hint) ? "ltr" : undefined;
   if (text.length <= SHORT) return "auto";
+  return leftward(text) ? "rtl" : "ltr";
+}
+
+function leftward(text: string): boolean {
   const first = /\p{L}/u.exec(text.slice(0, SHORT))?.[0];
-  return first !== undefined && LEFTWARD.test(first) ? "rtl" : "ltr";
+  return first !== undefined && LEFTWARD.test(first);
 }
