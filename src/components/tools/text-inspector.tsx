@@ -87,7 +87,7 @@ function findings(report: TextInspection, file: ReturnType<typeof inspectBytes> 
       level: both > 0 || (tabs > 0 && spaces > 0) ? "warn" : undefined,
     },
     { label: "Size", value: listed([characters(report.characters), byteCount(file?.size ?? report.utf8Bytes)]), words: true, hint: file ? t("As it lies on the disk.") : t("As UTF-8.") },
-    { label: "Lines", value: report.lines.toLocaleString(lang), words: true, hint: t("The longest has {count} characters.", { count: report.longestLine.toLocaleString(lang) }) },
+    { label: "Lines", value: report.lines.toLocaleString(lang), words: true, hint: plural(report.longestLine, "The longest has {count} character.", "The longest has {count} characters.") },
     { label: "Outside ASCII", value: characters(report.nonAscii), words: true },
   ];
 }

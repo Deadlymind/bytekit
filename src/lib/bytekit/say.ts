@@ -3,6 +3,13 @@
 
 /** Lengths of time and large numbers are written the way the language of the page does it. */
 export type SayValue = string | number | { seconds: number } | { number: number };
-export type Say = { text: string; values?: Record<string, SayValue> };
+export type Say = {
+  text: string;
+  /** The sentence for one, when `text` is the one for several: values.count says how many. */
+  one?: string;
+  values?: Record<string, SayValue>;
+};
 
 export const say = (text: string, values?: Record<string, SayValue>): Say => (values ? { text, values } : { text });
+
+export const sayMany = (count: number, one: string, text: string): Say => ({ text, one, values: { count } });

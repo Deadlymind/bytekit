@@ -6,7 +6,7 @@ import { algorithmsForHash, normalizeExpectedHash } from "../bytekit/hash";
 import { findStatus } from "../bytekit/http-status";
 import { inspectId } from "../bytekit/ids";
 import { mimeForExtension, mimeForType } from "../bytekit/mime";
-import { say } from "../bytekit/say";
+import { say, sayMany } from "../bytekit/say";
 import { describeBlock, readBlock } from "../bytekit/subnet";
 import { parseTime } from "../bytekit/time";
 import { compactDuration, isoDuration, parseDuration, parseSize } from "../bytekit/units";
@@ -158,7 +158,7 @@ export const query: Detector = ({ text }) => {
     slug: "query-to-json",
     sure: 87,
     why: say("Names and values with = and & between them, as after the ? of an address."),
-    main: say("{count} parameters", { count: pairs.length }),
+    main: sayMany(pairs.length, "{count} parameter", "{count} parameters"),
     rows: pairs.slice(0, 3).map(({ key, value }) => ({ label: cut(key, 24), value: cut(value, 50) })),
     state: { mode: "to-json", input: text },
   };
@@ -243,7 +243,7 @@ export const size: Detector = ({ text }) => {
     slug: "data-size",
     sure: shape[1].length > 1 ? 93 : 57,
     why: say("A number with a unit for amounts of data."),
-    main: say("{count} bytes", { count: { number: bytes } }),
+    main: sayMany(Number(bytes.toPrecision(15)), "{count} byte", "{count} bytes"),
     rows: [{ label: "Decimal", value: { bits: found.bits, steps: "si" } }, { label: "Binary", value: { bits: found.bits, steps: "iec" } }],
     state: { input: text },
   };

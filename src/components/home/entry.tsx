@@ -179,6 +179,7 @@ export function Entry() {
             autoComplete="off"
             autoCapitalize="off"
             autoCorrect="off"
+            translate="no"
             aria-label={t("Paste a text here")}
             aria-describedby="slot-verdict"
             placeholder={t("Paste or type something here")}

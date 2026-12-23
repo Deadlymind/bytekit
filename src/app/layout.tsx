@@ -11,7 +11,8 @@ import "./globals.css";
 // Fetched ahead of time are only the letters of the page as it is delivered. The style sheet knows the others and asks for them when a language needs them.
 // The typeface has no Cyrillic. Its stand-in would be Arial, stretched: without it the next typewriter face in the list takes over (globals.css).
 const sometype = Sometype_Mono({ variable: "--font-sometype", subsets: ["latin"], display: "swap", adjustFontFallback: false });
-const reddit = Reddit_Sans({ variable: "--font-reddit", subsets: ["latin"], display: "swap" });
+// The stand-in for this one is in globals.css: the one Next.js makes would also draw Cyrillic letters.
+const reddit = Reddit_Sans({ variable: "--font-reddit", subsets: ["latin"], display: "swap", adjustFontFallback: false });
 
 const title = `${siteConfig.name} — ${siteConfig.tagline}`;
 

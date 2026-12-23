@@ -489,17 +489,24 @@ html[dir="rtl"] .progress {
 }
 
 /* The same number or colour in several notations: type in any of them */
+/* The names stand in one column, as wide as the longest of them. */
 .bases,
 .colours {
+  --names: 10.5rem;
   flex: 1;
   display: grid;
+  grid-template-columns: minmax(var(--names), max-content) minmax(0, 1fr) 2.75rem;
+  column-gap: 0.75rem;
   background: var(--paper);
+}
+.colours {
+  --names: 4.75rem;
 }
 .base {
   display: grid;
-  grid-template-columns: 10.5rem minmax(0, 1fr) 2.75rem;
+  grid-column: 1 / -1;
+  grid-template-columns: subgrid;
   align-items: center;
-  gap: 0 0.75rem;
   padding-inline: 1.05rem 0.35rem;
   border-top: 1px solid var(--line);
 }
@@ -536,9 +543,6 @@ html[dir="rtl"] .progress {
   font-weight: 500;
   letter-spacing: -0.03em;
   text-overflow: ellipsis;
-}
-.colours .base {
-  grid-template-columns: 4.75rem minmax(0, 1fr) 2.75rem;
 }
 .base > input::placeholder {
   color: var(--muted);
@@ -736,6 +740,10 @@ html:global(.dark) .byte button[aria-pressed="true"]::before {
 }
 .rights :is(th, td):first-child {
   border-inline-start: 0;
+}
+/* Its names are short in every language, the words for reading, writing and running are not. */
+.rights th:first-child {
+  width: 19%;
 }
 .rights th b {
   display: block;
@@ -944,8 +952,7 @@ html:global(.dark) .rights input:checked + i {
   .headers dl > div {
     grid-template-columns: minmax(0, 1fr);
   }
-  .base,
-  .colours .base {
+  .base {
     grid-template-columns: minmax(0, 1fr) 2.75rem;
     padding-block: 0.55rem 0.2rem;
     padding-inline: var(--side) 0.35rem;
@@ -1084,7 +1091,9 @@ html:global(.dark) .rights input:checked + i {
     font-size: 0.8438rem;
     letter-spacing: -0.03em;
   }
-  .rights th:first-child {
-    width: 22%;
+}
+@media (max-width: 340px) {
+  .rights :is(th, label) {
+    font-size: 0.8125rem;
   }
 }

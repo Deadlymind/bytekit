@@ -85,7 +85,8 @@ function useOffer() {
   };
 }
 
-const plainField = { autoComplete: "off", autoCapitalize: "off", autoCorrect: "off", spellCheck: false } as const;
+/** What is typed here is code: no help with spelling, and the letters of the machine in every language. */
+const plainField = { autoComplete: "off", autoCapitalize: "off", autoCorrect: "off", spellCheck: false, translate: "no" } as const;
 
 /** The file that lies on the bench instead of a text. */
 export function FileCard({ children }: { children?: ReactNode }) {
@@ -238,7 +239,7 @@ export function Output({ label, text, file, meta, notes = [], waiting, pending, 
   const long = text.length > SHOWN;
   return (
     <Pane label={label} htmlFor={instead ? undefined : id} meta={meta ?? (text ? characters(text) : undefined)} actions={<ResultActions text={text} file={file} why={why}>{actions}</ResultActions>}>
-      {instead ?? <textarea id={id} className={s.area} data-result="" readOnly value={long ? text.slice(0, SHOWN) : text} dir={text ? "auto" : undefined} placeholder={waiting ? t(waiting) : undefined} aria-busy={pending || undefined} spellCheck={false} />}
+      {instead ?? <textarea id={id} className={s.area} data-result="" readOnly value={long ? text.slice(0, SHOWN) : text} dir={text ? "auto" : undefined} placeholder={waiting ? t(waiting) : undefined} aria-busy={pending || undefined} spellCheck={false} translate="no" />}
       {long ? (
         <Remark>{t("Here you see the first {count} characters. Copy and Save take all of them.", { count: SHOWN.toLocaleString(lang) })}</Remark>
       ) : null}

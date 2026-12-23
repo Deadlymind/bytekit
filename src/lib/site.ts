@@ -1,9 +1,8 @@
-import { TOOLS } from "./tools";
-
 export const siteConfig = {
   name: "ByteKit",
   tagline: "Paste anything, get the right tool",
-  description: `Paste a token, a timestamp, a hash or a header and ByteKit says what it is and opens the right tool. ${TOOLS.length} developer tools in one place: Base64, JWT, JSON, URL encoding, hashes, UUIDs, certificates, subnets, colours, cron and more. Free, no sign-up, and nothing you type leaves your device.`,
+  description:
+    "Paste a token, a timestamp, a hash or a header and ByteKit says what it is and opens the right tool. Developer tools in one place: Base64, JWT, JSON, URL encoding, hashes, UUIDs, certificates, subnets, colours, cron and more. Free, no sign-up, and nothing you type leaves your device.",
   /** Set NEXT_PUBLIC_SITE_URL at build time to your production URL. */
   url: (process.env.NEXT_PUBLIC_SITE_URL ?? "http://localhost:3000").replace(/\/$/, ""),
   source: "https://github.com/Deadlymind/bytekit",

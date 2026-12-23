@@ -86,6 +86,7 @@ export default function Color() {
                   autoComplete="off"
                   autoCapitalize="off"
                   spellCheck={false}
+                  translate="no"
                   onChange={(event) => {
                     setTyping(way);
                     set({ text: event.target.value });
@@ -130,7 +131,7 @@ export default function Color() {
             </ul>
             <div className={own.second}>
               <label htmlFor={`${id}other`}>{t("Second colour")}</label>
-              <input id={`${id}other`} type="text" dir="ltr" value={state.other} placeholder="#1b2026" autoComplete="off" autoCapitalize="off" spellCheck={false} aria-invalid={Boolean(secondError) || undefined} onChange={(event) => set({ other: event.target.value })} />
+              <input id={`${id}other`} type="text" dir="ltr" value={state.other} placeholder="#1b2026" autoComplete="off" autoCapitalize="off" spellCheck={false} translate="no" aria-invalid={Boolean(secondError) || undefined} onChange={(event) => set({ other: event.target.value })} />
               <input type="color" aria-label={t("Pick the second colour")} value={otherSolid} onChange={(event) => set({ other: event.target.value }, "other")} />
               <Button kind="quiet" bare icon={ArrowUpDown} disabled={!second} onClick={() => set({ text: state.other, other: state.text }, "swap")}>
                 {t("Swap the two colours")}

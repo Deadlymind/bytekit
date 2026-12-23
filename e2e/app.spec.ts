@@ -247,6 +247,17 @@ test.describe("a bench", () => {
     await expect(text).toHaveValue(deckText);
   });
 
+  test("a path is written into an address letter by letter", async ({ page }) => {
+    await open(page, "/tools/url-parser/");
+    await field(page, "Path").click();
+    await page.keyboard.press("Control+a");
+    await page.keyboard.type("/drawer 9/größe?");
+    await expect(field(page, "Path")).toHaveValue("/drawer 9/größe?");
+    const wanted = new URL("https://cards.example:8443/");
+    wanted.pathname = "/drawer 9/größe?";
+    await expect(field(page, "Address")).toHaveValue(new RegExp(`^${wanted.href.replace(/[.?]/g, "\\$&")}\\?`));
+  });
+
   test("copies and saves every byte", async ({ page }) => {
     await open(page, "/tools/base64/");
     const bytes = Buffer.from(Array.from({ length: 1000 }, (_, index) => (index * 37) % 256));
@@ -425,7 +436,8 @@ test.describe("chains", () => {
     await page.getByRole("button", { name: /^JSON/ }).first().click();
     await expect(field(page, "Formatted")).toHaveValue(JSON.stringify(data, null, 2));
     await shoot(page, "chain.trail");
-    await button(page, "Keep this chain").click();
+    // Some people press everything twice.
+    await button(page, "Keep this chain").dblclick();
     await field(page.getByRole("dialog"), "Name").fill("Unpack a deck");
     await button(page.getByRole("dialog"), "Keep").click();
     await page.getByRole("button", { name: "Open it" }).click();
@@ -479,6 +491,25 @@ test.describe("chains", () => {
     await button(page, "Remove “JSON formatter”").click();
     await expect(field(page, "Result")).toHaveValue("no Base64 at all!");
   });
+});
+
+test("code stays in letters of one width, also where the words need a typeface of their own", async ({ page }) => {
+  test.slow();
+  const found: string[] = [];
+  const read = ["/", "/chains/", ...["base64", "url-parser", "number-base", "color", "hash", "json", "http-headers", "certificate"].map((slug) => `/tools/${slug}/`)];
+  for (const lang of ["ar", "ur", "hi", "bn"]) {
+    for (const path of read) {
+      await page.goto(`${path}?lang=${lang}`);
+      await page.waitForFunction((wanted) => document.documentElement.lang === wanted && document.documentElement.dataset.loadout === "ready", lang);
+      const others = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>("main :is(textarea, input[type=text], .print)")]
+          .filter((one) => one.offsetWidth > 1 && !/sometype/i.test(getComputedStyle(one).fontFamily.split(",")[0]))
+          .map((one) => one.getAttribute("aria-label") ?? one.id ?? one.className),
+      );
+      if (others.length) found.push(`${lang} ${path}: ${others.join(", ")}`);
+    }
+  }
+  expect(found).toEqual([]);
 });
 
 test("the names in the header stay whole in every language", async ({ page }) => {

@@ -41,7 +41,7 @@ export function Answer({ guess, best, onOpen }: { guess: Guess; best: boolean; o
         </p>
         <Holes text={tool.punch} columns={13} className={s.name} />
       </header>
-      <p className={s.main} data-size={size} data-plain={typeof main === "string" || undefined}>
+      <p className={s.main} data-size={size} data-plain={typeof main === "string" || undefined} translate={typeof main === "string" ? "no" : undefined}>
         {guess.swatch ? <i className={s.swatch} style={{ background: guess.swatch }} /> : null}
         <span>
           <Said of={main} />

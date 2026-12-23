@@ -187,9 +187,29 @@
     margin-inline: calc(-1 * var(--side));
   }
 }
-@media (max-width: 350px) {
+/* Names of tools have up to 15 letters in one word. On small phones the holes make room for them. */
+@media (max-width: 380px) {
+  .holes {
+    width: 5.9rem;
+    height: auto;
+  }
+  .open {
+    padding-inline-end: 6.4rem;
+  }
   .open b {
     font-size: 1.02rem;
     letter-spacing: -0.05em;
+    line-height: 1.02;
+  }
+}
+@media (max-width: 340px) {
+  .holes {
+    width: 5rem;
+  }
+  .open {
+    padding-inline-end: 5.5rem;
+  }
+  .open b {
+    font-size: 0.95rem;
   }
 }

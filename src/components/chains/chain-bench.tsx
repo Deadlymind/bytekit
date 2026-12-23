@@ -138,7 +138,7 @@ function Step({ step, index, count, run, onChange, onMove, onRemove, onOpen }: S
         </p>
       ) : (
         <>
-          <textarea readOnly rows={3} dir="auto" aria-label={t("What step {number} gives", { number: index + 1 })} value={run.result.text.slice(0, SHOWN)} spellCheck={false} />
+          <textarea readOnly rows={3} dir="auto" aria-label={t("What step {number} gives", { number: index + 1 })} value={run.result.text.slice(0, SHOWN)} spellCheck={false} translate="no" />
           <Remarks notes={run.result.notes} />
         </>
       )}
@@ -336,7 +336,7 @@ export function ChainBench() {
                     {t("Open a file")}
                   </Button>
                 </header>
-                <textarea id={`${id}text`} rows={5} value={input} dir={input ? "auto" : undefined} placeholder={t("Paste or type something here")} spellCheck={false} autoComplete="off" autoCapitalize="off" autoCorrect="off" onChange={(event) => change({ input: event.target.value }, "input")} />
+                <textarea id={`${id}text`} rows={5} value={input} dir={input ? "auto" : undefined} placeholder={t("Paste or type something here")} spellCheck={false} autoComplete="off" autoCapitalize="off" autoCorrect="off" translate="no" onChange={(event) => change({ input: event.target.value }, "input")} />
               </section>
               <ol className={s.steps}>
                 {steps.map((step, index) => (
@@ -386,7 +386,7 @@ export function ChainBench() {
                   {t("Step {number} stops here: {reason}", { number: stop.number, reason: errorText(stop.error) })}
                 </p>
               ) : null}
-              <textarea id={`${id}result`} readOnly dir={result ? "auto" : undefined} value={result.slice(0, SHOWN)} placeholder={input ? undefined : t("The result comes up here as soon as there is a text to start with.")} spellCheck={false} />
+              <textarea id={`${id}result`} readOnly dir={result ? "auto" : undefined} value={result.slice(0, SHOWN)} placeholder={input ? undefined : t("The result comes up here as soon as there is a text to start with.")} spellCheck={false} translate="no" />
               {result.length > SHOWN ? <p className={s.waits}>{t("Here you see the first {count} characters. Copy and Save take all of them.", { count: SHOWN.toLocaleString(lang) })}</p> : null}
             </section>
           </div>

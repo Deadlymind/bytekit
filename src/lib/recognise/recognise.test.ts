@@ -1,5 +1,6 @@
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
+import { inWords } from "@/components/say/said";
 import { sampleToken, settle, startOf } from "../bench/states";
 import { request, sshKeys } from "../bytekit/x509.fixtures";
 import { sampleCertificate } from "../samples/certificates";
@@ -16,10 +17,7 @@ const main = (guess: Guess | undefined) => {
   if ("seconds" in shown) return `${shown.seconds} s`;
   if ("number" in shown) return String(shown.number);
   if ("bits" in shown) return `${shown.bits} bits`;
-  return shown.text.replace(/\{(\w+)\}/g, (_, name: string) => {
-    const value = shown.values?.[name];
-    return typeof value === "object" && "number" in value ? value.number.toLocaleString("en-US") : String(value);
-  });
+  return inWords(shown, "en");
 };
 
 describe("what a text is", () => {
@@ -49,7 +47,7 @@ describe("what a text is", () => {
     ["cards.example/drawer/9", "url-parser", "cards.example"],
     ["mailto:nora@cards.example", "url-parser", "nora@cards.example"],
     ["deck=nine&hole[]=1&hole[]=12", "query-to-json", "3 parameters"],
-    ["?card=29", "query-to-json", "1 parameters"],
+    ["?card=29", "query-to-json", "1 parameter"],
     ["Cache-Control: no-store", "http-headers", undefined],
     ["max-age=600, must-revalidate", "http-headers", undefined],
     ["HTTP/1.1 200 OK\nContent-Type: text/html\nETag: \"29\"", "http-headers", "2 headers"],
@@ -98,6 +96,8 @@ describe("what a text is", () => {
     // Text and system
     ['{"deck":"nine","cards":[29,30]}', "json", "An object with 2 keys"],
     ["[1, 2, 3]", "json", "A list with 3 entries"],
+    ["[true]", "json", "A list with 1 entry"],
+    ['{"id": 29}', "json", "An object with 1 key"],
     ["*/15 9-17 * * 1-5", "cron", "cron */15 9-17 * * 1-5"],
     ["@daily", "cron", "cron @daily"],
     ["0 9 * * mon", "cron", "cron 0 9 * * mon"],

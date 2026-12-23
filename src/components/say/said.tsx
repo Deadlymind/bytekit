@@ -1,6 +1,6 @@
 "use client";
 
-import { t } from "@/i18n";
+import { plural, t } from "@/i18n";
 import { durationWords } from "@/lib/bytekit/display";
 import type { InputError } from "@/lib/bytekit/input-error";
 import type { Say, SayValue } from "@/lib/bytekit/say";
@@ -12,7 +12,10 @@ const put = (value: SayValue, lang: string): string | number => {
 };
 
 /** Puts a sentence into the words of the page. */
-export const inWords = ({ text, values }: Say, lang: string): string => t(text, values ? Object.fromEntries(Object.entries(values).map(([name, value]) => [name, put(value, lang)])) : undefined);
+export function inWords({ text, one, values }: Say, lang: string): string {
+  const written = values && Object.fromEntries(Object.entries(values).map(([name, value]) => [name, put(value, lang)]));
+  return one && typeof values?.count === "number" ? plural(values.count, one, text, written) : t(text, written);
+}
 
 const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const two = (value: number) => String(value).padStart(2, "0");

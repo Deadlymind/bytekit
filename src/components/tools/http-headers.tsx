@@ -32,7 +32,7 @@ export default function HttpHeaders() {
       </Writing>
       <Pane
         label="What they say"
-        meta={count ? `${plural(count, "{count} header", "{count} headers")}${doubts ? `, ${plural(doubts, "{count} thing to look at", "{count} things to look at")}` : ""}` : undefined}
+        meta={doubts ? plural(doubts, "{count} thing to look at", "{count} things to look at") : count ? plural(count, "{count} header", "{count} headers") : undefined}
         actions={<ResultActions text={report(headers, lang)} file={{ name: "headers", ending: "txt" }} />}
       >
         {headers.length ? (
@@ -48,7 +48,7 @@ export default function HttpHeaders() {
                   <dl>
                     {parts.map((part, at) => (
                       <div key={at} data-level={part.level}>
-                        <dt data-user-content="" dir="ltr">
+                        <dt data-user-content="" translate="no" dir="ltr">
                           {part.name}
                           {part.value ? <span>{part.value}</span> : null}
                         </dt>
@@ -57,7 +57,7 @@ export default function HttpHeaders() {
                     ))}
                   </dl>
                 ) : value ? (
-                  <p className={own.raw} data-user-content="" dir="ltr">
+                  <p className={own.raw} data-user-content="" translate="no" dir="ltr">
                     {value}
                   </p>
                 ) : null}

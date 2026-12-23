@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { asciiOf, bitLength, bitView, detectBase, fitWidth, formatInBase, parseInBase, toggleBit } from "./bases";
+import { asciiOf, bitLength, bitView, fitWidth, formatInBase, parseInBase, toggleBit } from "./bases";
 import { utf8Encode } from "./bytes";
 import { applyClauses, describeMode, parseMode, toClauses, toOctal, toSymbolic } from "./chmod";
 import { contrastRatio, formatHex, formatHsl, formatOklch, formatRgb, hslToRgb, oklchToRgb, parseColor, rgbToHsl, rgbToOklch, summarizeColor } from "./color";
@@ -58,9 +58,6 @@ describe("number bases", () => {
     expect(formatInBase(48879n, 16, { uppercase: true, prefix: true })).toBe("0xBEEF");
     expect(formatInBase(-5n, 2, { prefix: true })).toBe("-0b101");
     expect(formatInBase(0n, 16)).toBe("0");
-    expect(detectBase("0x1f")).toBe(16);
-    expect(detectBase("-0b11")).toBe(2);
-    expect(detectBase("42")).toBe(10);
   });
 
   it("builds a bit view with two's complement", () => {

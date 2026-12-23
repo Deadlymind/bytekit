@@ -9,7 +9,7 @@ import { dateInWords, errorText } from "@/components/say/said";
 import { useNow } from "@/components/say/use-now";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/fields";
-import { t } from "@/i18n";
+import { plural, t } from "@/i18n";
 import { fileName, save } from "@/kit";
 import { base64Encode } from "@/lib/bytekit/bytes";
 import { relativeTime } from "@/lib/bytekit/time";
@@ -36,7 +36,7 @@ function factsOf(one: Exclude<KeyDocument, { type: "unreadable" }>, lang: string
         { label: "Valid until", value: dateInWords(one.notAfter, lang), words: true, copies: new Date(one.notAfter).toISOString() },
         keyFact(one.key),
         signatureFact(one.signature),
-        { label: "May sign other certificates", value: one.authority.may ? (one.authority.levels === null ? t("Yes") : t("Yes, with {count} levels below it", { count: one.authority.levels })) : t("No"), words: true, copies: false },
+        { label: "May sign other certificates", value: one.authority.may ? (one.authority.levels === null ? t("Yes") : one.authority.levels ? plural(one.authority.levels, "Yes, with {count} level of signers below it", "Yes, with {count} levels of signers below it") : t("Yes, but none that sign others themselves")) : t("No"), words: true, copies: false },
         ...(one.usage.length ? [{ label: "What the key may do", value: one.usage.map((usage) => t(usage)).join(", "), words: true, copies: false as const }] : []),
         ...(one.purposes.length ? [{ label: "Made for", value: one.purposes.map((purpose) => t(purpose)).join(", "), words: true, copies: false as const }] : []),
         { label: "Serial number", value: one.serial },
@@ -149,7 +149,7 @@ function Document({ one, index, total, others, host }: { one: KeyDocument; index
                           {called ? t(called) : <span translate="no">{oid}</span>}
                           {critical ? <small>{t("critical")}</small> : null}
                         </dt>
-                        <dd className="print" data-user-content="" dir="ltr">
+                        <dd className="print" data-user-content="" translate="no" dir="ltr">
                           {value}
                         </dd>
                       </div>

@@ -4,7 +4,7 @@ import { hashBytes } from "../bytekit/hash";
 import { isKnownHeader, readHeaders, splitHeaders } from "../bytekit/headers";
 import { inspectText } from "../bytekit/inspect";
 import { JsonError, readJson } from "../bytekit/json";
-import { say } from "../bytekit/say";
+import { say, sayMany } from "../bytekit/say";
 import { urlEncode } from "../bytekit/url";
 import { cut, type Detector, type Guess, type Row } from "./guess";
 // Whole texts, and the tools that take any text at all.
@@ -17,7 +17,7 @@ export const json: Detector = ({ text }) => {
     const names = root.type === "object" ? root.entries.slice(0, 4).map(({ key }) => key) : [];
     const rows: Row[] = [{ label: "Values", value: { number: facts.values } }, { label: "Deepest level", value: { number: facts.depth } }];
     if (names.length) rows.unshift({ label: "Keys", value: cut(names.join(", "), 60) });
-    return { slug: "json", sure: text.length > 2 ? 96 : 70, why: list ? say("It starts with [ and reads as JSON to the end.") : say("It starts with { and reads as JSON to the end."), main: list ? say("A list with {count} entries", { count: facts.size }) : say("An object with {count} keys", { count: facts.size }), rows, state: { input: text } };
+    return { slug: "json", sure: text.length > 2 ? 96 : 70, why: list ? say("It starts with [ and reads as JSON to the end.") : say("It starts with { and reads as JSON to the end."), main: list ? sayMany(facts.size, "A list with {count} entry", "A list with {count} entries") : sayMany(facts.size, "An object with {count} key", "An object with {count} keys"), rows, state: { input: text } };
   } catch (error) {
     if (!(error instanceof JsonError) || !/^[[{]\s*["[{]/.test(text)) return null;
     return { slug: "json", sure: 74, why: say("It starts like JSON, but something is wrong in it."), main: { text: error.key, values: error.values }, rows: [{ label: "Line", value: String(error.line) }], state: { input: text } };
@@ -37,7 +37,7 @@ export const headers: Detector = ({ text }) => {
     slug: "http-headers",
     sure: 93,
     why: found.length > 1 ? say("Lines with the names of HTTP headers in front.") : say("{name} is an HTTP header.", { name: first.name }),
-    main: found.length > 1 ? say("{count} headers", { count: found.length }) : first.says,
+    main: found.length > 1 ? sayMany(found.length, "{count} header", "{count} headers") : first.says,
     rows: worst ? [{ label: "Worth a look", value: String(worst) }] : [],
     state: { input: text },
   };
@@ -56,7 +56,7 @@ export const hidden: Detector = ({ raw }) => {
     slug: "text-inspector",
     sure: odd ? 97 : 54,
     why: say("There are characters in it that nobody sees."),
-    main: report.hidden.length === 1 && count === 1 ? say(report.hidden[0].name) : say("{count} hidden characters", { count }),
+    main: report.hidden.length === 1 && count === 1 ? say(report.hidden[0].name) : sayMany(count, "{count} hidden character", "{count} hidden characters"),
     rows: report.hidden.slice(0, 3).map(({ name, line, column }) => ({ label: name, value: say("Line {line}, column {column}", { line, column }) })),
     state: { text: raw },
   };
@@ -70,7 +70,7 @@ export const anyText: Detector = ({ raw, text }) => {
   const letters = [...short].length;
   const found: Guess[] = [
     // One line without anything hidden is quickly counted. Several lines have endings to look at.
-    { slug: "text-inspector", sure: /[\r\n]/.test(short) ? 30 : 20, why: say("Any text: count it and look for what is hidden in it."), main: say("{count} characters", { count: whole ? letters : raw.length }), rows: whole ? [{ label: "Bytes in UTF-8", value: String(bytes.length) }] : [], state: { text: raw } },
+    { slug: "text-inspector", sure: /[\r\n]/.test(short) ? 30 : 20, why: say("Any text: count it and look for what is hidden in it."), main: sayMany(whole ? letters : raw.length, "{count} character", "{count} characters"), rows: whole ? [{ label: "Bytes in UTF-8", value: { number: bytes.length } }] : [], state: { text: raw } },
     { slug: "base64", sure: 26, why: say("Any text can be written in Base64."), main: cut(base64Encode(bytes.subarray(0, 240)), 120), state: { mode: "encode", input: raw } },
   ];
   if (whole) found.push({ slug: "hash", sure: 24, why: say("Any text has a fingerprint."), main: toHex(hashBytes("SHA-256", bytes)), rows: [{ label: "Algorithm", value: "SHA-256" }], state: { input: raw, expected: "" } });

@@ -46,8 +46,6 @@ OTHERS.split(" ").forEach((pair) => {
   register(name, Number(code));
 });
 
-export const KNOWN_ENTITY_COUNT = NAME_TO_CODE.size;
-
 /** Numeric references in the C1 range are read as Windows-1252, as the HTML standard requires. */
 const WINDOWS_1252: Record<number, number> = {
   0x80: 0x20ac, 0x82: 0x201a, 0x83: 0x0192, 0x84: 0x201e, 0x85: 0x2026, 0x86: 0x2020, 0x87: 0x2021, 0x88: 0x02c6, 0x89: 0x2030, 0x8a: 0x0160,

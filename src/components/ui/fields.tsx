@@ -82,7 +82,7 @@ export function Field({ label, hideLabel, hint, print, className = "", ...rest }
       <label htmlFor={id} className={hideLabel ? "sr" : s.name}>
         {t(label)}
       </label>
-      <input id={id} className={s.input} data-print={print || undefined} autoComplete="off" autoCapitalize="off" spellCheck={false} aria-describedby={hint ? `${id}-hint` : undefined} {...rest} />
+      <input id={id} className={s.input} data-print={print || undefined} translate={print ? "no" : undefined} autoComplete="off" autoCapitalize="off" spellCheck={false} aria-describedby={hint ? `${id}-hint` : undefined} {...rest} />
       {hint ? (
         <p id={`${id}-hint`} className={s.hint}>
           {hint}

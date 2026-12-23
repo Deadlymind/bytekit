@@ -32,7 +32,7 @@ export function ChainDemo() {
     <div className={s.chain}>
       <div className={s.link} data-first="">
         <label htmlFor={id}>{t("A value from a web address")}</label>
-        <textarea id={id} value={text} dir="ltr" rows={5} spellCheck={false} autoComplete="off" autoCapitalize="off" onChange={(event) => setText(event.target.value)} />
+        <textarea id={id} value={text} dir="ltr" rows={5} spellCheck={false} autoComplete="off" autoCapitalize="off" translate="no" onChange={(event) => setText(event.target.value)} />
       </div>
       {steps.map((step, index) => {
         const tool = getTool(step.slug);

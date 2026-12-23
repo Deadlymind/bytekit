@@ -186,14 +186,12 @@ button.mark {
 .pane:is([data-low], [data-wide]) .body {
   min-height: 0;
 }
-.pane[data-stay] {
-  align-self: start;
+/* Its window stays in view beside a long answer. Its heading stands in line with the one beside it. */
+.pane[data-stay] .body {
   position: sticky;
   top: 0.5rem;
-  grid-template-rows: auto minmax(0, 1fr);
-  height: min(34rem, calc(100dvh - 1rem));
-}
-.pane[data-stay] .body {
+  align-self: start;
+  height: min(31rem, calc(100dvh - 1rem));
   min-height: 0;
 }
 .label {
@@ -208,8 +206,12 @@ button.mark {
   font-size: 1.15rem;
   line-height: 1.2;
 }
+/* Before the buttons need a line of their own, the words beside the heading take two short ones. */
 .meta {
+  flex: 1 1 min-content;
+  max-width: max-content;
   font-size: 0.9375rem;
+  line-height: 1.25;
   color: var(--stock-muted);
 }
 .actions {
@@ -673,7 +675,7 @@ div.passOn {
   .body {
     min-height: 0;
   }
-  .pane[data-stay] {
+  .pane[data-stay] .body {
     position: static;
     height: auto;
   }

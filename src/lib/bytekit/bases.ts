@@ -56,12 +56,6 @@ export function formatInBase(value: bigint, base: number, options: FormatBaseOpt
   return `${negative ? "-" : ""}${prefix}${digits}`;
 }
 
-/** Works out the base from a prefix: `0x1f`, `0b101`, `0o17`. Plain digits are decimal. */
-export function detectBase(input: string): number {
-  const text = input.trim().toLowerCase().replace(/^[+-]/, "");
-  return PREFIXES[text.slice(0, 2)] ?? 10;
-}
-
 export const BIT_WIDTHS = [8, 16, 32, 64, 128, 256] as const;
 
 /** Bits needed to write the value as an unsigned number (0 needs 1). */

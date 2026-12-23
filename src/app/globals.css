@@ -2,6 +2,21 @@
   ByteKit: a drawer of punched cards. A cool grey ground, a dark drawer in which the
   cards lie, six card stocks for six families of tools, and one red printed line.
 */
+
+/*
+  Stands in until Reddit Sans has arrived, with its measures, so that nothing moves. Only for
+  the letters Reddit Sans has: Russian and Ukrainian go on to the reader's own typeface, which
+  has a real bold. One thickened by the browser is hard to read.
+*/
+@font-face {
+  font-family: "Reddit Stand-in";
+  src: local("Arial");
+  ascent-override: 100.43%;
+  descent-override: 28.75%;
+  line-gap-override: 0%;
+  size-adjust: 100.55%;
+  unicode-range: U+0-2FF, U+1E00-1EFF, U+2000-206F, U+20A0-20CF, U+2100-218F;
+}
 :root {
   color-scheme: light;
   --ground: #e9ebee;
@@ -36,7 +51,7 @@
   --action-over: #39424d;
 
   --print: var(--font-sometype), "Loadout Script", ui-monospace, "Cascadia Mono", "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
-  --text: var(--font-reddit), "Loadout Script", system-ui, sans-serif;
+  --text: var(--font-reddit), "Reddit Stand-in", "Loadout Script", system-ui, sans-serif;
 
   --page: 86rem;
   --side: clamp(1rem, 3.6vw, 3.5rem);

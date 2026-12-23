@@ -9,7 +9,6 @@ export type PermissionClass = "owner" | "group" | "other";
 export type PermissionBit = "read" | "write" | "execute";
 
 export const CLASSES: PermissionClass[] = ["owner", "group", "other"];
-export const BITS: PermissionBit[] = ["read", "write", "execute"];
 
 const CLASS_SHIFT: Record<PermissionClass, number> = { owner: 6, group: 3, other: 0 };
 const BIT_VALUE: Record<PermissionBit, number> = { read: 4, write: 2, execute: 1 };

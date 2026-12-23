@@ -32,7 +32,7 @@ function BaseField({ label, value, placeholder, wrong, onChange, children }: { l
         <label htmlFor={id}>{label}</label>
         {children}
       </div>
-      <input id={id} type="text" value={value} dir="ltr" placeholder={placeholder} aria-invalid={wrong || undefined} autoComplete="off" autoCapitalize="off" spellCheck={false} onChange={(event) => onChange(event.target.value)} />
+      <input id={id} type="text" value={value} dir="ltr" placeholder={placeholder} aria-invalid={wrong || undefined} autoComplete="off" autoCapitalize="off" spellCheck={false} translate="no" onChange={(event) => onChange(event.target.value)} />
       <CopyBit text={value} name={label} />
     </div>
   );
@@ -70,7 +70,7 @@ export default function NumberBase() {
             wide
             low
             label="Its bits"
-            meta={t("{count} of {width} are punched. Press one to flip it.", { count: view.setBits, width: view.width })}
+            meta={plural(view.setBits, "{count} of {width} is punched. Press one to flip it.", "{count} of {width} are punched. Press one to flip it.", { width: view.width })}
             actions={
               <Select
                 hideLabel

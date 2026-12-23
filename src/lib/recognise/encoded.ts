@@ -5,7 +5,7 @@ import { unescapeString } from "../bytekit/escape";
 import type { EscapeTarget } from "../bytekit/lists";
 import { InputError } from "../bytekit/input-error";
 import { cleanToken, type DecodedJwt, decodeJwt, explainClaims, tokenValidity } from "../bytekit/jwt";
-import { say } from "../bytekit/say";
+import { say, sayMany } from "../bytekit/say";
 import { unicodeDecode } from "../bytekit/unicode";
 import { urlDecode } from "../bytekit/url";
 import { type KeyDocument, readKeyDocuments } from "../bytekit/x509";
@@ -156,7 +156,7 @@ export const base64: Detector = ({ text }) => {
   }
   // Nothing readable inside: it may be a key, a signature or simply a long word.
   if (body.length >= 20 && /[A-Z]/.test(body) && /[a-z]/.test(body) && /\d/.test(body)) {
-    return { slug: "base64", sure: 46, why: say("It fits the Base64 alphabet, but there is no text inside."), main: say("{count} bytes that are not text", { count: bytes.length }), state };
+    return { slug: "base64", sure: 46, why: say("It fits the Base64 alphabet, but there is no text inside."), main: sayMany(bytes.length, "{count} byte that is not text", "{count} bytes that are not text"), state };
   }
   return null;
 };
