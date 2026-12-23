@@ -115,8 +115,16 @@
   overflow: hidden;
 }
 .back a {
+  position: relative;
   width: fit-content;
   font-weight: 650;
+  line-height: 1.35;
+}
+/* Room for a finger around the link */
+.back a::after {
+  content: "";
+  position: absolute;
+  inset: -0.7rem -0.6rem;
 }
 .open {
   position: absolute;
@@ -224,6 +232,10 @@
     font-size: 1.02rem;
     letter-spacing: calc(var(--snug) * -0.05em);
   }
+  .back {
+    gap: 0.3rem;
+    padding-block: 0.7rem;
+  }
 }
 @container (max-width: 340px) {
   .stack {
@@ -237,10 +249,6 @@
   }
   .open b {
     font-size: 0.95rem;
-  }
-  .back {
-    gap: 0.3rem;
-    padding-block: 0.7rem;
   }
 }
 /* "Séquences d’échappement Unicode" takes three lines, and all three have room above the next card. */
