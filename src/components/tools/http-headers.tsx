@@ -25,7 +25,7 @@ export default function HttpHeaders() {
   const headers = result?.headers ?? [];
   const doubts = headers.reduce((sum, { parts, notes }) => sum + [...parts, ...notes].filter(({ level }) => level === "warn" || level === "bad").length, 0);
   return (
-    <Panes>
+    <Panes lean>
       <Writing stay label="Headers" value={state.input} placeholder="Paste the headers of an answer, or a single one such as Cache-Control: no-store" error={error ? errorText(error) : null} onChange={(input) => set({ input })}>
         {result?.ignored.length ? <Remark level="warn">{t("These lines are not headers and were left out: {lines}", { lines: result.ignored.slice(0, 4).join(" / ") })}</Remark> : null}
       </Writing>

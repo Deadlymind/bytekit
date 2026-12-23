@@ -94,7 +94,7 @@ export default function Uuid() {
         {info ? (
           <>
             <Remark level="good">{info.summary}</Remark>
-            <Facts facts={facts} />
+            <Facts long facts={facts} />
           </>
         ) : null}
       </Writing>

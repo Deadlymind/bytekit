@@ -66,6 +66,7 @@ export default function Timestamp() {
       {ms !== null && facts ? (
         <Pane label="Written in other ways">
           <Facts
+            long
             facts={[
               { label: "Unix seconds", value: toUnit(ms, "s") },
               { label: "Unix milliseconds", value: toUnit(ms, "ms") },
@@ -106,6 +107,7 @@ export default function Timestamp() {
           <Remark level="warn">{picked.change === "skipped" ? t("The clocks were put forward that day, so this time never came. You see the one that took its place.") : t("The clocks were put back that day, so this time came twice. You see the first one.")}</Remark>
         ) : null}
         <Facts
+          long
           facts={[
             { label: "Now, in Unix seconds", value: now === null ? "" : String(Math.floor(now / 1000)) },
             { label: "Now, in Unix milliseconds", value: now === null ? "" : String(now) },

@@ -5,7 +5,6 @@ import { isKnownHeader, readHeaders, splitHeaders } from "../bytekit/headers";
 import { inspectText } from "../bytekit/inspect";
 import { JsonError, readJson } from "../bytekit/json";
 import { say } from "../bytekit/say";
-import { formatNumber } from "../bytekit/units";
 import { urlEncode } from "../bytekit/url";
 import { cut, type Detector, type Guess, type Row } from "./guess";
 // Whole texts, and the tools that take any text at all.
@@ -16,7 +15,7 @@ export const json: Detector = ({ text }) => {
     const { root, facts } = readJson(text);
     const list = root.type === "list";
     const names = root.type === "object" ? root.entries.slice(0, 4).map(({ key }) => key) : [];
-    const rows: Row[] = [{ label: "Values", value: formatNumber(facts.values) }, { label: "Deepest level", value: String(facts.depth) }];
+    const rows: Row[] = [{ label: "Values", value: { number: facts.values } }, { label: "Deepest level", value: { number: facts.depth } }];
     if (names.length) rows.unshift({ label: "Keys", value: cut(names.join(", "), 60) });
     return { slug: "json", sure: text.length > 2 ? 96 : 70, why: list ? say("It starts with [ and reads as JSON to the end.") : say("It starts with { and reads as JSON to the end."), main: list ? say("A list with {count} entries", { count: facts.size }) : say("An object with {count} keys", { count: facts.size }), rows, state: { input: text } };
   } catch (error) {

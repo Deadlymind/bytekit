@@ -1,200 +1,75 @@
+![The word "Paste anything" above a wide white punched card with a token printed on it. Below, three coloured cards have come up out of a drawer: the green one is called JWT decoder and already shows the name in the token.](.github/screenshot.jpg)
+
 # ByteKit
 
-**Live site: [bytekit.deadlymind.com](https://bytekit.deadlymind.com)**
+Paste anything, and ByteKit pulls the card that answers it. Twenty-five tools for developers are kept like a deck of punched cards: a token, a date, a hash, a cron line or a certificate goes into the slot, and the cards that fit come up with the answer already printed on them.
 
-A free set of everyday developer utilities (encode, decode, hash, convert) that runs entirely in the browser. There is no backend, database, authentication, analytics or paid API: whatever you type, paste or open is processed on your device and never leaves it.
+**[bytekit.deadlymind.com](https://bytekit.deadlymind.com)** is free, needs no account and, after the first visit, works without a connection.
 
-## Features
+## What it does
 
-Twenty tools, each on its own statically exported page with its own URL, title and description, plus a searchable index and a command palette (`Ctrl+K`, `⌘K` or `/`).
+The front page checks a text against the shape of everything it knows: the three parts of a token, the length of a hash, the fields of a cron line, the first bytes of a decoded value. The best guess comes first, and every card says why it fits. Below the slot lies the whole deck, sorted by families.
 
-**Encode and decode**
+| Family | Tools |
+| --- | --- |
+| Encode & decode | Base64 (text and files, URL-safe, `data:` addresses), URL encoding, HTML entities, Unicode escapes, gzip and deflate |
+| Web & network | URL parser with an editable query, JWT decoder with HS256/384/512 verification, HTTP header reader, IPv4 and IPv6 subnets, 67 status codes, 107 media types |
+| Hashes, IDs and keys | MD5 and SHA-1 to SHA-512 of texts and of files of any size, HMAC, UUID v4 and v7, ULID, NanoID, X.509 certificates, requests and keys |
+| Convert | Unix timestamps in any time zone, number bases with a view of the bits, colours with contrast, data sizes, durations |
+| Text & data | JSON formatter that keeps every digit, query strings to JSON and back, string escapes for JSON, JavaScript, SQL and the usual shells, line endings and hidden characters |
+| System | chmod in every notation, cron in plain words with the next ten runs |
 
-- **Base64**: encode and decode text (UTF-8 safe) and files, standard and URL-safe alphabets, optional padding and line wrapping, `data:` URLs, and an image preview when the decoded data is an image.
-- **URL encode**: percent-encode or decode a value (`encodeURIComponent`), a whole URL (`encodeURI`), form data (`+` for spaces) or every byte.
-- **HTML entities**: escape the special characters, all non-ASCII or everything, with named, decimal or hex entities; decode named and numeric entities.
-- **Unicode escapes**: `\uXXXX`, `\u{…}`, Python and CSS escapes, `U+` code points, UTF-8 and UTF-16 bytes, with a character-by-character table.
-- **String escaper**: JSON, JavaScript (single, double, template), SQL (standard and MySQL), POSIX shell, ANSI-C `$'…'`, PowerShell and cmd, both ways.
-
-**Web and HTTP**
-
-- **URL parser**: splits a URL into scheme, host, port, path, query and fragment. Every part and every query parameter is editable, and the URL is rebuilt as you type. Sort parameters or strip tracking parameters in one click.
-- **JWT decoder**: header, payload and signature split out and coloured; claims explained, with `exp`, `iat` and `nbf` as readable dates and a clear "valid / expired / not yet valid" verdict; optional HS256, HS384 and HS512 signature verification with a pasted secret. Decoding only. The token and secret stay in the tab's memory and are never stored or sent.
-- **HTTP status codes**: a searchable reference of 67 codes with what each means and when to use it.
-- **MIME types**: look up a media type by extension, file name or type, with the ready-made `Content-Type` header.
-- **Query string to JSON**: turns a query string or form data into JSON (nested `a[b]`, arrays, dot paths, optional type detection) and back.
-
-**Hashes and IDs**
-
-- **Hash generator**: MD5, SHA-1, SHA-256, SHA-384 and SHA-512 for text and files, with HMAC, hex or Base64 output and "compare with an expected hash". Small inputs use Web Crypto; large files are streamed in chunks through incremental implementations, so a multi-gigabyte file hashes in constant memory. MD5 and SHA-1 are labelled as unsuitable for security.
-- **UUID generator**: UUID v4 and v7, ULID and NanoID in bulk (up to 1000), from `crypto.getRandomValues`, plus an inspector that reads the version, variant and embedded timestamp of any UUID or ULID.
-
-**Convert**
-
-- **Timestamps**: Unix seconds, milliseconds, microseconds and nanoseconds to and from dates, ISO 8601, time zones, relative time, HTTP dates and calendar facts, with a live "now".
-- **Number bases**: binary, octal, decimal, hex and any base from 2 to 36 with arbitrary-size integers (BigInt), plus a clickable bit view with signed and unsigned readings.
-- **Colour converter**: HEX, RGB, HSL and OKLCH, with gamut mapping, a picker and WCAG contrast against white and black.
-- **Data size**: bits and bytes in decimal (kB, MB, GB) and binary (KiB, MiB, GiB) units, with transfer times.
-- **Duration**: `1d 2h 30m`, `90 minutes`, `1:30:00` and ISO 8601 durations, converted to every unit.
-
-**System and text**
-
-- **chmod calculator**: a permission grid tied to octal, symbolic (`rwxr-xr-x`) and clause (`u=rwx,go=rx`) forms, with setuid, setgid and sticky bits, presets, ready-to-copy commands and warnings for risky modes.
-- **Cron explainer**: a plain-language description of a five-field cron expression (optional seconds, names, steps, `@daily`-style shortcuts), a field-by-field breakdown and the next ten run times in local time or UTC.
-- **Line ending and encoding inspector**: finds CRLF, LF and mixed line endings, a byte order mark, the likely encoding of a file, trailing whitespace, mixed indentation and hidden characters (zero-width spaces, no-break spaces, bidi controls), shows everything made visible, and fixes it.
-
-**Every tool**
-
-- Live output as you type, copy buttons, clear, sample input, and "use output as input" where it makes sense.
-- Nothing is stored by default. An opt-in **Remember input** switch keeps inputs in `localStorage`; switching it off deletes them. Secrets, tokens and generated IDs are never stored.
-- Keyboard accessible, responsive, light and dark themes.
-
-**Site**: landing page, tool index, FAQ (with FAQPage JSON-LD), privacy policy, Open Graph image, `sitemap.xml`, `robots.txt` and a web manifest.
-
-## Tech stack
-
-Next.js 16 (App Router, static export) · React 19 · TypeScript · Tailwind CSS v4 · shadcn/ui (Radix) · Lucide icons · next-themes · Sonner · Vitest
-
-The tool logic has no runtime dependencies: the hash functions, encoders, parsers and converters are written in this repository and tested against published vectors.
-
-## Getting started
-
-Requirements: Node.js 20.9 or newer.
-
-```bash
-npm install
-npm run dev
-```
-
-Open http://localhost:3000.
-
-### Scripts
-
-| Script              | What it does                                                             |
-| ------------------- | ------------------------------------------------------------------------ |
-| `npm run dev`       | Starts the development server                                            |
-| `npm run build`     | Builds the static site into `out/`, then runs `scripts/fix-export.mjs`   |
-| `npm start`         | Serves `out/` locally (runs `npx serve`)                                 |
-| `npm run lint`      | Runs ESLint                                                              |
-| `npm run typecheck` | Generates route types and runs `tsc --noEmit`                            |
-| `npm test`          | Runs the unit tests (Vitest)                                             |
-| `npm run check`     | Runs lint, type check, tests and build together                          |
-
-`node scripts/make-assets.mjs` redraws `public/og.png`, `public/favicon.ico` and the sample image used by the Base64 tool. It uses `sharp`, which Next.js installs.
-
-### Tests
-
-`src/lib/bytekit/*.test.ts` checks the library against known vectors: RFC 1321 (MD5), FIPS 180 and RFC 6234 (SHA-1 and SHA-2), RFC 2202 and RFC 4231 (HMAC), RFC 4648 (Base64), RFC 7515 (JWT HS256), RFC 9562 (UUID) and the ULID specification, and cross-checks the hash functions against `node:crypto`.
-
-### A note on the build
-
-Next.js 16.5 writes per-segment prefetch files with Windows path separators in their names when a static export is built on Windows, which breaks client-side navigation on a static host. `scripts/fix-export.mjs` runs after every build and renames them; it does nothing on other platforms.
-
-## Configuration
-
-| Variable               | Purpose                                                                                                   |
-| ---------------------- | --------------------------------------------------------------------------------------------------------- |
-| `NEXT_PUBLIC_SITE_URL` | Your production URL, for example `https://bytekit.example.com`. Used for canonical URLs, Open Graph, the sitemap and robots.txt. Defaults to `http://localhost:3000`. **Set it at build time.** |
-
-```bash
-NEXT_PUBLIC_SITE_URL=https://your-domain.com npm run build
-```
-
-On Windows PowerShell:
-
-```powershell
-$env:NEXT_PUBLIC_SITE_URL="https://your-domain.com"; npm run build
-```
-
-## Deployment
-
-`next.config.ts` sets `output: "export"`, so `npm run build` produces a fully static site in `out/` that any static host can serve. The site uses trailing slashes (`/tools/jwt/` maps to `/tools/jwt/index.html`), so no rewrites are needed.
-
-### Vercel
-
-1. Import the repository in Vercel. The Next.js preset is detected automatically.
-2. Add the `NEXT_PUBLIC_SITE_URL` environment variable.
-3. Deploy. Vercel serves the static export.
-
-### Netlify
-
-- Build command: `npm run build`
-- Publish directory: `out`
-- Environment variable: `NEXT_PUBLIC_SITE_URL`
-
-### Cloudflare Pages
-
-- Framework preset: None
-- Build command: `npm run build`
-- Build output directory: `out`
-- Environment variables: `NEXT_PUBLIC_SITE_URL`, and `NODE_VERSION=20` if needed
-
-### GitHub Pages
-
-Deploy the `out/` folder, for example with the `actions/upload-pages-artifact` and `actions/deploy-pages` actions after running `npm ci && npm run build`. Add an empty `out/.nojekyll` file so the `_next` folder is served.
-
-The site expects to be served from the root of a domain (a custom domain or a `username.github.io` repository). To serve it from a project subpath such as `/bytekit`, add `basePath: "/bytekit"` to `next.config.ts`, include the subpath in `NEXT_PUBLIC_SITE_URL`, and update the absolute asset paths in `src/app/manifest.ts` and `src/app/layout.tsx`.
-
-### Any other static host (S3, nginx, Apache, …)
-
-Upload the contents of `out/`. Serve `404.html` for unknown paths. For nginx:
-
-```nginx
-location / {
-  try_files $uri $uri/ $uri.html =404;
-}
-error_page 404 /404.html;
-```
-
-## Project structure
-
-```
-src/
-  app/
-    (site)/
-      page.tsx              Landing page with the searchable tool index
-      tools/page.tsx        All tools
-      tools/[slug]/page.tsx One static page per tool (metadata, JSON-LD, related tools)
-      faq/, privacy/
-    layout.tsx              Root layout, fonts, metadata, theme and toasts
-    sitemap.ts, robots.ts, manifest.ts, icon.svg
-  components/
-    tools/                  One client component per tool, loaded on demand by tool-host.tsx
-    kit/
-      store.ts              Tool state, the opt-in "Remember input" store, clock and async hooks
-      ui.tsx                Shared panels, copy and download buttons, notices, result rows
-    landing/                Tool index
-    site/                   Header, footer, logo, command palette, theme toggle
-    ui/                     shadcn/ui components
-  lib/
-    tools.ts                The tool registry: slugs, titles, descriptions, categories, search
-    bytekit/                Pure logic, no DOM and no dependencies, with unit tests
-      bytes.ts              UTF-8, hex, Base64, file type sniffing
-      hash.ts               MD5, SHA-1, SHA-2, HMAC, streamed file hashing
-      url.ts, entities.ts, unicode.ts, escape.ts, query-json.ts
-      jwt.ts, ids.ts, time.ts, bases.ts, color.ts, units.ts
-      chmod.ts, cron.ts, inspect.ts, http-status.ts, mime.ts
-scripts/
-  fix-export.mjs            Post-build fix for static exports built on Windows
-  make-assets.mjs           Draws og.png, favicon.ico and the Base64 sample image
-public/og.png               Open Graph image
-```
-
-To add a tool: write its logic and tests in `src/lib/bytekit/`, add an entry to `TOOLS` in `src/lib/tools.ts`, create `src/components/tools/<slug>-tool.tsx` and register it in `tool-host.tsx`. The page, sitemap entry, navigation and search pick it up from the registry.
+- **Chains.** A result goes on to the next tool with one click. The steps can be kept under a name, put in another order and run again on another text.
+- **One bench.** Every tool works the same way: undo and redo, a sample, files by drag and drop, and Save, Pass on and Copy in the same place.
+- **The holes are real.** Each card spells its name in the card code of 1964, the one with small letters. Turn a card over to read it, or punch one of your own and save it as an SVG.
+- **Twenty languages**, light and dark, a command palette (Ctrl K) and keyboard shortcuts (press `?` to see them).
 
 ## Privacy
 
-Nothing a user enters is sent anywhere. The app is static HTML, CSS and JavaScript, the fonts are bundled with it, and no third-party script is loaded. You can confirm it in the browser's network panel: pasting a JWT or hashing a file causes no requests.
+The app is a folder of static files. There is no server that could receive a text, no account and no analytics. The only cookie remembers which of the two designs somebody has chosen.
 
-The only things saved are the light or dark theme preference and, if "Remember input" is switched on, tool inputs, both in `localStorage` on the device. JWTs, signing secrets, HMAC keys and generated IDs are never saved.
+Nothing that is typed outlives the page until "Keep my work" is switched on. Then every tool keeps its last text and settings in the IndexedDB of the browser. Tokens, keys and files are never kept, and switching it off deletes what was. The privacy page lists what is kept at the moment and clears it with one button.
 
-## Limitations
+## Two designs
 
-- The JWT tool decodes and verifies; it does not create tokens, and it verifies only the shared-secret algorithms (HS256, HS384, HS512). Tokens signed with RSA, ECDSA or EdDSA keys are decoded but not verified.
-- MD5 and SHA-1 are included for checksums and legacy systems. They are not suitable for security, and no plain hash here should be used to store passwords.
-- Files larger than 32 MB are hashed with the built-in JavaScript implementations rather than Web Crypto, which has no streaming interface. That keeps memory flat but is slower than a native tool for very large files.
-- The cron explainer covers standard five-field cron with an optional seconds field. Quartz extensions (`L`, `W`, `#`, the year field) are not supported, and run times are computed for local time or UTC only.
-- Time zone conversion relies on the browser's `Intl` time zone database, and the zone list is a selection of common zones plus your own.
-- The encoding detection in the text inspector is certain only when a byte order mark is present or the bytes are valid multi-byte UTF-8; single-byte legacy encodings are reported as a guess. The inspector reads files up to 5 MB.
-- Data size and duration conversions use double-precision numbers, so values beyond about 15 significant digits are rounded. The number base converter uses BigInt and is exact at any size.
-- The HTTP status and MIME type tables are curated references, not complete copies of the IANA registries.
+Two designs of this app live at the same address: the classic one, which visitors see first, and this new one. The button in the header changes between them, and a cookie remembers the choice. The branch `new-design` holds the finished state of the new design, [`main`](https://github.com/Deadlymind/bytekit/tree/main) the classic one. `.github/workflows/publish.yml` on `main` builds both and publishes them together, and `src/design/` explains how the change works.
+
+The classic design keeps the last input of a tool when "Remember input" is on. This one reads it without changing it. If that switch is off, nothing is kept here either, until somebody decides otherwise.
+
+## How it is built
+
+Next.js (App Router, static export), React and TypeScript, with plain CSS modules, no component library and no library for any of the tools. The type is Sometype Mono and Reddit Sans.
+
+```
+src/app/                  Pages, one folder per address
+src/components/home/      The slot, the cards that come up, the deck, the card puncher
+src/components/bench/     What all tools share: state, undo, files, keeping, copying, passing on
+src/components/tools/     The twenty-five tools, each loaded when it is opened
+src/components/chains/    Several tools in a row
+src/lib/recognise/        What a text is: one small detector per kind of data
+src/lib/bench/            The settings of every tool, the steps of a chain, what the classic design has kept
+src/lib/bytekit/          The engines: pure functions with their unit tests
+src/lib/punch.ts          The card code
+src/kit/                  Shared by all Loadout apps: palette, storage, files, sending work between apps
+```
+
+`src/lib/` never touches the page. The engines return sentences as a text with values, and the page puts them into the language of the visitor. They are tested against published vectors (RFC 1321, 2202, 4231, 4648, 5952, 6234, 7515, 9562) and against what Node, OpenSSL and the browser say.
+
+```bash
+npm install
+npm run dev         # http://localhost:3000
+npm run check       # lint, types, unit tests and build
+npm run build && npx playwright test   # the built site in a real browser
+```
+
+`npm run build` writes the finished site to `out/`, ready for any static host. Set `NEXT_PUBLIC_SITE_URL` to the address it will have; canonical links, the sitemap and the social cards use it. The build expects to be served from the root of a domain.
+
+## Limits
+
+- Signatures of tokens are checked for HS256, HS384 and HS512. Tokens signed with a key pair are read, not verified.
+- A certificate is read and its signature compared with an issuer in the same text. It is not checked against the certificate authorities that a browser trusts.
+- Cron lines have five fields, or six with seconds first. The extras of Quartz (`L`, `W`, `#`) are not understood.
+- Unpacking stops at 64 MB, and a file that is read as text may have 5 MB. Hashing has no limit.
+- Two kinds of data can look the same. The digits of a timestamp are also a plain number: both cards come up.
+
+ByteKit is part of [Loadout](https://deadlymind.com/loadout), a set of free apps that work in the browser.

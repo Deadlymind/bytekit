@@ -8,7 +8,7 @@ import { attempt } from "@/components/bench/use-outcome";
 import { errorText } from "@/components/say/said";
 import { t } from "@/i18n";
 import { durationWords } from "@/lib/bytekit/display";
-import { clockDuration, compactDuration, convertDuration, durationDoubt, isoDuration, parseDuration } from "@/lib/bytekit/units";
+import { clockDuration, compactDuration, convertDuration, durationDoubt, formatNumber, isoDuration, parseDuration } from "@/lib/bytekit/units";
 import { useLocale } from "@/use-locale";
 import { Doubt } from "./doubt";
 
@@ -32,6 +32,7 @@ export default function Duration() {
         <>
           <Pane label="As programs write it">
             <Facts
+              long
               facts={[
                 { label: "Compact", value: compactDuration(ns), hint: t("The form Go, systemd and many config files accept.") },
                 { label: "Clock", value: clockDuration(ns), hint: t("Hours, minutes and seconds.") },
@@ -40,7 +41,7 @@ export default function Duration() {
             />
           </Pane>
           <Pane label="In a single unit">
-            <Facts facts={rows.map(({ unit, text }) => ({ label: unit.label, value: text, copies: text.replace(/,/g, "") }))} />
+            <Facts facts={rows.map(({ unit, value, text }) => ({ label: unit.label, value: formatNumber(value, 6, lang), copies: text.replace(/,/g, "") }))} />
             <Remark>{t("Months and years are averages (a year is 365.2425 days), so use them for estimates only.")}</Remark>
           </Pane>
         </>

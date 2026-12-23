@@ -30,7 +30,7 @@ export const faqs: { q: string; a: string }[] = [
   },
   {
     q: "How large a file can I hash?",
-    a: "There is no fixed limit. Files up to 32 MB are read in one go and hashed by the browser itself. Larger files are read from disk piece by piece, so memory use stays flat and a file of several gigabytes works; it just takes longer. The card shows how far it is, and closing the file stops it.",
+    a: "There is no fixed limit. Files up to 32 MB are read in one go. Larger files are read from disk piece by piece, so memory use stays flat and a file of several gigabytes works; it just takes longer. The card shows how far it is, and closing the file stops it.",
   },
   {
     q: "Does the JWT tool verify signatures?",

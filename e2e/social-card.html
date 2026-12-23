@@ -1,0 +1,120 @@
+<style>
+  .card {
+    position: relative;
+    width: 1200px;
+    height: 630px;
+    overflow: hidden;
+    background: #1b2026;
+    color: #1b2026;
+    font-family: var(--print);
+  }
+  .card-name {
+    position: absolute;
+    inset-block-start: 26px;
+    inset-inline-start: 48px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    color: #ffffff;
+    font-size: 40px;
+    font-weight: 700;
+    letter-spacing: -0.05em;
+    line-height: 1;
+  }
+  .card-name img {
+    width: 56px;
+    height: 56px;
+  }
+  /* The rest of the deck: every card shows its upper edge. */
+  .card-edge,
+  .card-front {
+    --cut: 34px;
+    position: absolute;
+    inset-inline: 48px;
+    inset-block-end: -20px;
+    clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut));
+  }
+  html[dir="rtl"] .card-edge,
+  html[dir="rtl"] .card-front {
+    clip-path: polygon(0 0, calc(100% - var(--cut)) 0, 100% var(--cut), 100% 100%, 0 100%);
+  }
+  .card-edge {
+    inset-block-start: var(--top);
+    background: var(--colour);
+  }
+  .card-front {
+    inset-block-start: 172px;
+    background: #f6c9bd;
+  }
+  .card-text {
+    position: absolute;
+    inset-block-start: 14px;
+    inset-inline: 44px 40px;
+    display: grid;
+    align-content: center;
+    height: 218px;
+    font-size: 84px;
+    font-weight: 700;
+    letter-spacing: -0.065em;
+    line-height: 1.06;
+  }
+  .card-text p {
+    margin: 0;
+    text-wrap: balance;
+  }
+  .card-text:is(:lang(de), :lang(es), :lang(fr), :lang(pt), :lang(nl), :lang(pl), :lang(tr), :lang(it), :lang(id)) {
+    font-size: 76px;
+  }
+  .card-text:is(:lang(ru), :lang(uk)) {
+    font-size: 72px;
+    letter-spacing: -0.03em;
+  }
+  .card-text:is(:lang(ar), :lang(ur), :lang(hi), :lang(bn), :lang(vi)) {
+    font-size: 72px;
+    letter-spacing: 0;
+    line-height: 1.4;
+  }
+  .card-text:lang(vi) {
+    letter-spacing: -0.03em;
+    line-height: 1.25;
+  }
+  .card-text:lang(ur) {
+    font-size: 62px;
+    line-height: 1.55;
+  }
+  .card-text:is(:lang(ja), :lang(ko), :lang(zh)) {
+    font-size: 74px;
+    letter-spacing: -0.02em;
+    line-height: 1.22;
+  }
+  /* Lines end between words, also where a language writes none. */
+  .card-text:lang(ja) {
+    word-break: auto-phrase;
+  }
+  .card-holes {
+    position: absolute;
+    inset-block-start: 240px;
+    inset-inline-start: 0;
+    width: 1104px;
+    height: 230px;
+    padding-block-start: 16px;
+    border-block-start: 5px solid #b3261e;
+  }
+  .card-holes text {
+    font: 400 12px var(--print);
+    fill: #1b2026;
+    opacity: 0.3;
+  }
+</style>
+<div class="card">
+  <div class="card-name"><img src="/kit/icons/bytekit.svg" alt="" /><span>{{name}}</span></div>
+  <i class="card-edge" style="--top: 102px; --colour: #e3e0d8"></i>
+  <i class="card-edge" style="--top: 116px; --colour: #d9ccf0"></i>
+  <i class="card-edge" style="--top: 130px; --colour: #f5df9b"></i>
+  <i class="card-edge" style="--top: 144px; --colour: #c9e4c5"></i>
+  <i class="card-edge" style="--top: 158px; --colour: #bfd9f2"></i>
+  <div class="card-front">
+    <div class="card-text" data-fit><p>{{text}}</p></div>
+    <svg class="card-holes" viewBox="0 0 1104 209" aria-hidden="true"><text><tspan x="25.1" y="45" textLength="1055">00000000000000000000000000000000000000000000000000000000</tspan><tspan x="25.1" y="62" textLength="1055">11111111111111111111111111111111111111111111111111111111</tspan><tspan x="25.1" y="79" textLength="1055">22222222222222222222222222222222222222222222222222222222</tspan><tspan x="25.1" y="96" textLength="1055">33333333333333333333333333333333333333333333333333333333</tspan><tspan x="25.1" y="113" textLength="1055">44444444444444444444444444444444444444444444444444444444</tspan><tspan x="25.1" y="130" textLength="1055">55555555555555555555555555555555555555555555555555555555</tspan><tspan x="25.1" y="147" textLength="1055">66666666666666666666666666666666666666666666666666666666</tspan><tspan x="25.1" y="164" textLength="1055">77777777777777777777777777777777777777777777777777777777</tspan><tspan x="25.1" y="181" textLength="1055">88888888888888888888888888888888888888888888888888888888</tspan><tspan x="25.1" y="198" textLength="1055">99999999999999999999999999999999999999999999999999999999</tspan></text><path d="M24.1 0h9v13h-9zM24.1 68h9v13h-9zM43.1 17h9v13h-9zM43.1 34h9v13h-9zM43.1 170h9v13h-9zM62.1 17h9v13h-9zM62.1 34h9v13h-9zM62.1 85h9v13h-9zM81.2 0h9v13h-9zM81.2 34h9v13h-9zM81.2 119h9v13h-9zM100.2 17h9v13h-9zM100.2 68h9v13h-9zM119.2 0h9v13h-9zM119.2 34h9v13h-9zM119.2 187h9v13h-9zM138.3 17h9v13h-9zM138.3 34h9v13h-9zM138.3 85h9v13h-9zM176.3 0h9v13h-9zM176.3 17h9v13h-9zM176.3 187h9v13h-9zM195.4 0h9v13h-9zM195.4 34h9v13h-9zM195.4 119h9v13h-9zM214.4 0h9v13h-9zM214.4 34h9v13h-9zM214.4 51h9v13h-9zM233.4 0h9v13h-9zM233.4 34h9v13h-9zM233.4 102h9v13h-9zM252.5 17h9v13h-9zM252.5 34h9v13h-9zM252.5 68h9v13h-9zM290.5 17h9v13h-9zM290.5 34h9v13h-9zM290.5 85h9v13h-9zM309.6 0h9v13h-9zM309.6 17h9v13h-9zM309.6 136h9v13h-9zM328.6 0h9v13h-9zM328.6 17h9v13h-9zM328.6 68h9v13h-9zM347.6 0h9v13h-9zM347.6 34h9v13h-9zM347.6 119h9v13h-9zM366.7 0h9v13h-9zM366.7 17h9v13h-9zM366.7 119h9v13h-9zM385.7 17h9v13h-9zM385.7 34h9v13h-9zM385.7 68h9v13h-9zM404.7 34h9v13h-9zM404.7 85h9v13h-9zM404.7 170h9v13h-9zM442.8 0h9v13h-9zM442.8 34h9v13h-9zM442.8 102h9v13h-9zM461.8 0h9v13h-9zM461.8 34h9v13h-9zM461.8 51h9v13h-9zM480.9 17h9v13h-9zM480.9 34h9v13h-9zM480.9 85h9v13h-9zM499.9 0h9v13h-9zM499.9 34h9v13h-9zM499.9 119h9v13h-9zM518.9 17h9v13h-9zM518.9 34h9v13h-9zM518.9 68h9v13h-9zM538.0 34h9v13h-9zM538.0 85h9v13h-9zM538.0 170h9v13h-9zM576.1 0h9v13h-9zM576.1 34h9v13h-9zM576.1 170h9v13h-9zM595.1 0h9v13h-9zM595.1 34h9v13h-9zM595.1 51h9v13h-9zM614.1 17h9v13h-9zM614.1 34h9v13h-9zM614.1 68h9v13h-9zM633.2 0h9v13h-9zM633.2 34h9v13h-9zM633.2 170h9v13h-9zM652.2 0h9v13h-9zM652.2 34h9v13h-9zM652.2 119h9v13h-9zM671.2 17h9v13h-9zM671.2 34h9v13h-9zM671.2 68h9v13h-9zM690.3 34h9v13h-9zM690.3 85h9v13h-9zM690.3 170h9v13h-9zM728.3 0h9v13h-9zM728.3 34h9v13h-9zM728.3 85h9v13h-9zM747.4 0h9v13h-9zM747.4 17h9v13h-9zM747.4 136h9v13h-9zM766.4 0h9v13h-9zM766.4 17h9v13h-9zM766.4 85h9v13h-9zM785.4 0h9v13h-9zM785.4 17h9v13h-9zM785.4 136h9v13h-9zM804.5 17h9v13h-9zM804.5 34h9v13h-9zM804.5 102h9v13h-9zM823.5 0h9v13h-9zM823.5 17h9v13h-9zM823.5 187h9v13h-9zM842.5 17h9v13h-9zM842.5 34h9v13h-9zM842.5 68h9v13h-9zM861.6 34h9v13h-9zM861.6 85h9v13h-9zM861.6 170h9v13h-9zM899.6 0h9v13h-9zM899.6 34h9v13h-9zM899.6 85h9v13h-9zM918.7 0h9v13h-9zM918.7 17h9v13h-9zM918.7 187h9v13h-9zM937.7 0h9v13h-9zM937.7 17h9v13h-9zM937.7 136h9v13h-9zM956.7 0h9v13h-9zM956.7 17h9v13h-9zM956.7 119h9v13h-9zM994.8 0h9v13h-9zM994.8 17h9v13h-9zM994.8 85h9v13h-9zM1013.8 0h9v13h-9zM1013.8 34h9v13h-9zM1013.8 187h9v13h-9zM1032.9 0h9v13h-9zM1032.9 17h9v13h-9zM1032.9 119h9v13h-9zM1051.9 0h9v13h-9zM1051.9 34h9v13h-9zM1051.9 119h9v13h-9zM1070.9 17h9v13h-9zM1070.9 34h9v13h-9zM1070.9 68h9v13h-9z" /></svg>
+  </div>
+</div>

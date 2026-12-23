@@ -14,7 +14,12 @@ const main = (guess: Guess | undefined) => {
   if ("time" in shown) return new Date(shown.time).toISOString();
   if ("cron" in shown) return `cron ${shown.cron}`;
   if ("seconds" in shown) return `${shown.seconds} s`;
-  return shown.text.replace(/\{(\w+)\}/g, (_, name: string) => String(shown.values?.[name]));
+  if ("number" in shown) return String(shown.number);
+  if ("bits" in shown) return `${shown.bits} bits`;
+  return shown.text.replace(/\{(\w+)\}/g, (_, name: string) => {
+    const value = shown.values?.[name];
+    return typeof value === "object" && "number" in value ? value.number.toLocaleString("en-US") : String(value);
+  });
 };
 
 describe("what a text is", () => {

@@ -1,0 +1,163 @@
+// What people have typed in the classic design, and what the new one does with it. The classic design keeps texts
+// only for those who have switched "Remember input" on, and never a key or a token. Runs with both designs behind
+// the real web server, with real clicks and typing.
+import { expect, type Page, test } from "@playwright/test";
+import { button, listen, open, press, stored } from "./both/steps";
+
+const note = "Kärtchen 29:\nnot folded, not spindled. 👋🏽";
+/** Both designs call it the same. */
+const text = (page: Page) => page.getByRole("textbox", { name: "Text", exact: true });
+const remember = (page: Page) => page.getByRole("switch", { name: "Remember input" });
+const keep = (page: Page) => page.getByRole("checkbox", { name: "Keep my work" });
+const offer = (page: Page) => page.getByRole("button", { name: "Open that version" });
+const isKept = (page: Page) => expect(page.getByText("Kept in this browser, and nowhere else.")).toBeVisible();
+const sample = "Do not fold, spindle or mutilate.";
+/** What the classic design has written, name by name and letter by letter. */
+const classicSaves = async (page: Page) => Object.fromEntries(Object.entries(await stored(page)).filter(([name]) => name.startsWith("local bytekit:")));
+const everything = async (page: Page) => JSON.stringify(await stored(page));
+
+/** Types into a tool of the classic design and waits until it has stored it. */
+async function write(page: Page, words: string): Promise<void> {
+  await text(page).fill(words);
+  await expect.poll(async () => JSON.parse((await classicSaves(page))["local bytekit:input:base64"] ?? "{}").input).toBe(words);
+}
+
+test("what the classic design remembers is there in the new one, and stays as it was over there", async ({ page }) => {
+  const faults = listen(page);
+  await open(page, "/tools/base64/", "classic");
+  await remember(page).click();
+  await write(page, note);
+  const before = await classicSaves(page);
+
+  await open(page, "/tools/base64/", "new");
+  await expect(text(page)).toHaveValue(note);
+  await expect(page.getByRole("textbox", { name: "Base64", exact: true })).toHaveValue(Buffer.from(note).toString("base64"));
+  await expect(keep(page)).toBeChecked();
+  // Worked on, it is kept here as well. Over there nothing has changed, letter by letter.
+  await text(page).fill(`${note} Really.`);
+  await isKept(page);
+  expect(await classicSaves(page)).toEqual(before);
+  await page.reload();
+  await expect(text(page)).toHaveValue(`${note} Really.`);
+  await expect(offer(page)).toHaveCount(0);
+
+  await open(page, "/tools/base64/", "classic");
+  await expect(text(page)).toHaveValue(note);
+  await write(page, "Card 30");
+  // Changed over there, it is offered here once, and one step of undo leads back.
+  await open(page, "/tools/base64/", "new");
+  await expect(text(page)).toHaveValue(`${note} Really.`);
+  await offer(page).click();
+  await expect(text(page)).toHaveValue("Card 30");
+  await page.getByRole("button", { name: "Undo", exact: true }).first().click();
+  await expect(text(page)).toHaveValue(`${note} Really.`);
+  await isKept(page);
+  await page.reload();
+  await expect(text(page)).toHaveValue(`${note} Really.`);
+  await page.waitForTimeout(1000);
+  await expect(offer(page)).toHaveCount(0);
+  expect(faults).toEqual([]);
+});
+
+test("what people did not want kept is kept in neither design, and does not turn up again", async ({ page }) => {
+  const faults = listen(page);
+  await open(page, "/tools/base64/", "classic");
+  await text(page).fill(note);
+  await page.waitForTimeout(800);
+  expect(await classicSaves(page)).toEqual({});
+  await open(page, "/tools/base64/", "new");
+  await expect(text(page)).toHaveValue(sample);
+  await expect(keep(page)).not.toBeChecked();
+  await text(page).fill("private 4711");
+  await page.waitForTimeout(1300);
+  expect(await everything(page)).not.toContain("4711");
+
+  // Switched on over there, both designs keep something. Switched off again, both forget it.
+  await open(page, "/tools/base64/", "classic");
+  await remember(page).click();
+  await write(page, note);
+  await open(page, "/tools/base64/", "new");
+  await expect(text(page)).toHaveValue(note);
+  await text(page).fill("Here as well, 0815");
+  await isKept(page);
+  expect(await everything(page)).toContain("0815");
+  await open(page, "/tools/base64/", "classic");
+  await remember(page).click();
+  await expect.poll(() => classicSaves(page)).toEqual({});
+  await open(page, "/tools/base64/", "new");
+  await expect(keep(page)).not.toBeChecked();
+  await expect(text(page)).toHaveValue(sample);
+  await expect.poll(() => everything(page)).not.toContain("0815");
+
+  // A decision made here counts as well, until the other one is touched again.
+  await keep(page).click();
+  await text(page).fill("Card 31");
+  await isKept(page);
+  await page.reload();
+  await expect(text(page)).toHaveValue("Card 31");
+  expect(await classicSaves(page)).toEqual({});
+  expect(faults).toEqual([]);
+});
+
+test("keys and tokens are stored by neither design", async ({ page }) => {
+  const faults = listen(page);
+  await open(page, "/tools/hash/", "classic");
+  await remember(page).click();
+  await text(page).fill("Deck nine");
+  await page.getByRole("switch", { name: "HMAC (keyed hash)" }).click();
+  await page.getByRole("textbox", { name: "Secret key" }).fill("hunter2-hunter2");
+  await expect.poll(async () => (await classicSaves(page))["local bytekit:input:hash"]).toContain("Deck nine");
+  await open(page, "/tools/hash/", "new");
+  await expect(text(page)).toHaveValue("Deck nine");
+  const key = page.getByRole("textbox", { name: "Secret key" });
+  await expect(key).toHaveValue("");
+  await key.fill("hunter3-hunter3");
+  await text(page).fill("Deck ten");
+  await isKept(page);
+  const saved = await everything(page);
+  expect(saved).toContain("Deck ten");
+  expect(saved).not.toMatch(/hunter[23]/);
+  expect(faults).toEqual([]);
+});
+
+test("“Clear saved work” empties both designs, says so, and can be taken back", async ({ page }) => {
+  const faults = listen(page);
+  await open(page, "/tools/base64/", "classic");
+  await remember(page).click();
+  await write(page, note);
+  await open(page, "/tools/base64/", "new");
+  await text(page).fill("Card 32");
+  await isKept(page);
+  const before = await classicSaves(page);
+  await open(page, "/privacy/", "new");
+  await expect(page.getByText("in the classic design", { exact: false }).first()).toBeVisible();
+  await page.getByRole("button", { name: "Clear saved work" }).click();
+  await page.getByRole("dialog").getByRole("button", { name: "Clear saved work" }).click();
+  await expect.poll(async () => Object.keys(await classicSaves(page)).filter((name) => name.includes(":input:"))).toEqual([]);
+  await expect.poll(() => everything(page)).not.toContain("Card 32");
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect.poll(() => classicSaves(page)).toEqual(before);
+  await expect.poll(() => everything(page)).toContain("Card 32");
+  expect(faults).toEqual([]);
+});
+
+test("a text that is kept nowhere is still there after a look at the other design", async ({ page, context }) => {
+  await open(page, "/tools/base64/", "new");
+  await text(page).fill("Only here, 1234");
+  const tab = context.waitForEvent("page");
+  await button(page, "new").filter({ visible: true }).first().click();
+  const other = await tab;
+  await expect(button(other, "classic").first()).toBeAttached();
+  await expect(text(page)).toHaveValue("Only here, 1234");
+  await other.close();
+});
+
+test("a page that only the new design has leads to the one above it", async ({ page }) => {
+  await open(page, "/tools/certificate/", "new");
+  await press(page, "new");
+  await expect(page).toHaveURL(/\/tools\/(\?.*)?$/);
+  await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+  await open(page, "/tools/jwt/", "new");
+  await press(page, "new");
+  await expect(page).toHaveURL(/\/tools\/jwt\/(\?.*)?$/);
+});

@@ -36,10 +36,12 @@ function Pair({ text, ground, says }: { text: string; ground: string; says: stri
   const { says: graded, good } = grade(ratio);
   return (
     <li>
-      <p className={own.sample} style={{ background: ground, color: text }}>
-        <b aria-hidden="true">Aa</b> <span>{t(says)}</span>
+      {/* Letters to look at, which may well be unreadable: that is the point. */}
+      <p className={own.sample} style={{ background: ground, color: text }} inert>
+        <b translate="no">Aa</b>
       </p>
       <p data-level={good ? "good" : "bad"}>
+        <span>{t(says)}</span>
         <b className="print" translate="no">
           {ratioText(ratio, lang)}
         </b>
@@ -139,6 +141,7 @@ export default function Color() {
           </Pane>
           <Pane label="Written in other ways">
             <Facts
+              long
               facts={[
                 { label: "HEX", value: summary.hex },
                 ...(clear ? [{ label: "HEX without alpha", value: solid }] : []),

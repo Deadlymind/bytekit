@@ -570,6 +570,11 @@ html:global(.dark) .byte button[aria-pressed="true"]::before {
   color: var(--stock-muted);
 }
 
+/* A field of a cron line keeps together. */
+.source {
+  min-width: 5rem;
+}
+
 /* Colours */
 .picker {
   display: flex;
@@ -608,7 +613,7 @@ html:global(.dark) .byte button[aria-pressed="true"]::before {
 }
 .pairs li {
   display: grid;
-  grid-template-columns: minmax(0, 11fr) minmax(0, 13fr);
+  grid-template-columns: 7.5rem minmax(0, 1fr);
   border-top: 1px solid var(--line);
 }
 .pairs li:first-child {
@@ -619,12 +624,19 @@ html:global(.dark) .byte button[aria-pressed="true"]::before {
 }
 .pairs li > p:last-child {
   display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-content: center;
+  column-gap: 1rem;
   line-height: 1.35;
 }
 .pairs li > p:last-child b {
-  font-size: 1.35rem;
+  grid-area: 1 / 2 / 3;
+  align-self: center;
+  font-size: 1.5rem;
   letter-spacing: -0.04em;
+}
+.pairs li > p:last-child span:first-child {
+  font-weight: 650;
 }
 .pairs [data-level="good"] b {
   color: var(--good);
@@ -633,14 +645,13 @@ html:global(.dark) .byte button[aria-pressed="true"]::before {
   color: var(--red);
 }
 .sample {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0 0.7rem;
-  line-height: 1.25;
+  display: grid;
+  place-content: center;
+  border-inline-end: 1px solid var(--line);
 }
 .sample b {
-  font-size: 1.75rem;
+  font-size: 2rem;
+  line-height: 1.2;
 }
 .second {
   display: grid;

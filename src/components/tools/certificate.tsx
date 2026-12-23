@@ -137,7 +137,7 @@ function Document({ one, index, total, others, host }: { one: KeyDocument; index
           ) : null}
           {covered}
           {one.type === "private-key" ? <Remark level="warn">{t("This is a private key. Never send it to anyone. It stays in this tab, and it is not kept here.")}</Remark> : null}
-          <Facts facts={factsOf(one, lang)} />
+          <Facts long facts={factsOf(one, lang)} />
           {one.type === "certificate" ? (
             <>
               {one.extensions.length ? (
@@ -185,7 +185,7 @@ export default function Certificate() {
     .join("\n\n");
   const hosts = found.some((one) => (one.type === "certificate" || one.type === "request") && one.names.length > 0);
   return (
-    <Panes>
+    <Panes lean>
       <Writing
         stay
         label={opened ? "File" : "Certificate or key"}

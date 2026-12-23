@@ -13,7 +13,9 @@ async function open(page: Page, address: string): Promise<void> {
 const field = (page: Page | Locator, name: string) => page.getByRole("textbox", { name, exact: true });
 const button = (page: Page | Locator, name: string) => page.getByRole("button", { name, exact: true });
 /** The value that stands beside a name. */
-const fact = (page: Page, name: string) => page.locator("dl > div", { has: page.locator("dt", { hasText: new RegExp(`^${name.replace(/[()]/g, "\\$&")}$`) }) }).locator("dd > :first-child");
+const fact = (page: Page, name: string) => page.locator("dl > div", { has: page.locator("dt", { hasText: new RegExp(`^${name.replace(/[()]/g, "\\$&")}$`) }) }).locator("dd").first().locator(":scope > :first-child");
+const pick = (page: Page, name: string) => page.getByRole("radio", { name, exact: true }).click();
+const tick = (page: Page, name: string) => page.getByRole("checkbox", { name, exact: true }).click();
 const copied = (page: Page) => page.evaluate(() => navigator.clipboard.readText());
 async function saved(page: Page, act: () => Promise<unknown>): Promise<{ name: string; bytes: Buffer; text: string }> {
   const [download] = await Promise.all([page.waitForEvent("download"), act()]);
@@ -49,7 +51,7 @@ const everythingStored = (page: Page) =>
     return found.join("\n");
   });
 const keepOn = async (page: Page) => {
-  await page.getByText("Keep my work", { exact: true }).click();
+  await tick(page, "Keep my work");
   await expect(page.getByRole("checkbox", { name: "Keep my work" })).toBeChecked();
 };
 const keptNow = (page: Page) => expect(page.getByText("Kept in this browser, and nowhere else.")).toBeVisible();
@@ -66,7 +68,7 @@ const samples: [slug: string, check: (page: Page) => Promise<unknown>][] = [
     expect(escaped).not.toMatch(/[<>"']/);
     expect(await page.evaluate((html) => new DOMParser().parseFromString(html, "text/html").body.textContent, escaped)).toBe(`<p title="Nora's card">Punched & sorted, 80 × 12 © 1928</p>`);
   }],
-  ["unicode-escape", (page) => expect(field(page, "Escaped")).toHaveValue("Gr\\u00f6\\u00dfe \\u6d1e \\u2713 \\ud83d\\udc4b")],
+  ["unicode-escape", (page) => expect(field(page, "Escaped")).toHaveValue("Gr\\u00F6\\u00DFe \\u6D1E \\u2713 \\uD83D\\uDC4B")],
   ["compress", async (page) => {
     await expect(field(page, "Compressed")).not.toHaveValue("");
     expect(gunzipSync(Buffer.from(await field(page, "Compressed").inputValue(), "base64")).toString()).toContain("Card 32: do not fold, spindle or mutilate.\n");
@@ -146,6 +148,7 @@ for (const [slug, check] of samples) {
     const problems = watch(page);
     await open(page, `/tools/${slug}/`);
     await check(page);
+    await page.setViewportSize(sizes.desktop);
     await settle(page);
     await shoot(page, `tool.${slug}.desktop`);
     await page.setViewportSize(sizes.phone);
@@ -240,7 +243,7 @@ test.describe("a bench", () => {
     const text = await saved(page, () => button(page, "Save").click());
     expect(text.text).toBe(bytes.toString("base64"));
     await button(page, "Close the file").click();
-    await page.getByText("Decode", { exact: true }).click();
+    await pick(page, "Decode");
     // Without padding, in the alphabet for addresses, and broken into lines.
     await field(page, "Base64").fill(bytes.toString("base64url").replace(/(.{40})/g, "$1\n"));
     const file = await saved(page, () => button(page, "Save").click());
@@ -255,7 +258,7 @@ test.describe("a bench", () => {
     // A text field knows only one kind of line end.
     expect(gunzipSync(gz.bytes).toString()).toBe(text.replaceAll("\r\n", "\n"));
     expect(gz.name).toBe("text.txt.gz");
-    await page.getByText("Unpack", { exact: true }).click();
+    await pick(page, "Decompress");
     await choose(page, "deck.csv.gz", gzipSync(Buffer.from(text)), "application/gzip");
     const back = await saved(page, () => button(page, "Save").click());
     expect(back.name).toBe("deck.csv");
@@ -281,7 +284,7 @@ test.describe("a bench", () => {
     await field(page, "Compare with a hash you were given").fill(sha("sha1", large).toUpperCase());
     await expect(page.getByText("The expected hash matches the SHA-1 result.", { exact: false })).toBeVisible();
     await button(page, "Close the file").click();
-    await page.getByText("HMAC", { exact: true }).click();
+    await tick(page, "With a secret key (HMAC)");
     await field(page, "Text").fill(deckText);
     await field(page, "Secret key").fill("drawer nine");
     await expect(page.locator("output")).toHaveText(createHmac("sha256", "drawer nine").update(deckText).digest("hex"));
@@ -325,7 +328,7 @@ test.describe("a bench", () => {
 
   test("makes sorted UUIDs of version 7", async ({ page }) => {
     await open(page, "/tools/uuid/");
-    await page.getByRole("radio", { name: /UUID v7/ }).check({ force: true });
+    await pick(page, "UUID v7");
     await field(page, "How many").fill("1000");
     await expect.poll(async () => (await field(page, "New IDs").inputValue()).split("\n").length).toBe(1000);
     const ids = (await field(page, "New IDs").inputValue()).split("\n");
@@ -372,7 +375,7 @@ test.describe("what is kept", () => {
     expect(stored).not.toContain(token.slice(0, 30));
     expect(stored).not.toContain("hunter2");
     // Off again: what was kept goes.
-    await page.getByText("Keep my work", { exact: true }).click();
+    await tick(page, "Keep my work");
     await expect.poll(() => everythingStored(page)).not.toContain("0815");
     await page.goto("/tools/base64/");
     await expect(field(page, "Text")).toHaveValue(deckText);
@@ -398,7 +401,7 @@ test.describe("chains", () => {
   test("a result goes on from tool to tool, and the steps are kept and run again", async ({ page }) => {
     const data = { deck: "Drawer nine", cards: [29, 80] };
     await open(page, "/tools/url-encode/");
-    await page.getByText("Decode", { exact: true }).click();
+    await pick(page, "Decode");
     await field(page, "Encoded").fill(encodeURIComponent(Buffer.from(JSON.stringify(data)).toString("base64")));
     await button(page, "Pass on").click();
     await page.getByRole("button", { name: /^Base64/ }).first().click();

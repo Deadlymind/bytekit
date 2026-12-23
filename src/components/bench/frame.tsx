@@ -8,6 +8,7 @@ import { Holes } from "@/components/card/holes";
 import { NameDialog } from "@/components/chains/name-dialog";
 import { Reading } from "@/components/card/reading";
 import { inWords } from "@/components/say/said";
+import { whole } from "@/components/say/whole";
 import { tools } from "@/components/tools";
 import { Button } from "@/components/ui/button";
 import { Menu } from "@/components/ui/menu";
@@ -204,8 +205,8 @@ function Card() {
           </div>
         </Menu>
         <div className={s.title}>
-          <h1 id={id}>{t(tool.title)}</h1>
-          <p>{t(tool.summary)}</p>
+          <h1 id={id}>{whole(t(tool.title))}</h1>
+          <p>{whole(t(tool.summary))}</p>
         </div>
         <Tools />
       </header>

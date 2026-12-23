@@ -387,7 +387,7 @@ export function ChainBench() {
                 </p>
               ) : null}
               <textarea id={`${id}result`} readOnly dir="auto" value={result.slice(0, SHOWN)} placeholder={input ? undefined : t("The result comes up here as soon as there is a text to start with.")} spellCheck={false} />
-              {result.length > SHOWN ? <p className={s.waits}>{t("Here you see the first {count} characters. Copy and Save take all of them.", { count: SHOWN.toLocaleString("en") })}</p> : null}
+              {result.length > SHOWN ? <p className={s.waits}>{t("Here you see the first {count} characters. Copy and Save take all of them.", { count: SHOWN.toLocaleString(lang) })}</p> : null}
             </section>
           </div>
           <KeepSwitch refused={refused}>{secret ? t("This looks like a token or a key, so it is not kept.") : untouched ? t("This is a sample. Your own text will be kept in this browser.") : pending || savedAt === null ? t("Being kept in this browser…") : t("Kept in this browser, and nowhere else.")}</KeepSwitch>

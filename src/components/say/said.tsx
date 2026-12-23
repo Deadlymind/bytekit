@@ -6,10 +6,14 @@ import { durationWords } from "@/lib/bytekit/display";
 import type { InputError } from "@/lib/bytekit/input-error";
 import { describeSchedule } from "@/lib/bytekit/schedule-display";
 import type { Say, SayValue } from "@/lib/bytekit/say";
+import { formatNumber, humanSize } from "@/lib/bytekit/units";
 import type { Shown } from "@/lib/recognise";
 import { useLocale } from "@/use-locale";
 
-const put = (value: SayValue, lang: string): string | number => (typeof value === "object" ? durationWords(value.seconds * 1e9, lang) : value);
+const put = (value: SayValue, lang: string): string | number => {
+  if (typeof value !== "object") return value;
+  return "number" in value ? formatNumber(value.number, 15, lang) : durationWords(value.seconds * 1e9, lang);
+};
 
 /** Puts a sentence into the words of the page. */
 export const inWords = ({ text, values }: Say, lang: string): string => t(text, values ? Object.fromEntries(Object.entries(values).map(([name, value]) => [name, put(value, lang)])) : undefined);
@@ -29,6 +33,8 @@ export function shownText(shown: Shown, lang: string): string {
   if (typeof shown === "string") return shown;
   if ("time" in shown) return dateInWords(shown.time, lang);
   if ("seconds" in shown) return durationWords(shown.seconds * 1e9, lang);
+  if ("number" in shown) return formatNumber(shown.number, 15, lang);
+  if ("bits" in shown) return humanSize(shown.bits, shown.steps, lang);
   if ("cron" in shown) return describeSchedule(parseCron(shown.cron), lang).summary;
   return inWords(shown, lang);
 }

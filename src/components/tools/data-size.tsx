@@ -8,7 +8,7 @@ import { attempt } from "@/components/bench/use-outcome";
 import { errorText } from "@/components/say/said";
 import { t } from "@/i18n";
 import { durationWords } from "@/lib/bytekit/display";
-import { convertSize, humanSize, parseSize, type SizeUnit } from "@/lib/bytekit/units";
+import { convertSize, formatNumber, humanSize, parseSize, type SizeUnit } from "@/lib/bytekit/units";
 import { useLocale } from "@/use-locale";
 import { Doubt } from "./doubt";
 import own from "./tools.module.css";
@@ -37,9 +37,9 @@ export default function DataSize() {
   const { state, set } = useTool("data-size");
   const { result: size, error } = useMemo(() => attempt(() => (state.input.trim() ? parseSize(state.input, state.unit) : null)), [state.input, state.unit]);
   const rows = useMemo(() => (size ? convertSize(size.bits) : []), [size]);
-  const [decimal, binary] = size ? [humanSize(size.bits, "si"), humanSize(size.bits, "iec")] : ["", ""];
+  const [decimal, binary] = size ? [humanSize(size.bits, "si", lang), humanSize(size.bits, "iec", lang)] : ["", ""];
   const bytes = size ? size.bits / 8 : 0;
-  const exact = size ? { label: "Exact bytes", value: bytes.toLocaleString("en-US", { maximumFractionDigits: 3 }), copies: String(bytes), hint: Number.isInteger(bytes) ? undefined : t("A part of a byte is left over. Real files have whole ones.") } : null;
+  const exact = size ? { label: "Exact bytes", value: bytes.toLocaleString(lang, { maximumFractionDigits: 3 }), copies: String(bytes), hint: Number.isInteger(bytes) ? undefined : t("A part of a byte is left over. Real files have whole ones.") } : null;
   return (
     <Panes>
       <Line label="Size" value={state.input} placeholder="1.5 GiB, 512MB, 100 Mbit or just a number" error={error ? errorText(error) : null} actions={<ResultActions text={size ? String(bytes) : ""} />} onChange={(input) => set({ input })}>
@@ -65,7 +65,7 @@ export default function DataSize() {
         <>
           {groups.map(({ title, note, systems }, index) => (
             <Pane key={title} label={title}>
-              <Facts facts={[...(index === 0 ? [exact] : []), ...rows.filter(({ unit }) => systems.includes(unit.system)).map(({ unit, text }): Fact => ({ label: unit.label, value: `${text} ${unit.id}`, copies: text.replace(/,/g, "") }))]} />
+              <Facts facts={[...(index === 0 ? [exact] : []), ...rows.filter(({ unit }) => systems.includes(unit.system)).map(({ unit, value, text }): Fact => ({ label: unit.label, value: `${formatNumber(value, 6, lang)} ${unit.id}`, copies: text.replace(/,/g, "") }))]} />
               <Remark>{t(note)}</Remark>
             </Pane>
           ))}

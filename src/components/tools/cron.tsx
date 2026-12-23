@@ -73,7 +73,7 @@ export default function Cron() {
                   {schedule.fields.map(({ label, source, meaning }) => (
                     <tr key={label}>
                       <th scope="row">{t(label)}</th>
-                      <td className="print" translate="no" dir="ltr">
+                      <td className={`print ${own.source}`} translate="no" dir="ltr">
                         {source}
                       </td>
                       <td>{meaning}</td>

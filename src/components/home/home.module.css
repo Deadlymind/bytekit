@@ -4,6 +4,7 @@
   position: relative;
   z-index: 1;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   padding-top: clamp(0.4rem, 1.6vw, 1.5rem);
 }
 .head {
@@ -225,9 +226,11 @@ html[dir="rtl"] .card {
   color: var(--stock-muted);
 }
 .rows dd {
+  display: -webkit-box;
   overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 .rows dd [data-user-content] {
   font-family: var(--print);

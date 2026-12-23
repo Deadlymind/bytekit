@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { Holes } from "@/components/card/holes";
+import { whole } from "@/components/say/whole";
 import { t } from "@/i18n";
 import { type Tool, toolHref } from "@/lib/tools";
 import { useLocale } from "@/use-locale";
@@ -16,7 +17,7 @@ export function ToolCard({ tool, children }: { tool: Tool; children?: ReactNode 
       <Holes text={tool.punch} columns={13} className={s.holes} />
       <Link href={toolHref(tool.slug)}>
         <b>{t(tool.name)}</b>
-        <span>{t(tool.summary)}</span>
+        <span>{whole(t(tool.summary))}</span>
       </Link>
       {children}
     </li>

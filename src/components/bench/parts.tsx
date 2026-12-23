@@ -16,10 +16,10 @@ import { type From, PassOn } from "./pass-on";
 /** Longer texts would make the field slow. Copying and saving always take all of it. */
 const SHOWN = 200_000;
 
-/** The windows of a card: two beside each other where there is room. */
-export function Panes({ children, single }: { children: ReactNode; single?: boolean }) {
+/** The windows of a card: two beside each other where there is room. With `lean`, the second one is the larger one. */
+export function Panes({ children, single, lean }: { children: ReactNode; single?: boolean; lean?: boolean }) {
   return (
-    <div className={s.panes} data-single={single || undefined}>
+    <div className={s.panes} data-single={single || undefined} data-lean={lean || undefined}>
       {children}
     </div>
   );
@@ -34,7 +34,7 @@ export function Pane({ label, htmlFor, meta, actions, children, wide, low, stay 
         {meta ? <span className={s.meta}>{meta}</span> : null}
         {actions ? <div className={s.actions}>{actions}</div> : null}
       </header>
-      {children}
+      <div className={s.body}>{children}</div>
     </section>
   );
 }
@@ -233,14 +233,14 @@ export function ResultActions(actions: Actions) {
 
 /** The window with what a tool made of the text. */
 export function Output({ label, text, file, meta, notes = [], waiting, pending, actions, children, instead, why }: { label: string; text: string; file?: Exported; meta?: ReactNode; notes?: Note[]; /** Why there is no result yet. */ waiting?: string; pending?: boolean; actions?: ReactNode; children?: ReactNode; /** For results that are not text. */ instead?: ReactNode; why?: string }) {
-  useLocale();
+  const lang = useLocale();
   const id = useId();
   const long = text.length > SHOWN;
   return (
     <Pane label={label} htmlFor={instead ? undefined : id} meta={meta ?? (text ? characters(text.length) : undefined)} actions={<ResultActions text={text} file={file} why={why}>{actions}</ResultActions>}>
       {instead ?? <textarea id={id} className={s.area} data-result="" readOnly value={long ? text.slice(0, SHOWN) : text} dir="auto" placeholder={waiting ? t(waiting) : undefined} aria-busy={pending || undefined} spellCheck={false} />}
       {long ? (
-        <Remark>{t("Here you see the first {count} characters. Copy and Save take all of them.", { count: SHOWN.toLocaleString("en") })}</Remark>
+        <Remark>{t("Here you see the first {count} characters. Copy and Save take all of them.", { count: SHOWN.toLocaleString(lang) })}</Remark>
       ) : null}
       <Remarks notes={notes} />
       {children}
@@ -259,11 +259,11 @@ export type Fact = {
   copies?: string | false;
 };
 
-/** Names and values, each with a button to copy it. */
-export function Facts({ facts, columns = 1 }: { facts: Fact[]; columns?: 1 | 2 }) {
+/** Names and values, each with a button to copy it. Long values stand below their names. */
+export function Facts({ facts, columns = 1, long }: { facts: Fact[]; columns?: 1 | 2; long?: boolean }) {
   useLocale();
   return (
-    <dl className={s.facts} data-columns={columns}>
+    <dl className={s.facts} data-columns={columns} data-long={long || undefined}>
       {facts.map(({ label, value, words, hint, level, copies }) => (
         <div key={label} data-level={level}>
           <dt>{t(label)}</dt>
@@ -271,7 +271,11 @@ export function Facts({ facts, columns = 1 }: { facts: Fact[]; columns?: 1 | 2 }
             {words ? <span>{value}</span> : <span className="print" data-user-content="" dir="ltr">{value}</span>}
             {hint ? <small>{hint}</small> : null}
           </dd>
-          {copies === false || !value ? null : <CopyBit text={copies ?? value} name={t(label)} />}
+          {copies === false || !value ? null : (
+            <dd className={s.take}>
+              <CopyBit text={copies ?? value} name={t(label)} />
+            </dd>
+          )}
         </div>
       ))}
     </dl>

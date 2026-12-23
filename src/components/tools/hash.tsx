@@ -64,7 +64,7 @@ export default function Hash() {
   const { bits, broken } = HASH_INFO[algorithm];
   const size = useMemo(() => utf8Encode(text).length, [text]);
   return (
-    <Panes>
+    <Panes lean>
       <Writing label={file ? "File" : "Text"} value={input} placeholder="Type or paste a text, or drop a file of any size. An empty text has a hash too." meta={file ? undefined : t("{size} as UTF-8", { size: byteCount(size) })} onChange={(next) => set({ input: next })} file={<FileCard />}>
         <div className={own.sheet}>
           {hmac ? (
@@ -104,7 +104,7 @@ export default function Hash() {
         </div>
         {digests ? <Compared digests={digests} expected={expected} /> : null}
         {broken ? <Remark level="warn">{t("{algorithm} can be forged on purpose. Use it to notice accidents or to match an old checksum, not for anything that has to be safe.", { algorithm })}</Remark> : null}
-        <Facts facts={HASH_ALGORITHMS.filter((other) => other !== algorithm).map((other) => ({ label: other, value: digests ? writeHash(digests[other], format) : "" }))} />
+        <Facts long facts={HASH_ALGORITHMS.filter((other) => other !== algorithm).map((other) => ({ label: other, value: digests ? writeHash(digests[other], format) : "" }))} />
         <Remark>{file ? t("The hashes are made from the bytes of the file. It is read here and not uploaded.") : t("Text is hashed as UTF-8, exactly as it stands. A space or a line break at the end changes every hash.")}</Remark>
       </Pane>
     </Panes>

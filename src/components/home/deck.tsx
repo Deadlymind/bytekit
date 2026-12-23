@@ -5,6 +5,7 @@ import Link from "next/link";
 import { type CSSProperties, useState } from "react";
 import { Holes } from "@/components/card/holes";
 import { Reading } from "@/components/card/reading";
+import { whole } from "@/components/say/whole";
 import { plural, t } from "@/i18n";
 import { FAMILIES, searchTools, type Slug, type Tool, toolHref } from "@/lib/tools";
 import { useLocale } from "@/use-locale";
@@ -19,7 +20,7 @@ function Card({ tool, turned, onTurn }: { tool: Tool; turned: boolean; onTurn: (
         <div className={s.face} inert={turned}>
           <Link href={toolHref(tool.slug)} className={s.open}>
             <b>{name}</b>
-            <span>{t(tool.summary)}</span>
+            <span>{whole(t(tool.summary))}</span>
           </Link>
           <Holes text={tool.punch} columns={13} digits className={s.holes} />
         </div>

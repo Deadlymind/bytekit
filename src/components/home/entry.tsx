@@ -2,7 +2,8 @@
 
 import { ArrowUpFromLine, FileUp, X } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { type CSSProperties, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
+import { type CSSProperties, useDeferredValue, useEffect, useEffectEvent, useId, useMemo, useRef, useState } from "react";
+import { lay } from "@/components/bench/lying";
 import { useNow } from "@/components/say/use-now";
 import { Button } from "@/components/ui/button";
 import { plural, t } from "@/i18n";
@@ -26,6 +27,7 @@ type Texts = Record<SampleId, string>;
 const start = Object.fromEntries(samples.map(({ id, text }) => [id, text])) as Texts;
 // What was typed stays while the app is open, also when somebody comes back from a tool.
 let kept: { active: SampleId; texts: Texts } = { active: "token", texts: start };
+const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || target.matches("input, textarea, select") || !!target.closest("dialog, [role=dialog]"));
 
 function Punched({ text }: { text: string }) {
   const id = useId();
@@ -65,6 +67,8 @@ export function Entry() {
   const [{ active, texts }, setAll] = useState(kept);
   useEffect(() => {
     kept = { active, texts };
+    const typed = samples.some(({ id }) => texts[id].trim() && texts[id] !== start[id]);
+    lay("home", typed || null);
   }, [active, texts]);
   const text = texts[active];
   const slow = useDeferredValue(text);
@@ -76,6 +80,15 @@ export function Entry() {
   const area = useRef<HTMLTextAreaElement>(null);
 
   const write = (id: SampleId, next: string) => setAll((all) => ({ active: id, texts: { ...all.texts, [id]: next } }));
+  /** A text from elsewhere. What lay in the slot comes back with one click. */
+  const bring = (next: string, said: string) => {
+    const before = texts.own;
+    write("own", next);
+    if (before && before !== next) toast(said, { id: "slot", action: { label: t("Undo"), onClick: () => write("own", before) } });
+  };
+  const untouched = active !== "own" && text === start[active];
+  // Whoever changes a sample makes it a text of their own, and the sample stays as it was.
+  const change = (next: string) => write(untouched && !texts.own ? "own" : active, next);
   const choose = (id: SampleId) => {
     setAll((all) => ({ ...all, active: id }));
     if (id === "own") area.current?.focus();
@@ -95,14 +108,25 @@ export function Entry() {
         return;
       }
       void file.text().then((read) => {
-        const before = texts.own;
         // Bytes that are not text turn into the sign for unreadable characters.
         if (read.includes("\ufffd")) toast(t("{name} is not a text file, so some of it cannot be read here. Base64, Hash and Certificate open such files.", { name: file.name }));
-        write("own", read);
-        if (before) toast(t("{name} is in the slot.", { name: file.name }), { id: "slot", action: { label: t("Undo"), onClick: () => write("own", before) } });
+        bring(read, t("{name} is in the slot.", { name: file.name }));
       });
     },
   });
+  // A text that is pasted while no field is open belongs into the slot.
+  const pasted = useEffectEvent((event: ClipboardEvent) => {
+    const read = event.clipboardData?.getData("text/plain") ?? "";
+    if (!read || event.defaultPrevented || isTyping(event.target)) return;
+    event.preventDefault();
+    bring(read, t("The pasted text is in the slot."));
+    area.current?.focus();
+  });
+  useEffect(() => {
+    const listen = (event: ClipboardEvent) => pasted(event);
+    window.addEventListener("paste", listen);
+    return () => window.removeEventListener("paste", listen);
+  }, []);
   const wipe = () => {
     const before = text;
     write(active, "");
@@ -157,7 +181,12 @@ export function Entry() {
             aria-label={t("Paste a text here")}
             aria-describedby="slot-verdict"
             placeholder={t("Paste or type something here")}
-            onChange={(event) => write(active, event.target.value)}
+            onChange={(event) => change(event.target.value)}
+            // The first click into a sample takes all of it, so that pasting replaces it.
+            onClick={({ currentTarget: slot }) => {
+              if (untouched && slot.dataset.met !== active && slot.selectionStart === slot.selectionEnd) slot.select();
+              slot.dataset.met = active;
+            }}
           />
           <Punched text={slow} />
         </div>

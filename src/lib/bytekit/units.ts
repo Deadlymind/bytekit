@@ -76,18 +76,15 @@ export function parseSize(input: string, defaultUnit = "B"): { bits: number; uni
 }
 
 /** Formats a number with up to `digits` significant digits and no trailing zeros, without scientific notation where practical. */
-export function formatNumber(value: number, digits = 6): string {
+export function formatNumber(value: number, digits = 6, lang = "en-US"): string {
   if (!Number.isFinite(value)) return "∞";
   if (value === 0) return "0";
   const abs = Math.abs(value);
   if (abs >= 1e21 || abs < 1e-9) return value.toExponential(Math.max(0, digits - 1)).replace(/\.?0+e/, "e");
-  if (Number.isInteger(value) && abs < 1e15) return value.toLocaleString("en-US");
   // Never round away whole digits: 4,589,843.75 must not become 4,589,840.
-  const intDigits = Math.floor(Math.log10(abs)) + 1;
-  const text = Number(value.toPrecision(Math.min(15, Math.max(digits, intDigits))));
-  const [int, frac] = text.toString().includes("e") ? text.toFixed(12).replace(/0+$/, "").split(".") : text.toString().split(".");
-  const grouped = Number(int).toLocaleString("en-US");
-  return frac ? `${int.startsWith("-") && grouped === "0" ? "-" : ""}${grouped}.${frac}` : grouped;
+  const intDigits = Math.max(0, Math.floor(Math.log10(abs)) + 1);
+  const whole = Number.isInteger(value) && abs < 1e15;
+  return value.toLocaleString(lang, { maximumSignificantDigits: whole ? 21 : Math.min(15, Math.max(digits, intDigits)) });
 }
 
 export function convertSize(bits: number): { unit: SizeUnit; value: number; text: string }[] {
@@ -98,7 +95,7 @@ export function convertSize(bits: number): { unit: SizeUnit; value: number; text
 }
 
 /** Picks the largest unit that keeps the number at 1 or more: "1.5 GB" (SI) or "1.4 GiB" (IEC). */
-export function humanSize(bits: number, system: "si" | "iec"): string {
+export function humanSize(bits: number, system: "si" | "iec", lang?: string): string {
   const bytes = bits / 8;
   const base = system === "si" ? 1000 : 1024;
   const names = system === "si" ? ["B", "kB", "MB", "GB", "TB", "PB", "EB"] : ["B", "KiB", "MiB", "GiB", "TiB", "PiB", "EiB"];
@@ -108,7 +105,7 @@ export function humanSize(bits: number, system: "si" | "iec"): string {
     value /= base;
     i++;
   }
-  return `${formatNumber(value, 4)} ${names[i]}`;
+  return `${formatNumber(value, 4, lang)} ${names[i]}`;
 }
 
 // --- Duration --------------------------------------------------------------------------------

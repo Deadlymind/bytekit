@@ -9,7 +9,7 @@ import { mimeForExtension, mimeForType } from "../bytekit/mime";
 import { say } from "../bytekit/say";
 import { describeBlock, readBlock } from "../bytekit/subnet";
 import { parseTime } from "../bytekit/time";
-import { compactDuration, formatNumber, humanSize, isoDuration, parseDuration, parseSize } from "../bytekit/units";
+import { compactDuration, isoDuration, parseDuration, parseSize } from "../bytekit/units";
 import { parseUrl } from "../bytekit/url";
 import { splitPairs } from "../bytekit/query-json";
 import { attempt, cut, type Detector, type Row } from "./guess";
@@ -122,7 +122,7 @@ export const network: Detector = ({ text }) => {
     why: block ? say("An IPv{version} address with the size of its network.", { version }) : say("An IPv{version} address.", { version }),
     main: block ? `${found.network} – ${found.last}` : found.purpose.name === "Public address" ? say("Public address") : say(found.purpose.name),
     rows: [
-      ...(block ? [{ label: "Machines", value: found.hosts > 10n ** 15n ? `2^${(version === 4 ? 32 : 128) - prefix}` : formatNumber(Number(found.hosts), 15) }, { label: "Mask", value: found.mask }] : [{ label: "Reverse lookup", value: found.reverse.length > 60 ? `…${found.reverse.slice(-40)}` : found.reverse }]),
+      ...(block ? [{ label: "Machines", value: found.hosts > 10n ** 15n ? `2^${(version === 4 ? 32 : 128) - prefix}` : { number: Number(found.hosts) } }, { label: "Mask", value: found.mask }] : [{ label: "Reverse lookup", value: found.reverse.length > 60 ? `…${found.reverse.slice(-40)}` : found.reverse }]),
       ...(shape[2] ? [{ label: "Port", value: shape[2].slice(1) }] : []),
     ],
     state: { input },
@@ -241,8 +241,8 @@ export const size: Detector = ({ text }) => {
     slug: "data-size",
     sure: shape[1].length > 1 ? 93 : 57,
     why: say("A number with a unit for amounts of data."),
-    main: say("{count} bytes", { count: formatNumber(bytes, 15) }),
-    rows: [{ label: "By 1,000", value: humanSize(found.bits, "si") }, { label: "By 1,024", value: humanSize(found.bits, "iec") }],
+    main: say("{count} bytes", { count: { number: bytes } }),
+    rows: [{ label: "Decimal", value: { bits: found.bits, steps: "si" } }, { label: "Binary", value: { bits: found.bits, steps: "iec" } }],
     state: { input: text },
   };
 };
@@ -261,7 +261,7 @@ export const duration: Detector = ({ text }) => {
     sure: iso ? 94 : clock ? 76 : short ? 40 : single ? 66 : 92,
     why: iso ? say("A length of time as ISO 8601 writes it.") : clock || short ? say("Numbers with colons: hours, minutes and seconds.") : say("Numbers with units of time."),
     main: { seconds: found / 1e9 },
-    rows: [{ label: "Seconds", value: formatNumber(found / 1e9, 15) }, { label: "ISO 8601", value: iso ? compactDuration(found) : isoDuration(found) }],
+    rows: [{ label: "Seconds", value: { number: found / 1e9 } }, { label: "ISO 8601", value: iso ? compactDuration(found) : isoDuration(found) }],
     state: { input: text },
   };
 };
