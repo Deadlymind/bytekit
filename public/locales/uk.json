@@ -780,7 +780,7 @@
   "Search status codes": "Пошук кодів стану",
   "Search tools": "Пошук інструментів",
   "Search tools: base64, jwt, sha256, cron…": "Пошук інструментів: base64, jwt, sha256, cron…",
-  "Search tools…": "Пошук інструментів…",
+  "Search tools…": "Пошук…",
   "Searchable reference of HTTP status codes from 100 to 511, plus common unofficial ones. Each code has a plain description, a practical tip and the specification that defines it.": "Дізнайтеся, що означає кожен код стану HTTP і коли його використовувати. Пошук кодів від 100 до 511 і поширених неофіційних кодів із порадами й посиланнями на специфікації.",
   "Second": "Секунда",
   "Seconds": "Секунди",

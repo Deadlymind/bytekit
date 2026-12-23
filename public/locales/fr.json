@@ -780,7 +780,7 @@
   "Search status codes": "Rechercher un code d’état",
   "Search tools": "Rechercher un outil",
   "Search tools: base64, jwt, sha256, cron…": "Rechercher un outil : base64, jwt, sha256, cron…",
-  "Search tools…": "Rechercher un outil…",
+  "Search tools…": "Chercher un outil…",
   "Searchable reference of HTTP status codes from 100 to 511, plus common unofficial ones. Each code has a plain description, a practical tip and the specification that defines it.": "Découvrez le sens de chaque code d’état HTTP et quand l’utiliser. Recherchez les codes 100 à 511 et les codes non officiels courants. Chaque fiche inclut un conseil et la norme de référence.",
   "Second": "Seconde",
   "Seconds": "Secondes",

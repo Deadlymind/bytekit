@@ -133,7 +133,7 @@ export function CommandPalette({ className }: { className?: string }) {
           )}
         >
           <Search className="size-4 shrink-0" aria-hidden="true" />
-          <span className="hidden flex-1 text-left md:inline md:max-lg:[html:not([lang=en])_&]:truncate">Search tools…</span>
+          <span className="hidden flex-1 text-left md:inline md:[html:not([lang=en])_&]:truncate">Search tools…</span>
           <kbd className="hidden rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] font-medium md:inline md:max-lg:[html:not([lang=en])_&]:hidden">Ctrl K</kbd>
         </button>
       </DialogTrigger>
