@@ -1,7 +1,7 @@
 import { InputError } from "./input-error";
 /** Query string / form data to JSON, and back. */
 
-import { readJson } from "./json";
+import { type JsonNode, readJson, textOf } from "./json";
 import { parseQuery, urlEncode, type QueryParam } from "./url";
 
 export interface QueryToJsonOptions {
@@ -131,24 +131,24 @@ export type ArrayStyle = "brackets" | "indices" | "repeat" | "comma";
 
 export class QueryJsonError extends InputError {}
 
-function flatten(value: Json, prefix: string, style: ArrayStyle, out: QueryParam[]) {
-  if (Array.isArray(value)) {
-    if (style === "comma" && value.every((v) => v === null || typeof v !== "object")) {
-      out.push({ key: prefix, value: value.map((v) => (v === null ? "" : String(v))).join(",") });
+/** One value of a query: the names that lead to it, and its text. The texts of a list with commas stand side by side. */
+type Pair = { path: string[]; values: string[]; joined?: boolean };
+
+const isNested = (node: JsonNode): boolean => node.type === "object" || node.type === "list";
+/** A number stays as it was written. JSON.parse would round a long ID and turn 1.10 into 1.1. */
+const plain = (node: JsonNode): string => (node.type === "text" ? textOf(node.raw) : "raw" in node && node.raw !== "null" ? node.raw : "");
+
+function flatten(node: JsonNode, path: string[], style: ArrayStyle, out: Pair[]): void {
+  if (node.type === "list") {
+    if (style === "comma" && !node.items.some(isNested)) {
+      if (node.items.length) out.push({ path, values: node.items.map(plain), joined: true });
       return;
     }
-    value.forEach((item, i) => {
-      const nested = item !== null && typeof item === "object";
-      const key = style === "repeat" && !nested ? prefix : style === "brackets" && !nested ? `${prefix}[]` : `${prefix}[${i}]`;
-      flatten(item, key, style, out);
-    });
-    return;
-  }
-  if (value !== null && typeof value === "object") {
-    for (const [k, v] of Object.entries(value)) flatten(v, prefix === "" ? k : `${prefix}[${k}]`, style, out);
-    return;
-  }
-  out.push({ key: prefix, value: value === null ? "" : String(value) });
+    node.items.forEach((item, index) => flatten(item, isNested(item) || style === "indices" || style === "comma" ? [...path, String(index)] : style === "brackets" ? [...path, ""] : path, style, out));
+  } else if (node.type === "object") {
+    // A name that is there twice counts once, with its last value, as in every program that reads JSON.
+    for (const [key, value] of new Map<string, JsonNode>(node.entries.map((entry) => [entry.key, entry.value]))) flatten(value, [...path, key], style, out);
+  } else out.push({ path, values: [plain(node)] });
 }
 
 /** Lists and objects without anything in them, which a query string has no way to write. */
@@ -161,19 +161,12 @@ export function emptyParts(value: unknown, prefix = ""): string[] {
 
 /** Turns a JSON object into a query string. Nested objects use bracket keys: `user[name]=a`. */
 export function jsonToQuery(json: string, style: ArrayStyle = "brackets", encode = true): string {
-  let value: Json;
-  try {
-    // Integers past 2^53 would lose digits as numbers; keep them as the text that was written.
-    const reviver = (_key: string, v: unknown, context?: { source?: string }) =>
-      typeof v === "number" && !Number.isSafeInteger(v) && context?.source && /^-?\d+$/.test(context.source) ? context.source : v;
-    value = JSON.parse(json, reviver as (key: string, value: unknown) => unknown) as Json;
-  } catch {
-    readJson(json); // Says where it is broken.
-    throw new QueryJsonError("This is not valid JSON.");
-  }
-  if (value === null || typeof value !== "object" || Array.isArray(value)) throw new QueryJsonError("The JSON must be an object, such as {\"page\": 2}.");
-  const pairs: QueryParam[] = [];
-  flatten(value, "", style, pairs);
-  const enc = (text: string) => (encode ? urlEncode(text, "form").replace(/%5B/g, "[").replace(/%5D/g, "]").replace(/%2C/g, ",") : text);
-  return pairs.map((p) => `${enc(p.key)}=${enc(p.value)}`).join("&");
+  const { root } = readJson(json);
+  if (root.type !== "object") throw new QueryJsonError("The JSON must be an object, such as {\"page\": 2}.");
+  const pairs: Pair[] = [];
+  flatten(root, [], style, pairs);
+  const written = (text: string) => (encode ? urlEncode(text, "form") : text);
+  // A comma inside a value is easier to read as it is. Between the values of a list it is what tells them apart.
+  const value = ({ values, joined }: Pair) => (joined ? values.map(written).join(",") : written(values[0]).replace(/%2C/g, ","));
+  return pairs.map((pair) => `${written(pair.path[0])}${pair.path.slice(1).map((name) => `[${written(name)}]`).join("")}=${value(pair)}`).join("&");
 }

@@ -3,10 +3,10 @@ import { say } from "../../bytekit/say";
 import type { States } from "../states";
 import { only, warn } from "./result";
 
-/** Only the browser's own parser knows all 2,231 names of HTML. */
+/** Only the browser's own parser knows all 2,231 names of HTML. In the text of a page it would read &notthis; as ¬this; */
 function resolveInBrowser(name: string): string | null {
   if (typeof DOMParser === "undefined") return null;
-  const text = new DOMParser().parseFromString(`&${name};`, "text/html").body.textContent ?? "";
+  const text = new DOMParser().parseFromString(`<i title="&${name};">`, "text/html").querySelector("i")?.title ?? "";
   return text && text !== `&${name};` ? text : null;
 }
 

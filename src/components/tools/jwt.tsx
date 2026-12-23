@@ -33,7 +33,7 @@ function secretBytes(secret: string, encoding: States["jwt"]["secretEncoding"]):
 }
 
 /** What is known about a claim beside its value. The time of now is missing until the page has started. */
-function claimSays({ claim, detail, time }: ClaimExplanation, raw: unknown, now: number | null, lang: string): string {
+function claimSays({ claim, raw, detail, time }: ClaimExplanation, now: number | null, lang: string): string {
   if (time === undefined) {
     if (claim === "aud" && Array.isArray(raw)) return plural(raw.length, "{count} audience", "{count} audiences");
     if (claim === "scope" && typeof raw === "string") {
@@ -97,7 +97,7 @@ export default function Jwt() {
   const { token, secret, secretEncoding } = state;
   const { result: jwt, error } = useMemo(() => attempt(() => (token.trim() ? decodeJwt(token) : null)), [token]);
   const now = useNow();
-  const claims = useMemo(() => (jwt?.payload ? explainClaims(jwt.payload, now ?? 0) : []), [jwt, now]);
+  const claims = useMemo(() => (jwt?.written ? explainClaims(jwt.written, now ?? 0) : []), [jwt, now]);
   const shared = jwt?.algorithm != null && Object.hasOwn(HMAC_ALGORITHMS, jwt.algorithm);
   return (
     <Panes>
@@ -107,6 +107,7 @@ export default function Jwt() {
       </Writing>
       <Output label="Payload" text={jwt ? (jwt.payload ? jwt.payloadJson : (jwt.payloadText ?? "")) : ""} file={{ name: "payload", ending: jwt && !jwt.payload ? "txt" : "json" }} waiting="The payload appears here as soon as the token can be read.">
         {jwt && !jwt.payload ? <Remark level="warn">{t("The payload is not a JSON object, so there are no claims to explain.")}</Remark> : null}
+        {jwt?.repeated.length ? <Remark level="warn">{t("These keys appear twice in the same object, and most programs only see the last one: {keys}", { keys: jwt.repeated.slice(0, 8).join(", ") })}</Remark> : null}
       </Output>
       {jwt ? (
         <>
@@ -145,8 +146,9 @@ export default function Jwt() {
                     </tr>
                   </thead>
                   <tbody>
-                    {claims.map((claim) => (
-                      <tr key={claim.claim} data-level={now === null || claim.status === "info" ? undefined : claim.status === "ok" ? "good" : claim.status}>
+                    {claims.map((claim, index) => (
+                      // A name can be there twice.
+                      <tr key={`${index}${claim.claim}`} data-level={now === null || claim.status === "info" ? undefined : claim.status === "ok" ? "good" : claim.status}>
                         <th scope="row" className="print" translate="no" dir="ltr">
                           {claim.claim}
                         </th>
@@ -155,7 +157,7 @@ export default function Jwt() {
                           <span className="print" data-user-content="" dir="auto">
                             {claim.value}
                           </span>
-                          <small>{claimSays(claim, jwt.payload?.[claim.claim], now, lang)}</small>
+                          <small>{claimSays(claim, now, lang)}</small>
                         </td>
                       </tr>
                     ))}

@@ -198,7 +198,9 @@ describe("HTML entities", () => {
   it("handles awkward numeric references the way browsers do", () => {
     expect(decodeEntities("&#128;&#x99;").text).toBe("€™"); // Windows-1252 mapping
     expect(decodeEntities("&#0;&#xD800;&#x110000;").text).toBe("\uFFFD\uFFFD\uFFFD");
-    expect(decodeEntities("AT&T &amp without semicolon").text).toBe("AT&T &amp without semicolon");
+    // Worked out by the browser, as the title of a link: the oldest names count without a semicolon, but not inside an address.
+    expect(decodeEntities("AT&T &amp without &copy 2026, &#169 &#xA9 &frac12").text).toBe("AT&T & without © 2026, © © ½");
+    expect(decodeEntities("/list?a=1&copy=2&region=eu&notes=x&hellip &notit;")).toMatchObject({ text: "/list?a=1&copy=2&region=eu&notes=x&hellip &notit;", unknown: ["&notit;"] });
   });
 
   it("round-trips", () => {
@@ -378,6 +380,10 @@ describe("query string to JSON", () => {
     expect(jsonToQuery(json, "repeat")).toContain("tags=x&tags=y");
     expect(jsonToQuery(json, "comma")).toContain("tags=x,y");
     expect(() => jsonToQuery("[1,2]")).toThrow();
+    // As they were written: JSON.parse would make 12345678901234567000 and 1.1 of these numbers.
+    expect(jsonToQuery('{"id": 12345678901234567890, "price": 1.10, "role": "reader", "role": "owner"}')).toBe("id=12345678901234567890&price=1.10&role=owner");
+    // A comma that belongs to a value is told apart from the ones between the values.
+    expect(jsonToQuery('{"tags": ["a,b", "c"], "one": ["d,e"], "none": [], "text": "f,g"}', "comma")).toBe("tags=a%2Cb,c&one=d%2Ce&text=f,g");
     expect(() => jsonToQuery("{oops")).toThrow();
     const back = queryToJson(jsonToQuery(json), { nested: true, coerce: true });
     expect(JSON.parse(back.json)).toEqual({ q: "a b&c", tags: ["x", "y"], user: { name: "Ada", langs: ["en"] }, n: 5, none: "", ok: true });

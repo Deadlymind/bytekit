@@ -4,7 +4,7 @@ import { decodeEntities } from "../bytekit/entities";
 import { unescapeString } from "../bytekit/escape";
 import type { EscapeTarget } from "../bytekit/lists";
 import { InputError } from "../bytekit/input-error";
-import { cleanToken, type DecodedJwt, decodeJwt, tokenValidity } from "../bytekit/jwt";
+import { cleanToken, type DecodedJwt, decodeJwt, explainClaims, tokenValidity } from "../bytekit/jwt";
 import { say } from "../bytekit/say";
 import { unicodeDecode } from "../bytekit/unicode";
 import { urlDecode } from "../bytekit/url";
@@ -24,7 +24,6 @@ export function readable(text: string): number {
   }
   return Math.max(0, good / all);
 }
-const printed = (value: unknown): string => (typeof value === "string" ? value : JSON.stringify(value));
 
 export const token: Detector = ({ text, now }) => {
   const clean = cleanToken(text);
@@ -38,21 +37,22 @@ export const token: Detector = ({ text, now }) => {
     return { slug: "jwt", sure: 76, why: say("It starts like a token, but it is not complete."), main: { text: error.key, values: error.values }, state: { token: clean, secret: "" } };
   }
   if (!jwt.header.alg && !jwt.header.typ) return null;
-  const claims = Object.entries(jwt.payload ?? {});
+  const claims = jwt.written ? explainClaims(jwt.written, now ?? 0) : [];
   const time = ({ exp }: Record<string, unknown>): Shown | null => (typeof exp === "number" && Math.abs(exp) < 1e11 ? { time: exp * 1000 } : null);
   const until = jwt.payload ? time(jwt.payload) : null;
   const state = jwt.payload && now !== null ? tokenValidity(jwt.payload, now).state : null;
   const rows: Row[] = claims
-    .filter(([name]) => !["exp", "iat", "nbf"].includes(name))
+    .filter(({ claim }) => !["exp", "iat", "nbf"].includes(claim))
     .slice(0, 3)
-    .map(([name, value]) => ({ label: name, value: cut(printed(value), 60) }));
+    .map(({ claim, value }) => ({ label: claim, value: cut(value, 60) }));
   if (until) rows.push({ label: state === "expired" ? "Expired" : "Expires", value: until });
-  const known = jwt.payload?.name ?? jwt.payload?.sub ?? jwt.payload?.iss;
+  const says = (name: string) => claims.findLast(({ claim, raw }) => claim === name && raw !== null)?.value;
+  const known = says("name") ?? says("sub") ?? says("iss");
   return {
     slug: "jwt",
     sure: 99,
     why: say("Three Base64URL parts with dots between them, and the first one is a token header."),
-    main: state === "expired" ? say("This token has expired") : known !== undefined ? cut(printed(known), 60) : say("Signed with {algorithm}", { algorithm: jwt.algorithm ?? "?" }),
+    main: state === "expired" ? say("This token has expired") : known !== undefined ? cut(known, 60) : say("Signed with {algorithm}", { algorithm: jwt.algorithm ?? "?" }),
     rows,
     state: { token: clean, secret: "" },
   };

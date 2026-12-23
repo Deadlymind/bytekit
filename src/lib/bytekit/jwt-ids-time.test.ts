@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { base64Decode, utf8Encode } from "./bytes";
 import { createUlidGenerator, createUuidV7Generator, inspectId, nanoid, nanoidEntropy, type RandomSource, styleUuid, ulid, uuidV4, uuidV7 } from "./ids";
 import { isValidTimeZone, NANOID_ALPHABET } from "./lists";
+import { readJson } from "./json";
 import { JwtError, cleanToken, decodeJwt, describeAlgorithm, explainClaims, signHmacJwt, tokenValidity, verifyHmacSignature } from "./jwt";
 import { calendarFacts, detectUnit, exactOffset, formatOffset, humanInZone, isoInZone, offsetMinutes, parseTime, parseWallTime, relativeTime, toUnit, wallTime, wallTimeToInput, zonedTimeToUtc } from "./time";
 
@@ -50,12 +51,30 @@ describe("JWT decoding", () => {
   });
 });
 
+describe("what stands in a token", () => {
+  const part = (text: string) => Buffer.from(text).toString("base64url");
+  const jwt = decodeJwt(`${part('{"alg":"HS256","typ":"JWT"}')}.${part('{"sub":12345678901234567890,"rate":1.10,"name":"Zo\\u00eb","role":"reader","role":"owner"}')}.c2ln`);
+
+  it("keeps every digit of a long ID", () => {
+    // JSON.parse and JSON.stringify make 12345678901234567000 and 1.1 of these.
+    expect(jwt.payloadJson).toBe('{\n  "sub": 12345678901234567890,\n  "rate": 1.10,\n  "name": "Zoë",\n  "role": "reader",\n  "role": "owner"\n}');
+    const claims = explainClaims(jwt.written ?? { type: "word", raw: "null" }, 0);
+    expect(claims.map(({ claim, value }) => `${claim}=${value}`)).toEqual(["sub=12345678901234567890", "rate=1.10", "name=Zoë", "role=reader", "role=owner"]);
+  });
+
+  it("says when a name is there twice, and uses the last one like every program", () => {
+    expect(jwt.repeated).toEqual(["role"]);
+    expect(jwt.payload?.role).toBe("owner");
+  });
+});
+
 describe("JWT claims", () => {
+  const claimsOf = (payload: object, at: number) => explainClaims(readJson(JSON.stringify(payload)).root, at);
   const now = Date.UTC(2025, 0, 1, 12, 0, 0);
   const seconds = Math.floor(now / 1000);
 
   it("reads time claims as dates and judges them", () => {
-    const claims = explainClaims({ iss: "auth.example", exp: seconds + 3600, nbf: seconds - 60, iat: seconds - 60, aud: ["a", "b"], custom: { a: 1 } }, now);
+    const claims = claimsOf({ iss: "auth.example", exp: seconds + 3600, nbf: seconds - 60, iat: seconds - 60, aud: ["a", "b"], custom: { a: 1 } }, now);
     const by = Object.fromEntries(claims.map((c) => [c.claim, c]));
     expect(by.exp.status).toBe("ok");
     expect(by.exp.detail).toBe("2025-01-01T13:00:00.000Z: valid for another 1 hour");
@@ -69,8 +88,8 @@ describe("JWT claims", () => {
   });
 
   it("flags expired and not-yet-valid tokens", () => {
-    expect(explainClaims({ exp: seconds - 7200 }, now)[0]).toMatchObject({ status: "bad", detail: "2025-01-01T10:00:00.000Z: expired 2 hours ago" });
-    expect(explainClaims({ nbf: seconds + 86400 * 3 }, now)[0].status).toBe("bad");
+    expect(claimsOf({ exp: seconds - 7200 }, now)[0]).toMatchObject({ status: "bad", detail: "2025-01-01T10:00:00.000Z: expired 2 hours ago" });
+    expect(claimsOf({ nbf: seconds + 86400 * 3 }, now)[0].status).toBe("bad");
     expect(tokenValidity({ exp: seconds - 1 }, now).state).toBe("expired");
     expect(tokenValidity({ exp: seconds + 90 }, now)).toEqual({ state: "valid", message: "Not expired: 1 minute left." });
     expect(tokenValidity({ nbf: seconds + 90, exp: seconds + 900 }, now).state).toBe("not-yet-valid");
@@ -78,9 +97,9 @@ describe("JWT claims", () => {
   });
 
   it("warns about milliseconds and non-numeric dates", () => {
-    expect(explainClaims({ exp: now + 60_000 }, now)[0].status).toBe("warn");
-    expect(explainClaims({ exp: now + 60_000 }, now)[0].detail).toMatch(/milliseconds/);
-    expect(explainClaims({ exp: "tomorrow" }, now)[0].status).toBe("warn");
+    expect(claimsOf({ exp: now + 60_000 }, now)[0].status).toBe("warn");
+    expect(claimsOf({ exp: now + 60_000 }, now)[0].detail).toMatch(/milliseconds/);
+    expect(claimsOf({ exp: "tomorrow" }, now)[0].status).toBe("warn");
   });
 });
 

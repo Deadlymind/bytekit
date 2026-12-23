@@ -108,28 +108,34 @@ export interface EntityDecodeResult {
   unknown: string[];
 }
 
+/** The oldest names are also read without a semicolon: every page of the nineties relied on it. */
+const WITHOUT_SEMICOLON = new Set([...LATIN1.split(" "), "amp", "lt", "gt", "quot", "AMP", "LT", "GT", "QUOT", "COPY", "REG"]);
+
 /**
- * Decodes named, decimal and hex references. `resolveNamed` is asked about names that are not in the
- * built-in table; in the browser it is backed by the HTML parser, which knows all 2,231 of them.
+ * Decodes named, decimal and hex references the way browsers read them in an attribute. There a name without a
+ * semicolon only counts when no letter, digit or = follows, so the address ?a=1&copy=2 stays what it is.
+ * `resolveNamed` is asked about names that are not in the built-in table; in the browser it is backed by the
+ * HTML parser, which knows all 2,231 of them.
  */
 export function decodeEntities(text: string, resolveNamed?: (name: string) => string | null): EntityDecodeResult {
   let decoded = 0;
   const unknown: string[] = [];
-  const out = text.replace(/&(#[xX][0-9a-fA-F]{1,8}|#[0-9]{1,10}|[A-Za-z][A-Za-z0-9]{1,31});/g, (match, body: string) => {
-    if (body[0] === "#") {
-      const isHex = body[1] === "x" || body[1] === "X";
-      let code = parseInt(body.slice(isHex ? 2 : 1), isHex ? 16 : 10);
+  const out = text.replace(/&(?:#([xX][0-9a-fA-F]+|[0-9]+);?|([A-Za-z][A-Za-z0-9]{1,31});|([A-Za-z]{2,6}[0-9]{0,2})(?![A-Za-z0-9=]))/g, (match, number?: string, name?: string, old?: string) => {
+    if (number) {
+      const isHex = /^x/i.test(number);
+      let code = parseInt(isHex ? number.slice(1) : number, isHex ? 16 : 10);
       if (Object.hasOwn(WINDOWS_1252, code)) code = WINDOWS_1252[code];
       if (code === 0 || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff)) code = 0xfffd;
       decoded++;
       return String.fromCodePoint(code);
     }
-    const code = NAME_TO_CODE.get(body);
+    if (old && !WITHOUT_SEMICOLON.has(old)) return match;
+    const code = NAME_TO_CODE.get(name ?? "") ?? NAME_TO_CODE.get(old ?? "") ?? NAME_TO_CODE.get((old ?? "").toLowerCase());
     if (code !== undefined) {
       decoded++;
       return String.fromCodePoint(code);
     }
-    const resolved = resolveNamed?.(body) ?? null;
+    const resolved = name ? (resolveNamed?.(name) ?? null) : null;
     if (resolved !== null) {
       decoded++;
       return resolved;

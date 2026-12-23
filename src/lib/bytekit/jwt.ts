@@ -4,6 +4,7 @@ import { type Say, say } from "./say";
 
 import { Base64Error, base64Decode, base64Encode, bytesEqual, utf8Decode, utf8Encode } from "./bytes";
 import { digest } from "./hash";
+import { type JsonDocument, type JsonNode, readJson, textOf, writeJson } from "./json";
 
 export class JwtError extends InputError {}
 
@@ -13,6 +14,10 @@ export interface DecodedJwt {
   header: Record<string, unknown>;
   /** Parsed payload, or null when the payload is not a JSON object (for example an encrypted or nested token). */
   payload: Record<string, unknown> | null;
+  /** The same as it was written. JSON.parse rounds long IDs, turns 1.10 into 1.1 and hides a name that is there twice. */
+  written: JsonNode | null;
+  /** Names that are there twice in the header or the payload. Programs only see the last one. */
+  repeated: string[];
   headerJson: string;
   payloadJson: string;
   /** Payload as text when it is not JSON. */
@@ -36,25 +41,20 @@ function decodeSegment(segment: string, name: string): Uint8Array {
   }
 }
 
-/** JSON.parse, but integers past 2^53 keep the digits written in the token where the browser exposes them (JSON.rawJSON). */
-function parseJsonExact(text: string): unknown {
-  const raw = (JSON as unknown as { rawJSON?: (source: string) => unknown }).rawJSON;
-  if (!raw) return JSON.parse(text);
-  const reviver = (_key: string, value: unknown, context?: { source?: string }) =>
-    typeof value === "number" && !Number.isSafeInteger(value) && context?.source && /^-?\d+$/.test(context.source) ? raw(context.source) : value;
-  return JSON.parse(text, reviver as (key: string, value: unknown) => unknown);
-}
+type Part = JsonDocument & { value: Record<string, unknown> };
 
-function parseObject(bytes: Uint8Array, name: string): Record<string, unknown> {
-  let value: unknown;
+function parseObject(bytes: Uint8Array, name: string): Part {
+  let read: JsonDocument;
   try {
-    value = parseJsonExact(utf8Decode(bytes, true));
+    read = readJson(utf8Decode(bytes, true));
   } catch {
     throw new JwtError("The {part} is not valid JSON.", { part: name });
   }
-  if (typeof value !== "object" || value === null || Array.isArray(value)) throw new JwtError("The {part} is not a JSON object.", { part: name });
-  return value as Record<string, unknown>;
+  if (read.root.type !== "object") throw new JwtError("The {part} is not a JSON object.", { part: name });
+  return { ...read, value: JSON.parse(writeJson(read.root, { indent: "none", sort: false })) as Record<string, unknown> };
 }
+
+const sheet = (root: JsonNode): string => writeJson(root, { indent: "2", sort: false, plain: true });
 
 /** Strips whitespace, quotes and a leading `Bearer ` so a token copied from a header or a log still decodes. */
 export function cleanToken(input: string): string {
@@ -79,7 +79,7 @@ export function decodeJwt(input: string): DecodedJwt {
   if (segments[0] === "" || segments[1] === "") throw new JwtError("The header or the payload is empty.");
   const header = parseObject(decodeSegment(segments[0], "header"), "header");
   const payloadBytes = decodeSegment(segments[1], "payload");
-  let payload: Record<string, unknown> | null = null;
+  let payload: Part | null = null;
   let payloadText: string | null = null;
   try {
     payload = parseObject(payloadBytes, "payload");
@@ -89,14 +89,16 @@ export function decodeJwt(input: string): DecodedJwt {
   const signature = decodeSegment(segments[2], "signature");
   return {
     segments,
-    header,
-    payload,
-    headerJson: JSON.stringify(header, null, 2),
-    payloadJson: payload ? JSON.stringify(payload, null, 2) : "",
+    header: header.value,
+    payload: payload?.value ?? null,
+    written: payload?.root ?? null,
+    repeated: [...new Set([...header.facts.repeated, ...(payload?.facts.repeated ?? [])])],
+    headerJson: sheet(header.root),
+    payloadJson: payload ? sheet(payload.root) : "",
     payloadText,
     signature,
     signatureB64: segments[2],
-    algorithm: typeof header.alg === "string" ? header.alg : null,
+    algorithm: typeof header.value.alg === "string" ? header.value.alg : null,
     signingInput: `${segments[0]}.${segments[1]}`,
   };
 }
@@ -108,6 +110,8 @@ export interface ClaimExplanation {
   name: string;
   /** The value as it should be shown. */
   value: string;
+  /** The value itself. */
+  raw: unknown;
   detail: string;
   status: ClaimStatus;
   /** Milliseconds since the epoch, for time claims. */
@@ -168,25 +172,25 @@ function relative(ms: number, now: number): string {
   return diff > 0 ? `in ${formatDuration(diff)}` : `${formatDuration(diff)} ago`;
 }
 
-function showValue(value: unknown): string {
-  if (typeof value === "string") return value;
-  return JSON.stringify(value);
-}
+const showValue = (node: JsonNode): string => (node.type === "text" ? textOf(node.raw) : writeJson(node, { indent: "none", sort: false, plain: true }));
 
 /** Explains each payload claim. Time claims are read as seconds since the Unix epoch (NumericDate). */
-export function explainClaims(payload: Record<string, unknown>, now: number = Date.now()): ClaimExplanation[] {
-  return Object.entries(payload).map(([claim, raw]) => {
+export function explainClaims(payload: JsonNode, now: number = Date.now()): ClaimExplanation[] {
+  if (payload.type !== "object") return [];
+  return payload.entries.map(({ key: claim, value: node }) => {
+    const raw: unknown = JSON.parse(writeJson(node, { indent: "none", sort: false }));
+    const value = showValue(node);
     const name = Object.hasOwn(REGISTERED, claim) ? REGISTERED[claim] : "Custom claim";
     if (TIME_CLAIMS.has(claim)) {
       if (typeof raw !== "number" || !Number.isFinite(raw)) {
-        return { claim, name, value: showValue(raw), detail: "Should be a number of seconds since 1970-01-01 UTC.", status: "warn" as const };
+        return { claim, name, value, raw, detail: "Should be a number of seconds since 1970-01-01 UTC.", status: "warn" as const };
       }
       // A value this large is almost certainly milliseconds, which the standard does not allow.
       const looksLikeMs = Math.abs(raw) > 1e11;
       const time = looksLikeMs ? raw : raw * 1000;
       const date = new Date(time);
       if (Number.isNaN(date.getTime())) {
-        return { claim, name, value: String(raw), detail: "Out of range for a date.", status: "warn" as const };
+        return { claim, name, value, raw, detail: "Out of range for a date.", status: "warn" as const };
       }
       const when = relative(time, now);
       let detail = `${date.toISOString()} (${when})`;
@@ -214,12 +218,12 @@ export function explainClaims(payload: Record<string, unknown>, now: number = Da
         detail += ". This looks like milliseconds; the standard uses seconds.";
         status = status === "bad" ? "bad" : "warn";
       }
-      return { claim, name, value: String(raw), detail, status, time };
+      return { claim, name, value, raw, detail, status, time };
     }
     let detail = "";
     if (claim === "aud" && Array.isArray(raw)) detail = `${raw.length} audiences`;
     if (claim === "scope" && typeof raw === "string") detail = `${raw.split(/\s+/).filter(Boolean).length} scopes`;
-    return { claim, name, value: showValue(raw), detail, status: "info" as const };
+    return { claim, name, value, raw, detail, status: "info" as const };
   });
 }
 

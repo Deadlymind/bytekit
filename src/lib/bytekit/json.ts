@@ -135,7 +135,7 @@ export function readJson(source: string): JsonDocument {
       if (source[at] === "'") return fail("Texts need double quotes in JSON, not single ones.");
       if (source[at] !== '"') return fail("A key in double quotes is expected here.");
       const raw = readText();
-      const key = JSON.parse(raw) as string;
+      const key = textOf(raw);
       if (seen.has(key)) repeated.add(key);
       seen.add(key);
       skip();
@@ -190,9 +190,18 @@ export function readJson(source: string): JsonDocument {
   return { root, facts: { kind: root.type, size, values, depth: deepest, repeated: [...repeated] } };
 }
 
-export type JsonStyle = { indent: "2" | "4" | "tab" | "none"; sort: boolean };
+export type JsonStyle = {
+  indent: "2" | "4" | "tab" | "none";
+  sort: boolean;
+  /** For reading: "Zo\u00eb" becomes "Zoë". Numbers stay as they were written in any case. */
+  plain?: boolean;
+};
 
-export function writeJson(root: JsonNode, { indent, sort }: JsonStyle): string {
+/** What a text in quotes says. */
+export const textOf = (raw: string): string => JSON.parse(raw) as string;
+
+export function writeJson(root: JsonNode, { indent, sort, plain }: JsonStyle): string {
+  const said = (raw: string) => (plain ? JSON.stringify(textOf(raw)) : raw);
   const step = indent === "tab" ? "\t" : indent === "none" ? "" : " ".repeat(Number(indent));
   const parts: string[] = [];
   const write = (node: JsonNode, level: number): void => {
@@ -210,14 +219,14 @@ export function writeJson(root: JsonNode, { indent, sort }: JsonStyle): string {
       list.forEach((one, index) => {
         parts.push(index ? "," : "", line);
         if ("value" in one) {
-          parts.push(one.raw, step ? ": " : ":");
+          parts.push(said(one.raw), step ? ": " : ":");
           write(one.value, level + 1);
         } else write(one, level + 1);
       });
       parts.push(step ? `\n${step.repeat(level)}` : "", close);
       return;
     }
-    parts.push(node.raw);
+    parts.push(node.type === "text" ? said(node.raw) : node.raw);
   };
   write(root, 0);
   return parts.join("");

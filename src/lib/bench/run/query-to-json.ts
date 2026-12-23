@@ -1,3 +1,4 @@
+import { readJson } from "../../bytekit/json";
 import { emptyParts, jsonToQuery, queryToJson } from "../../bytekit/query-json";
 import { say } from "../../bytekit/say";
 import type { States } from "../states";
@@ -11,5 +12,9 @@ export const run = ({ mode, nested, dots, coerce, style, encode, input }: States
   }
   const text = jsonToQuery(input, style, encode);
   const lost = emptyParts(JSON.parse(input));
-  return only(text, lost.length ? [warn(say("Empty lists and objects cannot be written in a query and are left out: {names}", { names: lost.slice(0, 6).join(", ") }))] : []);
+  const { repeated } = readJson(input).facts;
+  return only(text, [
+    ...(lost.length ? [warn(say("Empty lists and objects cannot be written in a query and are left out: {names}", { names: lost.slice(0, 6).join(", ") }))] : []),
+    ...(repeated.length ? [warn(say("These keys appear twice in the same object, and most programs only see the last one: {keys}", { keys: repeated.slice(0, 8).join(", ") }))] : []),
+  ]);
 };
