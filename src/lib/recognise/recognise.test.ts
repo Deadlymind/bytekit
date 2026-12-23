@@ -1,6 +1,6 @@
 import { gzipSync } from "node:zlib";
 import { describe, expect, it } from "vitest";
-import { inWords } from "@/components/say/said";
+import { errorText, inWords } from "@/components/say/said";
 import { sampleToken, settle, startOf } from "../bench/states";
 import { request, sshKeys } from "../bytekit/x509.fixtures";
 import { sampleCertificate } from "../samples/certificates";
@@ -12,6 +12,7 @@ const slugs = (text: string) => recognise(text, { now: NOW, most: 20 }).map(({ s
 const main = (guess: Guess | undefined) => {
   const shown = guess?.main;
   if (shown === undefined || typeof shown === "string") return shown;
+  if ("error" in shown) return errorText(shown.error);
   if ("time" in shown) return new Date(shown.time).toISOString();
   if ("cron" in shown) return `cron ${shown.cron}`;
   if ("seconds" in shown) return `${shown.seconds} s`;
@@ -98,6 +99,14 @@ describe("what a text is", () => {
     ["11/14/2023, 10:13:20 PM", "timestamp", "2023-11-14T22:13:20.000Z"],
     ["2023-W46", "timestamp", "2023-11-13T00:00:00.000Z"],
     ["18446744073709551615 bytes", "data-size", "18,446,744,073,709,551,615 bytes"],
+    ["512Mi", "data-size", "536,870,912 bytes"],
+    ["5,2 Mo", "data-size", "5,200,000 bytes"],
+    ["1,44 МБ", "data-size", "1,440,000 bytes"],
+    ["1 day, 2:30:00", "duration", "95400 s"],
+    ["2-03:04:05", "duration", "183845 s"],
+    ["1h30", "duration", "5400 s"],
+    ["3 mo", "duration", undefined],
+    ["10 sec.", "duration", "10 s"],
     ["9223372036854775807 ns", "duration", "9223372036.854775807 s"],
     ["2d 5h 30m", "duration", "192600 s"],
     ["PT1H30M", "duration", "5400 s"],
@@ -113,6 +122,9 @@ describe("what a text is", () => {
     ["0 9 * * mon", "cron", "cron 0 9 * * mon"],
     ["755", "chmod", "rwxr-xr-x"],
     ["0644", "chmod", "rw-r--r--"],
+    ["10.0.0.0/255.255.255.0", "subnet", "10.0.0.0 – 10.0.0.255"],
+    ["localhost:3000/tools", "url-parser", "localhost:3000"],
+    ["transparent", "color", "#00000000"],
     ["-rwxr-x---", "chmod", "750"],
     ["chmod -R 750 /srv/cards", "chmod", "rwxr-x---"],
     ["u+x", "chmod", "--x------"],
@@ -139,7 +151,9 @@ describe("what a text is", () => {
   });
 
   it("says when only half of a token was copied", () => {
-    expect(first(sampleToken.slice(0, 120))).toMatchObject({ slug: "jwt", main: { text: "A signed JWT has three parts separated by dots (header.payload.signature). This has {count}." } });
+    expect(first(sampleToken.slice(0, 120))).toMatchObject({ slug: "jwt" });
+    expect(main(first(sampleToken.slice(0, 120)))).toBe("A signed JWT has three parts separated by dots (header.payload.signature). This has 2.");
+    expect(main(first("eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXV.eyJhIjoxfQ.xx"))).toBe("The header is not valid Base64URL: The length is not valid for Base64 (one character is missing or extra).");
   });
 
   it("names the place where JSON is broken", () => {
@@ -150,12 +164,35 @@ describe("what a text is", () => {
   it("says when a date can be read in two ways, does not exist or lacks its year", () => {
     expect(first("12/11/2023")).toMatchObject({ slug: "timestamp", why: { values: { other: "2023-11-12" } } });
     expect(first("13/11/2023")).toMatchObject({ slug: "timestamp", why: { text: "A date in the order day, month, year." } });
-    expect(first("2024-02-30")).toMatchObject({ slug: "timestamp", main: { text: "{date} is not a day that exists.", values: { date: "2024-02-30" } } });
-    expect(first("Nov 14 22:13:20")).toMatchObject({ slug: "timestamp", main: { text: "There is no year in that date. Write it like 2023-11-14." } });
+    expect(first("2024-02-30")).toMatchObject({ slug: "timestamp" });
+    expect(main(first("2024-02-30"))).toBe("2024-02-30 is not a day that exists.");
+    expect(first("Nov 14 22:13:20")).toMatchObject({ slug: "timestamp" });
+    expect(main(first("Nov 14 22:13:20"))).toBe("There is no year in that date. Write it like 2023-11-14.");
+    expect(first("4.0K")).toMatchObject({ slug: "data-size", main: { values: { count: 4096 } }, why: { values: { unit: "K" } } });
     expect(first("1,500 MB")).toMatchObject({ slug: "data-size", why: { values: { read: { digits: "1500" } } } });
     expect(first("1,500 ms")).toMatchObject({ slug: "duration", why: { values: { read: { digits: "1500" } } } });
     // Numbers of versions and parts are no dates.
     for (const text of ["1.2.3", "2024-99-99", "3/4", "10.12.23.4", "march"]) expect(slugs(text)).not.toContain("timestamp");
+  });
+
+  it.each([
+    ["60 * * * *", "cron", "minute must be between 0 and 59, but got 60."],
+    ["0 0 32 * *", "cron", "day of month must be between 1 and 31, but got 32."],
+    ["0 9 * * mon-fre", "cron", "“fre” is not a valid day of week."],
+    ["0 0 L * *", "cron", "“L” uses Quartz syntax (L, W or #), which standard cron does not have."],
+    ["@reboot", "cron", "@reboot runs once when the cron daemon starts, so it has no schedule to show."],
+    ["256.1.1.1", "subnet", "“256” is too large. Each number of an IPv4 address goes up to 255."],
+    ["192.168.4.0/33", "subnet", "The number after the slash goes up to 32 here."],
+    ["2001:db8::1::2", "subnet", "“::” may only appear once in an IPv6 address."],
+  ])("says what is wrong in %s", (text, slug, answer) => {
+    expect(first(text).slug).toBe(slug);
+    expect(main(first(text))).toBe(answer);
+  });
+
+  it("does not take everything with stars and colons for a mistake", () => {
+    expect(slugs("60 * 60 * 24")).not.toContain("cron");
+    expect(slugs("a * b * c")).not.toContain("cron");
+    for (const text of ["00:1a:2b:3c:4d:5e", "12:34:56", "10:20"]) expect(slugs(text)).not.toContain("subnet");
   });
 
   it("offers several readings where there are several", () => {

@@ -218,6 +218,25 @@ test.describe("the slot on the front page", () => {
     await expect(page.getByRole("textbox", { name: "Paste a text here" })).toHaveValue("rwxr-x---");
   });
 
+  test("a line with a mistake in it gets the card of its tool, with the mistake on it", async ({ page }) => {
+    await open(page, "/");
+    const slot = page.getByRole("textbox", { name: "Paste a text here" });
+    for (const [text, card, mistake] of [
+      ["60 * * * *", "Cron explainer", "minute must be between 0 and 59, but got 60."],
+      ["192.168.4.0/33", "Subnet calculator", "The number after the slash goes up to 32 here."],
+      ["2024-02-30", "Timestamps", "2024-02-30 is not a day that exists."],
+      ['{"deck": 9,}', "JSON formatter", "There is a comma, but no value after it."],
+    ]) {
+      await slot.fill(text);
+      await expect(page.getByRole("article").first().getByRole("heading"), text).toHaveText(card);
+      await expect(page.getByRole("article").first(), text).toContainText(mistake);
+    }
+    await slot.fill("60 * * * *");
+    await page.getByRole("article").first().getByRole("button", { name: /^Open/ }).click();
+    await expect(page).toHaveURL(/\/tools\/cron\/$/);
+    await expect(page.getByText("minute must be between 0 and 59, but got 60.").first()).toBeVisible();
+  });
+
   test("a date that can be read in two ways says so on the card and in the tool", async ({ page }) => {
     await open(page, "/");
     await page.getByRole("textbox", { name: "Paste a text here" }).fill("12/11/2023");
@@ -380,11 +399,21 @@ test.describe("a bench", () => {
     await field(page, "Timestamp or date").fill("1793512800");
     await expect(page.getByText("01:00:00", { exact: false }).first()).toBeVisible();
     await expect(page.getByText("-05:00", { exact: false }).first()).toBeVisible();
+    // The hour that is left out in spring, and the one that comes twice in autumn.
+    await field(page, "Timestamp or date").fill("2026-03-08 02:30");
+    await expect(page.getByText("The clocks were put forward that day", { exact: false })).toBeVisible();
+    await field(page, "Timestamp or date").fill("Nov 1, 2026, 1:30 AM");
+    await expect(page.getByText("The clocks were put back that day", { exact: false })).toBeVisible();
+    await expect(page.getByText("2026-11-01T01:30:00.000-04:00").first()).toBeVisible();
     // A day without a time begins at midnight over there, however it is written.
     for (const day of ["2023-11-14", "11/14/2023", "14 Nov 2023"]) {
       await field(page, "Timestamp or date").fill(day);
       await expect(page.getByText("2023-11-14T00:00:00.000-05:00").first(), day).toBeVisible();
+      await expect(page.getByText("read as the time of this device, America/New York", { exact: false }), day).toBeVisible();
     }
+    await tick(page, "Read dates without a zone as UTC");
+    await expect(page.getByText("2023-11-14T00:00:00.000Z").first()).toBeVisible();
+    await expect(page.getByText("read as UTC, as the switch above says", { exact: false })).toBeVisible();
     await context.close();
   });
 

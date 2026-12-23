@@ -34,7 +34,7 @@ export const token: Detector = ({ text, now }) => {
     jwt = decodeJwt(clean);
   } catch (error) {
     if (!/^eyJ[\w-]{8,}\./.test(clean) || !(error instanceof InputError)) return null;
-    return { slug: "jwt", sure: 76, why: say("It starts like a token, but it is not complete."), main: { text: error.key, values: error.values }, state: { token: clean, secret: "" } };
+    return { slug: "jwt", sure: 76, why: say("It starts like a token, but it is not complete."), main: { error }, state: { token: clean, secret: "" } };
   }
   if (!jwt.header.alg && !jwt.header.typ) return null;
   const claims = jwt.written ? explainClaims(jwt.written, now ?? 0) : [];
@@ -85,7 +85,7 @@ export const keys: Detector = ({ text }) => {
     case "ssh-key":
       return { ...base, why: say("One line as SSH writes its public keys."), main: size(first.key), rows: [{ label: "Fingerprint", value: first.sha256 }, ...(first.comment ? [{ label: "Comment", value: first.comment }] : []), ...more] };
     case "unreadable":
-      return { ...base, sure: 85, why: say("It has the lines of a PEM block."), main: { text: first.error.key, values: first.error.values } };
+      return { ...base, sure: 85, why: say("It has the lines of a PEM block."), main: { error: first.error } };
   }
 };
 

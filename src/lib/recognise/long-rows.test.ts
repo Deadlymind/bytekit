@@ -4,7 +4,7 @@ import { cleanToken } from "../bytekit/jwt";
 import { queryToJson } from "../bytekit/query-json";
 import { readBlock } from "../bytekit/subnet";
 import { parseTime } from "../bytekit/time";
-import { durationDoubt, parseDuration, parseSize } from "../bytekit/units";
+import { parseDuration, parseSize } from "../bytekit/units";
 import { looksSecret, recognise } from ".";
 
 // A search that starts again at every letter of a long row takes four times as
@@ -34,7 +34,6 @@ const reads: [name: string, read: (text: string) => unknown][] = [
   ["trimming", trimTrailingWhitespace],
   ["tokens", cleanToken],
   ["durations", parseDuration],
-  ["doubts", durationDoubt],
   ["sizes", parseSize],
   ["dates", parseTime],
   ["subnets", readBlock],

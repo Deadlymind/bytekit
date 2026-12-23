@@ -191,8 +191,27 @@ describe("data sizes", () => {
     expect(resolveSizeUnit("B")?.id).toBe("B");
     expect(resolveSizeUnit("b")?.id).toBe("bit");
     expect(resolveSizeUnit("bytes")?.id).toBe("B");
-    expect(resolveSizeUnit("K")?.id).toBe("kB");
+    expect(resolveSizeUnit("K")?.id).toBe("KiB");
     expect(resolveSizeUnit("megabytes")).toBeNull();
+    // Octets in French, bytes in Russian and Ukrainian
+    for (const [text, id] of [["Mo", "MB"], ["Kio", "KiB"], ["octets", "B"], ["o", "B"], ["МБ", "MB"], ["Мб", "MB"], ["КиБ", "KiB"], ["ГБ", "GB"], ["байт", "B"], ["Мбит/с", "Mbit"], ["кбіт", "kbit"], ["Б", "B"]]) expect(resolveSizeUnit(text)?.id, text).toBe(id);
+  });
+
+  it("reads a letter alone as the programs do that write it", () => {
+    expect(parseSize("4.0K")).toMatchObject({ bits: 8 * 4096, doubts: [{ values: { unit: "K" } }] });
+    expect(parseSize("1.5G").bits).toBe(12 * 2 ** 30);
+    expect(parseSize("512m").bits).toBe(8 * 512 * 2 ** 20);
+    expect(parseSize("512Mi")).toMatchObject({ bits: 8 * 512 * 2 ** 20, doubts: [] });
+    expect(parseSize("512MB")).toMatchObject({ bits: 512 * 8e6, doubts: [] });
+    expect(parseSize("1,024K").doubts).toHaveLength(2);
+    expect(parseSize("5 Mb")).toMatchObject({ bits: 5e6, doubts: [{ values: { unit: "Mb", other: "5 MB" } }] });
+    for (const text of ["5 Mbit", "5 mb", "5 Mbps", "5 b"]) expect(parseSize(text).doubts, text).toEqual([]);
+  });
+
+  it.skipIf(!existsSync("/usr/bin/head"))("counts like head", () => {
+    for (const size of ["3K", "3k", "3kB", "3KB", "3KiB", "2M", "2MB", "2MiB", "1000"]) {
+      expect(execFileSync("/usr/bin/head", ["-c", size, "/dev/zero"], { maxBuffer: 1e7 }).length, size).toBe(parseSize(size).bits / 8);
+    }
   });
 
   it("converts between SI and binary units", () => {
@@ -235,17 +254,19 @@ describe("data sizes", () => {
   });
 });
 
+const lengthOf = (text: string, unit?: string) => parseDuration(text, unit).length;
+
 describe("durations", () => {
   const H = 3600e9;
-  const ns = (text: string, unit?: string) => toNumber(parseDuration(text, unit));
-  const said = (text: string) => durationWords(parseDuration(text), "en");
+  const ns = (text: string, unit?: string) => toNumber(lengthOf(text, unit));
+  const said = (text: string) => durationWords(lengthOf(text), "en");
   const forms = (text: string, unit?: string) => {
-    const length = parseDuration(text, unit);
+    const length = lengthOf(text, unit);
     return [compactDuration(length), goDuration(length), clockDuration(length), isoDuration(length)];
   };
 
   it("says that systemd and nginx read the compact form only where they do", () => {
-    const readers = (text: string) => [compactDuration(parseDuration(text)), compactReaders(parseDuration(text))];
+    const readers = (text: string) => [compactDuration(lengthOf(text)), compactReaders(lengthOf(text))];
     expect(readers("1d 2h 30m")).toEqual(["1d 2h 30m", "both"]);
     expect(readers("250 ms")).toEqual(["250ms", "both"]);
     expect(readers("0")).toEqual(["0s", "both"]);
@@ -266,7 +287,7 @@ describe("durations", () => {
     const texts = ["0", "1ms", "250 ms", "40 µs", "1.5 ms", "3.5s", "1m 3.000001s", "1d 2h 30m", "365d 0.123456s", "1234567890123", "500000 years"];
     // Some numbers that nobody picked: 0.000007 s, 0.00049 s and so on up to 9 years.
     for (let n = 7n; n < 3n * 10n ** 14n; n = n * 7n + 3n) texts.push(`${n} µs`);
-    const lengths = texts.map((text) => parseDuration(text));
+    const lengths = texts.map((text) => lengthOf(text));
     expect(lengths.map(compactReaders)).not.toContain(null);
     const printed = execFileSync(analyze, ["timespan", ...lengths.map(compactDuration)], { encoding: "utf8" });
     const read = [...printed.matchAll(/(?:[μµu]s): (\d+)/g)].map(([, microseconds]) => microseconds);
@@ -297,6 +318,50 @@ describe("durations", () => {
     expect(() => parseDuration("")).toThrow();
   });
 
+  it("reads what programs write", () => {
+    // Python, PostgreSQL, uptime, ps, .NET, the time of a shell, and how it is written by hand
+    expect(ns("1 day, 2:30:00")).toBe(26.5 * H);
+    expect(ns("-1 day, 23:59:59")).toBe(-1e9);
+    expect(ns("1 mon 3 days 04:05:06.789")).toBe(2_629_746e9 + 76 * H + 306.789e9);
+    expect(ns("-3 days -04:05:06")).toBe(-(76 * H + 306e9));
+    expect(ns("3 days, 4:05")).toBe(76 * H + 300e9);
+    expect(ns("2-03:04:05")).toBe(51 * H + 245e9);
+    expect(ns("2.03:04:05.5")).toBe(51 * H + 245.5e9);
+    expect(ns("0m1.234s")).toBe(1.234e9);
+    expect(ns("1h30")).toBe(1.5 * H);
+    expect(ns("5 min 30")).toBe(330e9);
+    expect(ns("10 sec.")).toBe(10e9);
+    expect(ns("2 hrs., 5 min.")).toBe(2 * H + 300e9);
+    for (const text of ["1h 2:30", "30 1h", "1h 300", "1d 12", "1 2 h", "2024-01-05 10:20", "1:2:3:4"]) expect(() => parseDuration(text), text).toThrow();
+  });
+
+  it("tells a month from a minute, and says so", () => {
+    const month = 2_629_746e9;
+    for (const [text, length] of [["1M", month], ["1Y 2M", 14 * month], ["2M 3d", 2 * month + 72 * H], ["1m", 60e9], ["1H 30M", 1.5 * H], ["5M 30S", 330e9], ["2D 5M", 48 * H + 300e9]] as const) expect(ns(text), text).toBe(length);
+    const doubts = (text: string) => parseDuration(text).doubts.map(({ text }) => text.slice(0, 9));
+    expect(doubts("5M")).toEqual(["M is read"]);
+    expect(doubts("5m")).toEqual([]);
+    expect(doubts("1H 30M")).toEqual([]);
+    expect(doubts("1:30")).toEqual(["Read as m"]);
+    expect(doubts("1:30:00")).toEqual([]);
+    expect(doubts("1:30.5")).toEqual([]);
+    expect(doubts("1,500M")).toEqual(["The numbe", "M is read"]);
+  });
+
+  it.skipIf(!existsSync(analyze))("systemd takes M for a month and m for a minute as well", () => {
+    const read = (text: string) => Number(/(?:[μµu]s): (\d+)/.exec(execFileSync(analyze, ["timespan", text], { encoding: "utf8" }))?.[1]) * 1000;
+    // It counts 30.44 days for a month, this tool a twelfth of 365.2425.
+    for (const text of ["1M", "1y 2M", "5m", "2h 5m"]) expect(Math.abs(read(text) / ns(text) - 1), text).toBeLessThan(0.001);
+  });
+
+  const python = "/usr/bin/python3";
+  it.skipIf(!existsSync(python))("reads the durations of Python", () => {
+    const script = "import random, datetime\nrandom.seed(29)\nfor n in range(600):\n  us = random.randint(-10 ** (n % 17), 10 ** (n % 17))\n  print(us, datetime.timedelta(microseconds=us), sep='|')";
+    const lines = execFileSync(python, ["-c", script], { encoding: "utf8" }).trim().split("\n");
+    expect(lines).toHaveLength(600);
+    expect(lines.map((line) => plain(moved(lengthOf(line.split("|")[1]), -3)))).toEqual(lines.map((line) => line.split("|")[0]));
+  });
+
   it("formats in each style", () => {
     expect(said("1d 2h 30m")).toBe("1 day, 2 hours, 30 minutes");
     expect(forms("1d 2h 30m")).toEqual(["1d 2h 30m", "26h30m0s", "26:30:00", "P1DT2H30M"]);
@@ -308,7 +373,7 @@ describe("durations", () => {
     expect(said("0")).toBe("0 seconds");
     expect(said("1")).toBe("1 second");
     expect(said("-1h")).toBe("minus 1 hour");
-    const table = Object.fromEntries(convertDuration(parseDuration("1d 2h 30m")).map((r) => [r.unit.id, r.text]));
+    const table = Object.fromEntries(convertDuration(lengthOf("1d 2h 30m")).map((r) => [r.unit.id, r.text]));
     expect(table.s).toBe("95,400");
     expect(table.h).toBe("26.5");
     expect(table.ms).toBe("95,400,000");
@@ -334,19 +399,19 @@ describe("durations", () => {
     expect(said("1y 1ns")).toBe("365 days, 5 hours, 49 minutes, 12.000000001 seconds");
     // The longest time.Duration of Go, and one nanosecond more.
     expect(forms("9223372036854775807", "ns")).toEqual(["106751d 23h 47m 16.854775807s", "2562047h47m16.854775807s", "2562047:47:16.854775807", "P106751DT23H47M16.854775807S"]);
-    expect(goDuration(parseDuration("9223372036854775808", "ns"))).toBeNull();
-    expect(goDuration(parseDuration("-9223372036854775808", "ns"))).toBe("-2562047h47m16.854775808s");
-    expect(convertDuration(parseDuration("9223372036854775807", "ns"))[0].text).toBe("9,223,372,036,854,775,807");
-    expect(isoDuration(parseDuration("1e30"))).toBe("P11574074074074074074074074DT1H46M40S");
-    const table = (text: string) => Object.fromEntries(convertDuration(parseDuration(text)).map((r) => [r.unit.id, r.text]));
+    expect(goDuration(lengthOf("9223372036854775808", "ns"))).toBeNull();
+    expect(goDuration(lengthOf("-9223372036854775808", "ns"))).toBe("-2562047h47m16.854775808s");
+    expect(convertDuration(lengthOf("9223372036854775807", "ns"))[0].text).toBe("9,223,372,036,854,775,807");
+    expect(isoDuration(lengthOf("1e30"))).toBe("P11574074074074074074074074DT1H46M40S");
+    const table = (text: string) => Object.fromEntries(convertDuration(lengthOf(text)).map((r) => [r.unit.id, r.text]));
     expect(table("1234567890123").ns).toBe("1,234,567,890,123,000,000,000");
     expect(table("1e30")).toMatchObject({ ns: "1e+39", d: "11,574,074,074,074,074,074,074,074" });
   });
 
   it("round-trips its own output", () => {
     for (const text of ["1s", "61s", "1h", "3d 5s", "1.5s", "1234567890123.000000001s", "0.3ns"]) {
-      const length = parseDuration(text);
-      for (const form of [compactDuration, isoDuration, clockDuration]) expect(plain(parseDuration(form(length)))).toBe(plain(length));
+      const length = lengthOf(text);
+      for (const form of [compactDuration, isoDuration, clockDuration]) expect(plain(lengthOf(form(length)))).toBe(plain(length));
     }
   });
 });

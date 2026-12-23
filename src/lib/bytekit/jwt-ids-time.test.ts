@@ -4,7 +4,7 @@ import { createUlidGenerator, createUuidV7Generator, inspectId, nanoid, nanoidEn
 import { isValidTimeZone, NANOID_ALPHABET } from "./lists";
 import { readJson } from "./json";
 import { JwtError, cleanToken, decodeJwt, describeAlgorithm, explainClaims, signHmacJwt, tokenValidity, verifyHmacSignature } from "./jwt";
-import { calendarFacts, detectUnit, exactOffset, formatOffset, humanInZone, isoInZone, isoOf, offsetMinutes, parseTime, parseWallTime, relativeTime, toUnit, wallTime, wallTimeToInput, zonedTimeToUtc } from "./time";
+import { calendarFacts, clockChange, detectUnit, exactOffset, formatOffset, humanInZone, isoInZone, isoOf, offsetMinutes, parseTime, parseWallTime, relativeTime, toUnit, wallTime, wallTimeToInput, zonedTimeToUtc } from "./time";
 
 const JWT_IO = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
 // RFC 7515, appendix A.1.
@@ -276,7 +276,7 @@ describe("timestamps", () => {
   });
 
   it("parses Unix timestamps", () => {
-    expect(parseTime("1700000000")).toEqual({ ms: 1_700_000_000_000, finer: "", kind: "unix", unit: "s", guessed: true });
+    expect(parseTime("1700000000")).toEqual({ ms: 1_700_000_000_000, finer: "", kind: "unix", unit: "s", guessed: true, notes: [] });
     expect(parseTime("1700000000123").ms).toBe(1_700_000_000_123);
     expect(parseTime("1700000000123456")).toMatchObject({ ms: 1_700_000_000_123, finer: "456", unit: "us" });
     expect(parseTime("1700000000123456789")).toMatchObject({ ms: 1_700_000_000_123, finer: "456789", unit: "ns" });
@@ -377,7 +377,7 @@ describe("timestamps", () => {
 
   it("says when a date can be read in two ways", () => {
     const note = (text: string) => {
-      const found = parseTime(text, "auto", true).note;
+      const [found] = parseTime(text, "auto", true).notes;
       return found && [found.level, found.says.values?.other ?? found.says.text];
     };
     expect(new Date(parseTime("12/11/2023", "auto", true).ms).toISOString()).toBe("2023-12-11T00:00:00.000Z");
@@ -391,6 +391,16 @@ describe("timestamps", () => {
     expect(note("20231114")?.[0]).toBe("info");
     expect(parseTime("20231114", "s")).toMatchObject({ ms: 20_231_114_000, kind: "unix" });
     expect(parseTime("20231399")).toMatchObject({ kind: "unix", unit: "s" });
+  });
+
+  it("notices times that the clocks leave out or show twice", () => {
+    const change = (text: string, zone: string) => {
+      const wall = parseWallTime(text)!;
+      return clockChange(wallTimeToInput(wall), zonedTimeToUtc(wall, zone), (at) => wallTimeToInput(wallTime(at, zone)))?.text;
+    };
+    for (const [text, zone] of [["2026-03-29T02:30", "Europe/Berlin"], ["2026-03-08T02:00", "America/New_York"], ["2026-10-04T02:15", "Australia/Lord_Howe"]]) expect(change(text, zone), text).toContain("never came");
+    for (const [text, zone] of [["2026-10-25T02:30", "Europe/Berlin"], ["2026-11-01T01:00", "America/New_York"], ["2026-04-05T01:45", "Australia/Lord_Howe"]]) expect(change(text, zone), text).toContain("came twice");
+    for (const [text, zone] of [["2026-03-29T01:59", "Europe/Berlin"], ["2026-03-29T03:00", "Europe/Berlin"], ["2026-10-25T03:00", "Europe/Berlin"], ["2026-10-25T02:30", "UTC"], ["2026-10-25T02:30", "Asia/Tokyo"]]) expect(change(text, zone), text).toBeUndefined();
   });
 
   it("converts to each unit", () => {

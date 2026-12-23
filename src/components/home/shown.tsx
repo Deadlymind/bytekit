@@ -1,6 +1,6 @@
 "use client";
 
-import { dateInWords, inWords } from "@/components/say/said";
+import { dateInWords, errorText, inWords } from "@/components/say/said";
 import { parseCron } from "@/lib/bytekit/cron";
 import { durationWords } from "@/lib/bytekit/display";
 import { describeSchedule } from "@/lib/bytekit/schedule-display";
@@ -11,6 +11,7 @@ import { useLocale } from "@/use-locale";
 /** What a card answers, as one text. */
 export function shownText(shown: Shown, lang: string): string {
   if (typeof shown === "string") return shown;
+  if ("error" in shown) return errorText(shown.error);
   if ("time" in shown) return dateInWords(shown.time, lang);
   if ("seconds" in shown) return durationWords(ofSeconds(shown.seconds), lang);
   if ("number" in shown) return numberText(shown.number, lang);

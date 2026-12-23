@@ -11,21 +11,12 @@ import { useNow, useZone } from "@/components/say/use-now";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/fields";
 import { t } from "@/i18n";
-import { calendarFacts, exactOffset, httpDate, humanInZone, isoInZone, offsetSeconds, parseTime, parseWallTime, relativeTime, TIME_UNIT_LABELS, type TimeUnit, toUnit, wallTime, wallTimeToInput, zonedTimeToUtc } from "@/lib/bytekit/time";
+import type { Say } from "@/lib/bytekit/say";
+import { calendarFacts, clockChange, exactOffset, httpDate, humanInZone, isoInZone, offsetSeconds, parseTime, parseWallTime, relativeTime, TIME_UNIT_LABELS, type TimeUnit, toUnit, wallTime, wallTimeToInput, zonedTimeToUtc } from "@/lib/bytekit/time";
 import { isValidTimeZone } from "@/lib/bytekit/lists";
 import { datesIn } from "@/lib/dates";
 import { useLocale } from "@/use-locale";
 import own from "./tools.module.css";
-
-const HOUR = 3_600_000;
-
-/** A clock reading that does not exist or comes twice, because the clocks are changed that night. */
-function clockChange(picked: string, time: number, zone: string): "skipped" | "twice" | null {
-  const shows = (at: number) => wallTimeToInput(wallTime(at, zone));
-  const wanted = picked.length === 16 ? `${picked}:00` : picked;
-  if (shows(time) !== wanted) return "skipped";
-  return [time + HOUR, time + HOUR / 2, time - HOUR, time - HOUR / 2].some((at) => shows(at) === wanted) ? "twice" : null;
-}
 
 export default function Timestamp() {
   const lang = useLocale();
@@ -35,7 +26,7 @@ export default function Timestamp() {
   const here = useZone();
   const zone = state.zone === "local" || !isValidTimeZone(state.zone) ? here : state.zone;
   const { result: time, error } = useMemo(() => attempt(() => (input.trim() ? parseTime(input, unit, assumeUtc) : null)), [input, unit, assumeUtc]);
-  const [picked, setPicked] = useState<{ text: string; change: "skipped" | "twice" } | null>(null);
+  const [picked, setPicked] = useState<{ text: string; change: Say } | null>(null);
   const ms = time?.ms ?? null;
   const names = datesIn(lang);
   const written: TimeUnit = unit === "auto" ? (time?.unit ?? "s") : unit;
@@ -61,7 +52,8 @@ export default function Timestamp() {
         onChange={(next) => set({ input: next })}
       >
         {time?.kind === "unix" && time.guessed && time.unit ? <Remark>{t("Read as {unit}, judging by the number of digits. Pick a unit above if that is wrong.", { unit: t(TIME_UNIT_LABELS[time.unit]) })}</Remark> : null}
-        {time?.note ? <Remarks notes={[time.note]} /> : null}
+        {time ? <Remarks notes={time.notes} /> : null}
+        {time?.date && !time.date.zoned ? <Remark>{assumeUtc ? t("No zone is given, so it is read as UTC, as the switch above says.") : t("No zone is given, so it is read as the time of this device, {zone}. The switch above reads it as UTC.", { zone: here.replaceAll("_", " ") })}</Remark> : null}
       </Line>
       <Pane wide low label={t("In {zone}", { zone: spelled })} actions={<ResultActions text={ms === null ? "" : isoInZone(ms, zone, true, finer)} />}>
         <div className={s.answer}>
@@ -103,15 +95,13 @@ export default function Timestamp() {
               const wall = parseWallTime(event.target.value);
               if (!wall) return;
               const at = zonedTimeToUtc(wall, zone);
-              const change = clockChange(event.target.value, at, zone);
+              const change = clockChange(wallTimeToInput(wall), at, (time) => wallTimeToInput(wallTime(time, zone)));
               setPicked(change ? { text: toUnit(at, written), change } : null);
               set({ input: toUnit(at, written) }, "picked");
             }}
           />
         </div>
-        {picked?.text === input ? (
-          <Remark level="warn">{picked.change === "skipped" ? t("The clocks were put forward that day, so this time never came. You see the one that took its place.") : t("The clocks were put back that day, so this time came twice. You see the first one.")}</Remark>
-        ) : null}
+        {picked?.text === input ? <Remarks notes={[{ level: "warn", says: picked.change }]} /> : null}
         <Facts
           long
           facts={[

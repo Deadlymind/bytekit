@@ -41,14 +41,14 @@ describe("sizes and durations with commas", () => {
   it("does not lose a thousand", () => {
     expect(parseSize("1.024,5 GB").value).toBe(1024.5);
     expect(parseSize("1.234.567 B").value).toBe(1234567);
-    expect(parseSize("1,024 MB")).toMatchObject({ value: 1024, doubt: { values: { other: { digits: "1.024" } } } });
-    expect(parseSize("1.024 MB")).toMatchObject({ value: 1.024, doubt: { values: { other: { digits: "1024" } } } });
+    expect(parseSize("1,024 MB")).toMatchObject({ value: 1024, doubts: [{ values: { other: { digits: "1.024" } } }] });
+    expect(parseSize("1.024 MB")).toMatchObject({ value: 1.024, doubts: [{ values: { other: { digits: "1024" } } }] });
     expect(parseSize("1 024 MB").value).toBe(1024);
     expect(() => parseSize("1,2,3 MB")).toThrow();
   });
 
   it("reads a comma in a duration", () => {
-    const ns = (text: string) => toNumber(parseDuration(text));
+    const ns = (text: string) => toNumber(parseDuration(text).length);
     expect(ns("1,5 h")).toBe(5400e9);
     expect(ns("1 day, 2,5 hours")).toBe((24 + 2.5) * 3600e9);
     expect(ns("1.024,5 ms")).toBe(1024.5e6);

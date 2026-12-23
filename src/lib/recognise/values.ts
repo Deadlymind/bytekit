@@ -11,10 +11,10 @@ import { mimeForExtension, mimeForType } from "../bytekit/mime";
 import { type Say, say, sayMany } from "../bytekit/say";
 import { describeBlock, readBlock } from "../bytekit/subnet";
 import { type DateOrder, isoOf, parseTime } from "../bytekit/time";
-import { compactDuration, durationDoubt, inBytes, isoDuration, parseDuration, parseSize } from "../bytekit/units";
+import { compactDuration, inBytes, isoDuration, parseDuration, parseSize } from "../bytekit/units";
 import { parseUrl } from "../bytekit/url";
 import { splitPairs } from "../bytekit/query-json";
-import { attempt, cut, type Detector, type Row } from "./guess";
+import { attempt, cut, type Detector, type Row, tried } from "./guess";
 // Short things: one value that is written in a way of its own.
 
 const word = (text: string): boolean => !/\s/.test(text);
@@ -50,34 +50,32 @@ const inOrder: Record<DateOrder, Say> = {
 };
 
 export const time: Detector = ({ text }) => {
-  if (text.length > 120) return null;
-  try {
-    const found = parseTime(text, "auto", true);
-    if (!found.date) {
-      const digits = /^(\d{9,19})(?:\.\d{1,9})?$/.exec(text)?.[1].length;
-      if (!digits || ![9, 10, 13, 16, 19].includes(digits) || found.ms < Date.UTC(1990, 0)) return null;
-      const near = found.ms > Date.UTC(2001, 0) && found.ms < Date.UTC(2040, 0);
-      const unit = { s: say("{digits} digits: seconds since 1970.", { digits }), ms: say("{digits} digits: milliseconds since 1970.", { digits }), us: say("{digits} digits: microseconds since 1970.", { digits }), ns: say("{digits} digits: nanoseconds since 1970.", { digits }) };
-      return { slug: "timestamp", sure: digits === 9 ? 45 : near ? 90 : 52, why: unit[found.unit ?? "s"], main: { time: found.ms }, rows: [{ label: "ISO 8601", value: isoOf(found) }], state: { input: text, unit: "auto" } };
-    }
-    const { order, timed, zoned } = found.date;
-    // 10.12.23 may be a version, 2023-318 the number of a part, and eight digits are a number first.
-    const vague = /^(?:\d{4}-\d{2,3}|\d{1,2}[./]\d{1,2}[./]\d{2})$/.test(text) || (order === "bare" && !timed);
-    return {
-      slug: "timestamp",
-      sure: vague ? 56 : order === "year" ? 95 : 90,
-      why: found.note?.level === "warn" ? found.note.says : inOrder[order],
-      main: { time: found.ms },
-      rows: [{ label: "Unix seconds", value: String(Math.floor(found.ms / 1000)) }, ...(zoned || !timed ? [] : [{ label: "Time zone", value: say("None given, so read as UTC") }])],
-      state: { input: text, unit: "auto", assumeUtc: !zoned },
-    };
-  } catch (error) {
-    if (!(error instanceof InputError)) throw error;
+  const found = text.length > 120 ? null : tried(() => parseTime(text, "auto", true));
+  if (!found) return null;
+  if (found instanceof InputError) {
     // 30 February is worth a word, 2024-99-99 is no date at all. And “Dec 24 18:30” only lacks its year.
-    const [, month, day] = /^[^-]+-(\d\d)-(\d\d)$/.exec(String(error.values.date ?? "")) ?? [];
-    if (!(Number(month) <= 12 && Number(day) <= 31) && !error.key.startsWith("There is no year")) return null;
-    return { slug: "timestamp", sure: 64, why: month ? say("It is written like a date, but the calendar does not have that day.") : inOrder.name, main: { text: error.key, values: error.values }, state: { input: text, unit: "auto" } };
+    const [, month, day] = /^[^-]+-(\d\d)-(\d\d)$/.exec(String(found.values.date ?? "")) ?? [];
+    if (!(Number(month) <= 12 && Number(day) <= 31) && !found.key.startsWith("There is no year")) return null;
+    return { slug: "timestamp", sure: 64, why: month ? say("It is written like a date, but the calendar does not have that day.") : inOrder.name, main: { error: found }, state: { input: text, unit: "auto" } };
   }
+  if (!found.date) {
+    const digits = /^(\d{9,19})(?:\.\d{1,9})?$/.exec(text)?.[1].length;
+    if (!digits || ![9, 10, 13, 16, 19].includes(digits) || found.ms < Date.UTC(1990, 0)) return null;
+    const near = found.ms > Date.UTC(2001, 0) && found.ms < Date.UTC(2040, 0);
+    const unit = { s: say("{digits} digits: seconds since 1970.", { digits }), ms: say("{digits} digits: milliseconds since 1970.", { digits }), us: say("{digits} digits: microseconds since 1970.", { digits }), ns: say("{digits} digits: nanoseconds since 1970.", { digits }) };
+    return { slug: "timestamp", sure: digits === 9 ? 45 : near ? 90 : 52, why: unit[found.unit ?? "s"], main: { time: found.ms }, rows: [{ label: "ISO 8601", value: isoOf(found) }], state: { input: text, unit: "auto" } };
+  }
+  const { order, timed, zoned } = found.date;
+  // 10.12.23 may be a version, 2023-318 the number of a part, and eight digits are a number first.
+  const vague = /^(?:\d{4}-\d{2,3}|\d{1,2}[./]\d{1,2}[./]\d{2})$/.test(text) || (order === "bare" && !timed);
+  return {
+    slug: "timestamp",
+    sure: vague ? 56 : order === "year" ? 95 : 90,
+    why: found.notes.find(({ level }) => level === "warn")?.says ?? inOrder[order],
+    main: { time: found.ms },
+    rows: [{ label: "Unix seconds", value: String(Math.floor(found.ms / 1000)) }, ...(zoned || !timed ? [] : [{ label: "Time zone", value: say("None given, so read as UTC") }])],
+    state: { input: text, unit: "auto", assumeUtc: !zoned },
+  };
 };
 
 export const hash: Detector = ({ text }) => {
@@ -105,7 +103,8 @@ export const color: Detector = ({ text }) => {
   const lower = text.toLowerCase().replace(/;$/, "");
   const marked = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/.test(lower);
   const written = /^(?:rgba?|hsla?|oklch)\(.+\)$/.test(lower);
-  const named = colorNames().includes(lower);
+  const clear = lower === "transparent";
+  const named = clear || colorNames().includes(lower);
   const bare = /^[0-9a-f]{6}$|^([0-9a-f])\1\1$/.test(lower) && !/^\d+$/.test(lower) && !usualWords.has(lower);
   if (!marked && !written && !named && !bare) return null;
   const found = attempt(() => parseColor(lower));
@@ -115,7 +114,7 @@ export const color: Detector = ({ text }) => {
   return {
     slug: "color",
     sure: marked ? 97 : written ? 98 : named ? 80 : 60,
-    why: marked ? say("A # and {count} hexadecimal digits.", { count: lower.length - 1 }) : written ? say("A colour as CSS writes it.") : named ? say("One of the 148 colour names of CSS.") : say("{count} hexadecimal digits, as colours have.", { count: lower.length }),
+    why: marked ? say("A # and {count} hexadecimal digits.", { count: lower.length - 1 }) : written ? say("A colour as CSS writes it.") : clear ? say("The name CSS gives to a colour that covers nothing.") : named ? say("One of the 148 colour names of CSS.") : say("{count} hexadecimal digits, as colours have.", { count: lower.length }),
     main: marked && name ? name : written || named ? facts.hex : facts.rgbText,
     rows: [{ label: "HSL", value: facts.hslText }, { label: "OKLCH", value: facts.oklchText }],
     swatch: facts.hex,
@@ -124,12 +123,17 @@ export const color: Detector = ({ text }) => {
 };
 
 export const network: Detector = ({ text }) => {
-  const shape = /^\[?((?:\d{1,3}\.){3}\d{1,3}|[0-9a-f]*:[0-9a-f:.]*(?:%\w+)?)\]?((?::\d{1,5})?)(\/\d{1,3}|\s+(?:\d{1,3}\.){3}\d{1,3})?$/i.exec(text);
+  const shape = /^\[?((?:\d{1,3}\.){3}\d{1,3}|[0-9a-f]*:[0-9a-f:.]*(?:%\w+)?)\]?((?::\d{1,5})?)(\/\d{1,3}|[\s/]\s*(?:\d{1,3}\.){3}\d{1,3})?$/i.exec(text);
   if (!shape || (shape[1].includes(":") && (shape[1].match(/:/g)?.length ?? 0) < 2)) return null;
   if (shape[2] && shape[1].includes(":") && !text.startsWith("[")) return null;
   const input = shape[1].replace(/%\w+$/, "") + (shape[3] ?? "").replace(/\s+/, " ");
-  const found = attempt(() => describeBlock(readBlock(input)));
+  const found = tried(() => describeBlock(readBlock(input)));
   if (!found) return null;
+  if (found instanceof InputError) {
+    // 12:34:56 and the number of a network card have colons as well.
+    if (shape[1].includes(":") && !shape[1].includes("::") && !shape[3]) return null;
+    return { slug: "subnet", sure: 64, why: say("It is written like the address of a machine, but something is wrong in it."), main: { error: found }, state: { input } };
+  }
   const { version, prefix } = found.block;
   const block = Boolean(shape[3]);
   return {
@@ -149,7 +153,8 @@ export const address: Detector = ({ text }) => {
   if (!word(text)) return null;
   const scheme = /^(?:[a-z][a-z0-9+.-]*:\/\/|mailto:|tel:)\S+$/i.test(text) && !/^data:/i.test(text);
   const bare = /^(?:[\p{L}\p{N}](?:[\p{L}\p{N}-]*[\p{L}\p{N}])?\.)+\p{L}{2,}(?::\d{1,5})?(?:[/?#]\S*)?$/u.test(text);
-  if (!scheme && !bare) return null;
+  const local = /^localhost(?::\d{1,5}|(?=\/))(?:[/?#]\S*)?$/i.test(text);
+  if (!scheme && !bare && !local) return null;
   const found = attempt(() => parseUrl(text));
   if (!found) return null;
   const more = /[/?#]./.test(text.replace(/^[a-z]+:\/\//i, ""));
@@ -157,8 +162,8 @@ export const address: Detector = ({ text }) => {
   const file = !scheme && !more && mimeForExtension(text) !== undefined;
   return {
     slug: "url-parser",
-    sure: scheme ? 96 : file ? 24 : more ? 82 : 56,
-    why: scheme ? say("It starts with {scheme}", { scheme: found.protocol }) : say("Names with dots between them, as an address has."),
+    sure: scheme ? 96 : file ? 24 : more || local ? 82 : 56,
+    why: scheme ? say("It starts with {scheme}", { scheme: found.protocol }) : local ? say("The name every computer has for itself.") : say("Names with dots between them, as an address has."),
     main: cut(found.host || found.pathname, 60),
     rows: [...(found.pathname.length > 1 && found.host ? [{ label: "Path", value: cut(found.pathname, 60) }] : []), ...(found.params.length ? [{ label: "Parameters", value: String(found.params.length) }] : []), ...(found.port ? [{ label: "Port", value: found.port }] : [])],
     state: { input: text },
@@ -183,12 +188,18 @@ export const query: Detector = ({ text }) => {
 export const cron: Detector = ({ text }) => {
   const line = text.replace(/\s+/g, " ");
   const fields = line.split(" ");
-  const macro = /^@(?:yearly|annually|monthly|weekly|daily|midnight|hourly)$/i.test(line);
+  const macro = /^@(?:yearly|annually|monthly|weekly|daily|midnight|hourly|reboot)$/i.test(line);
   // Five plain numbers are far more often just five numbers.
-  if (!macro && ((fields.length !== 5 && fields.length !== 6) || !/[*/]|\d-\d|,/.test(line) || !fields.every((field) => /^[\d*?/,a-z-]+$/i.test(field)))) return null;
-  const found = attempt(() => parseCron(line));
+  if (!macro && ((fields.length !== 5 && fields.length !== 6) || !/[*/]|\d-\d|,/.test(line) || !fields.every((field) => /^[\d*?/,a-z#-]+$/i.test(field)))) return null;
+  // And 60 * 60 * 24 is the number of seconds in a day.
+  const product = /^\d+ \* \d+ \* \d+$/.test(line);
+  const found = tried(() => parseCron(line));
   if (!found) return null;
-  const sure = macro || fields.filter((field) => field.includes("*")).length > 0 ? 95 : 55;
+  if (found instanceof InputError) {
+    if (product || (!macro && !fields.every((field) => /^(?:[\d*?]|L|[a-z]{3}(?![a-z]))/i.test(field)))) return null;
+    return { slug: "cron", sure: 64, why: macro ? say("One of the shortcuts of cron.") : say("It is written like a line of a crontab, but one of its fields is wrong."), main: { error: found }, state: { input: text } };
+  }
+  const sure = macro || (line.includes("*") && !product) ? 95 : 55;
   return { slug: "cron", sure, why: macro ? say("One of the shortcuts of cron.") : say("{count} fields of numbers and stars, as in a crontab.", { count: fields.length }), main: { cron: line }, state: { input: text } };
 };
 
@@ -250,15 +261,16 @@ export const mime: Detector = ({ text }) => {
 };
 
 export const size: Detector = ({ text }) => {
-  const shape = /^[\d.,'\s\u00a0\u202f]*\d\s*([a-z/]+)$/i.exec(text);
-  if (!shape || !/^(?:[kmgtp]i?)?(?:b|bits?|bytes?)(?:ps|\/s)?$/i.test(shape[1])) return null;
+  const shape = /^[\d.,'\s\u00a0\u202f]*\d\s*([\p{L}/]+)$/u.exec(text);
+  if (!shape || (/^[a-z/]+$/i.test(shape[1]) && !/^(?:[kmgtp]i?)?(?:b|bits?|bytes?|o|octets?)?(?:ps|\/s)?$/i.test(shape[1]))) return null;
   const found = attempt(() => parseSize(text));
   if (!found) return null;
   const bytes = plain(inBytes(found.exact));
   return {
     slug: "data-size",
-    sure: shape[1].length > 1 ? 93 : 57,
-    why: found.doubt ?? say("A number with a unit for amounts of data."),
+    // 5m is a time for some programs and a size for others, and 3 mo are months.
+    sure: shape[1] === "mo" ? 40 : shape[1].length > 1 ? 93 : /[bBoб]/i.test(shape[1]) ? 57 : /[A-Z]/.test(shape[1]) ? 52 : 40,
+    why: found.doubts[0] ?? say("A number with a unit for amounts of data."),
     main: Number(bytes) > Number.MAX_SAFE_INTEGER ? say("{count} bytes", { count: { number: bytes } }) : sayMany(Number(bytes), "{count} byte", "{count} bytes"),
     rows: [{ label: "Decimal", value: { bits: found.bits, steps: "si" } }, { label: "Binary", value: { bits: found.bits, steps: "iec" } }],
     state: { input: text },
@@ -269,16 +281,18 @@ export const duration: Detector = ({ text }) => {
   const iso = /^[+-]?P(?=.*\d)[\dYMWDTHS.,]+$/.test(text);
   const clock = /^\d{1,3}:[0-5]\d:[0-5]\d(?:[.,]\d+)?$/.test(text);
   const short = /^\d{1,3}:[0-5]\d$/.test(text);
-  const words = /^[-+]?\s*\d[\d.,]*\s*[a-zµμ]+(?:[\s,]*(?:and\s+)?\d[\d.,]*\s*[a-zµμ]+)*$/i.test(text);
-  if (!iso && !clock && !short && !words) return null;
-  const found = attempt(() => parseDuration(text));
-  if (found === null) return null;
+  const words = /^[-+]?\s*\d[\d.,]*\s*[a-zµμ]+\.?(?:[\s,]*(?:and\s+)?\d[\d.,]*\s*[a-zµμ]+\.?)*(?:,? [+-]?\d{1,2}:\d\d(?::\d\d(?:[.,]\d+)?)?)?$/i.test(text) || /^\d{1,3}\s?h\s?[0-5]\d$/i.test(text);
+  const days = /^-?\d+[-.]\d\d:\d\d:\d\d(?:[.,]\d+)?$/.test(text);
+  if (!iso && !clock && !short && !words && !days) return null;
+  const read = attempt(() => parseDuration(text));
+  if (read === null) return null;
+  const found = read.length;
   const single = /^\d[\d.,]*\s*[a-zµμ]$/i.test(text);
   const seconds = plain(moved(found, -9));
   return {
     slug: "duration",
-    sure: iso ? 94 : clock ? 76 : short ? 40 : single ? 66 : 92,
-    why: durationDoubt(text) ?? (iso ? say("A length of time as ISO 8601 writes it.") : clock || short ? say("Numbers with colons: hours, minutes and seconds.") : say("Numbers with units of time.")),
+    sure: iso ? 94 : clock || days ? 76 : short ? 40 : single ? (text.endsWith("M") ? 45 : 66) : 92,
+    why: read.doubts[0] ?? (iso ? say("A length of time as ISO 8601 writes it.") : clock || short || days ? say("Numbers with colons: hours, minutes and seconds.") : say("Numbers with units of time.")),
     main: { seconds },
     rows: [{ label: "Seconds", value: { number: seconds } }, iso ? { label: "Compact", value: compactDuration(found) } : { label: "ISO 8601", value: isoDuration(found) }],
     state: { input: text },

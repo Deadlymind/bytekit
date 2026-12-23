@@ -43,7 +43,7 @@ export default function DataSize() {
   return (
     <Panes>
       <Line label="Size" value={state.input} placeholder="1.5 GiB, 512MB, 100 Mbit or just a number" error={error ? errorText(error) : null} actions={<ResultActions text={bytes} />} onChange={(input) => set({ input })}>
-        {size?.doubt ? <Remarks notes={[{ level: "warn", says: size.doubt }]} /> : null}
+        {size ? <Remarks notes={size.doubts.map((says) => ({ level: "warn", says }))} /> : null}
       </Line>
       <Pane wide low label="How large it is">
         <div className={own.twice}>

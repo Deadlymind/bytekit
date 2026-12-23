@@ -36,7 +36,7 @@ export interface ParsedTime {
   /** How a date was written. */
   date?: { order: DateOrder; timed: boolean; zoned: boolean };
   /** What to know when the text could also mean another time. */
-  note?: { level: "info" | "warn"; says: Say };
+  notes: { level: "info" | "warn"; says: Say }[];
 }
 
 export class TimeParseError extends InputError {}
@@ -44,7 +44,8 @@ export class TimeParseError extends InputError {}
 const MAX_MS = 8.64e15;
 
 const MONTHS = "jan feb mar apr may jun jul aug sep oct nov dec".split(" ");
-const DAY = 86_400_000;
+const HOUR = 3_600_000;
+const DAY = 24 * HOUR;
 
 /** What the names of zones stand for. IST and BST have several meanings and are left out; CST has two, and that is said. */
 const ZONES: Record<string, string> = {
@@ -74,7 +75,7 @@ const LETTERED: [shape: RegExp, year: number, month: number, day: number, rest: 
   [lettered(String.raw`NAME (\d{4})`), 2, 1, 0, 0],
 ];
 
-type Day = { order: DateOrder; year: string; month: string; day: string; rest: string; note?: ParsedTime["note"] };
+type Day = { order: DateOrder; year: string; month: string; day: string; rest: string; doubt?: Say };
 
 const two = (digits: string | number) => String(digits).padStart(2, "0");
 /** 23 is 2023 and 69 is 1969, as C and Python count. */
@@ -114,8 +115,8 @@ function readDay(text: string, bare: boolean): Day | null {
     const open = Number(first) <= 12 && Number(second) <= 12;
     if (open ? between === "." : Number(first) > 12) return { order: "day", year, month: two(second), day: two(first), rest };
     const other = `${year}-${two(second)}-${two(first)}`;
-    const note: Day["note"] = open && first !== second ? { level: "warn", says: say("Read with the month first. With the day first it would be {other}.", { other }) } : undefined;
-    return { order: "month", year, month: two(first), day: two(second), rest, note };
+    const doubt = open && first !== second ? say("Read with the month first. With the day first it would be {other}.", { other }) : undefined;
+    return { order: "month", year, month: two(first), day: two(second), rest, doubt };
   }
 
   for (const [shape, year, month, day, rest] of LETTERED) {
@@ -148,6 +149,17 @@ function exists({ year, month, day }: Day): boolean {
   return Number(month) >= 1 && Number(month) <= 12 && Number(day) >= 1 && Number(day) <= days;
 }
 
+/** What to know about a reading of the clock that does not exist or comes twice, because the clocks are changed that night. */
+export function clockChange(wanted: string, at: number, shows: (at: number) => string): Say | null {
+  if (shows(at) !== wanted) return say("The clocks were put forward that day, so this time never came. You see the one that took its place.");
+  const again = [HOUR, HOUR / 2, -HOUR, -HOUR / 2].some((step) => shows(at + step) === wanted);
+  return again ? say("The clocks were put back that day, so this time came twice. You see the first one.") : null;
+}
+const onThisDevice = (at: number) => {
+  const date = new Date(at);
+  return `${two(date.getMonth() + 1)}-${two(date.getDate())}T${[date.getHours(), date.getMinutes(), date.getSeconds()].map(two).join(":")}`;
+};
+
 /**
  * Reads a Unix timestamp (in any of four units, optionally with decimals) or a date string. Dates without a zone are
  * read as UTC when `assumeUtc` is set and as local time otherwise. What could mean two things carries a note.
@@ -174,7 +186,7 @@ export function parseTime(input: string, unit: TimeUnit | "auto" = "auto", assum
     const [whole, rest] = parted(moved(number.exact, TO_MS[used]));
     const ms = Number(whole);
     if (Math.abs(ms) > MAX_MS) throw new TimeParseError("That number is outside the range a date can hold (±275,760 years).");
-    return { ms, finer: plain(rest).slice(2), kind: "unix", unit: used, guessed: unit === "auto" };
+    return { ms, finer: plain(rest).slice(2), kind: "unix", unit: used, guessed: unit === "auto", notes: [] };
   }
   const time = day && readClock(day.rest);
   if (day && time) {
@@ -184,13 +196,14 @@ export function parseTime(input: string, unit: TimeUnit | "auto" = "auto", assum
     // Leap seconds come at the end of June or December, at no other time.
     const rare = time.leap && !/-0[17]-01T00:00:00/.test(Number.isNaN(ms) ? "" : new Date(ms).toISOString());
     if (!Number.isNaN(ms) && !rare) {
-      const note: ParsedTime["note"] =
-        day.order === "bare"
-          ? { level: "info", says: say("Read as year, month and day. Pick a unit above if it is a number.") }
-          : time.name === "CST"
-            ? { level: "warn", says: say("CST is read as the time of Chicago, UTC−6. For China write {other}.", { other: `${date} ${time.clock} +0800` }) }
-            : day.note;
-      return { ms, finer: time.fraction.slice(3, 23).replace(/0+$/, ""), kind: "date", date: { order: day.order, timed: day.rest !== "", zoned: time.zone !== "" }, note };
+      const [timed, zoned] = [day.rest !== "", time.zone !== ""];
+      const notes: ParsedTime["notes"] = [];
+      if (day.order === "bare") notes.push({ level: "info", says: say("Read as year, month and day. Pick a unit above if it is a number.") });
+      if (day.doubt) notes.push({ level: "warn", says: day.doubt });
+      if (time.name === "CST") notes.push({ level: "warn", says: say("CST is read as the time of Chicago, UTC−6. For China write {other}.", { other: `${date} ${time.clock} +0800` }) });
+      const change = timed && !zoned && !assumeUtc && !time.leap && !time.clock.startsWith("24") ? clockChange(`${day.month}-${day.day}T${time.clock}`, ms, onThisDevice) : null;
+      if (change) notes.push({ level: "warn", says: change });
+      return { ms, finer: time.fraction.slice(3, 23).replace(/0+$/, ""), kind: "date", date: { order: day.order, timed, zoned }, notes };
     }
   }
   if (short && /^(?:[a-z]{3,9},? )?(?:\d{1,2} )?(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?(?: \d{1,2})?(?:,? \d{1,2}:.*)?$/i.test(text) && /\d/.test(text)) throw new TimeParseError("There is no year in that date. Write it like 2023-11-14.");

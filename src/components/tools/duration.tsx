@@ -8,13 +8,13 @@ import { attempt } from "@/components/bench/use-outcome";
 import { errorText } from "@/components/say/said";
 import { t } from "@/i18n";
 import { durationWords } from "@/lib/bytekit/display";
-import { clockDuration, compactDuration, compactReaders, convertDuration, durationDoubt, goDuration, isoDuration, parseDuration } from "@/lib/bytekit/units";
+import { clockDuration, compactDuration, compactReaders, convertDuration, goDuration, isoDuration, parseDuration } from "@/lib/bytekit/units";
 import { useLocale } from "@/use-locale";
 
 export default function Duration() {
   const lang = useLocale();
   const { state, set } = useTool("duration");
-  const { result, error } = useMemo(() => attempt(() => (state.input.trim() ? { length: parseDuration(state.input, state.unit), doubt: durationDoubt(state.input) } : null)), [state.input, state.unit]);
+  const { result, error } = useMemo(() => attempt(() => (state.input.trim() ? parseDuration(state.input, state.unit) : null)), [state.input, state.unit]);
   const length = result?.length ?? null;
   const words = length ? durationWords(length, lang) : "";
   const go = length ? goDuration(length) : null;
@@ -22,7 +22,7 @@ export default function Duration() {
   return (
     <Panes>
       <Line label="Duration" value={state.input} placeholder="1d 2h 30m, 90 minutes, 1:30:00, PT1H30M or a number" error={error ? errorText(error) : null} onChange={(input) => set({ input })}>
-        {result?.doubt ? <Remarks notes={[{ level: "warn", says: result.doubt }]} /> : null}
+        {result ? <Remarks notes={result.doubts.map((says) => ({ level: "warn", says }))} /> : null}
       </Line>
       <Pane wide low label="In words" actions={<ResultActions text={words} />}>
         <div className={s.answer}>

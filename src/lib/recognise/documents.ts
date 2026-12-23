@@ -20,7 +20,7 @@ export const json: Detector = ({ text }) => {
     return { slug: "json", sure: text.length > 2 ? 96 : 70, why: list ? say("It starts with [ and reads as JSON to the end.") : say("It starts with { and reads as JSON to the end."), main: list ? sayMany(facts.size, "A list with {count} entry", "A list with {count} entries") : sayMany(facts.size, "An object with {count} key", "An object with {count} keys"), rows, state: { input: text } };
   } catch (error) {
     if (!(error instanceof JsonError) || !/^[[{]\s*["[{]/.test(text)) return null;
-    return { slug: "json", sure: 74, why: say("It starts like JSON, but something is wrong in it."), main: { text: error.key, values: error.values }, rows: [{ label: "Line", value: String(error.line) }], state: { input: text } };
+    return { slug: "json", sure: 74, why: say("It starts like JSON, but something is wrong in it."), main: { error }, rows: [{ label: "Line", value: String(error.line) }], state: { input: text } };
   }
 };
 
