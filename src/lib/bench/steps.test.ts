@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { getTool } from "../tools";
-import { type ChainStep, doesStep, isStep, runChain, runChainNow, runStep, settingsOf, STEP_SLUGS, waysOf } from "./steps";
+import { runChain, runChainNow, runStep } from "./run";
+import { type ChainStep, doesStep, isStep, settingsOf, STEP_SLUGS, waysOf } from "./steps";
 import { type AnyState, settle, startOf } from "./states";
 
 const step = (slug: (typeof STEP_SLUGS)[number], settings: AnyState = {}): ChainStep => ({ slug, settings });

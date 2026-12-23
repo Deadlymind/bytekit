@@ -1,17 +1,8 @@
 import { createHash, createHmac as nodeHmac } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import { fromHex, toHex, utf8Encode } from "./bytes";
-import {
-  HASH_ALGORITHMS,
-  algorithmsForHash,
-  createHasher,
-  digest,
-  hashBytes,
-  hashFile,
-  hmacBytes,
-  normalizeExpectedHash,
-  type HashAlgorithm,
-} from "./hash";
+import { algorithmsForHash, createHasher, digest, hashBytes, hashFile, hmacBytes, normalizeExpectedHash } from "./hash";
+import { HASH_ALGORITHMS, type HashAlgorithm } from "./lists";
 
 const hex = (algorithm: HashAlgorithm, text: string) => toHex(hashBytes(algorithm, utf8Encode(text)));
 const nodeName = (a: HashAlgorithm) => a.replace("-", "").toLowerCase();

@@ -3,7 +3,7 @@
 import { useMemo } from "react";
 import { useTool } from "@/components/bench/bench";
 import s from "@/components/bench/bench.module.css";
-import { Facts, Line, More, Pane, Panes, Remark, ResultActions } from "@/components/bench/parts";
+import { Line, More, Pane, Panes, Remark, ResultActions } from "@/components/bench/parts";
 import { attempt } from "@/components/bench/use-outcome";
 import { errorText } from "@/components/say/said";
 import { useNow, useZone } from "@/components/say/use-now";
@@ -100,7 +100,14 @@ export default function Cron() {
             {runs?.length === 0 ? (
               <Remark level="bad">{t("No run in the next eight years. Check the day and month: a date such as 30 February never happens.")}</Remark>
             ) : (
-              <Facts facts={Array.from({ length: runs?.length ?? RUNS }, (_, index) => ({ label: String(index + 1), value: runs ? written.format(runs[index]) : "–", words: true, copies: false, hint: runs && now !== null ? relativeTime(runs[index].getTime(), now, lang) : "\u00a0" }))} />
+              <ol className={own.runs}>
+                {Array.from({ length: runs?.length ?? RUNS }, (_, index) => (
+                  <li key={index}>
+                    <time dateTime={runs?.[index].toISOString()}>{runs ? written.format(runs[index]) : "–"}</time>
+                    <small>{runs && now !== null ? relativeTime(runs[index].getTime(), now, lang) : "\u00a0"}</small>
+                  </li>
+                ))}
+              </ol>
             )}
             {changes ? <Remark level="warn">{t("The clocks change within these runs. On that day a run can be left out or come an hour off, depending on the program.")}</Remark> : null}
             <Remark>{t("Cron uses the time zone of the machine it runs on. Servers are often set to UTC.")}</Remark>

@@ -75,7 +75,8 @@ export function Entry() {
   const now = useNow(60_000);
   const guesses = useMemo(() => recognise(slow, { now }), [slow, now]);
   const cards = guesses.slice(0, 3);
-  const more = guesses.slice(3);
+  // The third card is among the others where the window has no room for it.
+  const more = guesses.slice(2);
   const clear = isClear(guesses);
   const area = useRef<HTMLTextAreaElement>(null);
 
@@ -214,12 +215,13 @@ export function Entry() {
         </div>
         <Edges pulled={cards.map(({ slug }) => slug)} />
         {more.length ? (
-          <p className={`${s.more} wrap`}>
+          <p className={`${s.more} wrap`} data-third={more.length === 1 || undefined}>
             <span>{t("These would take it too:")}</span>
-            {more.map((guess) => (
+            {more.map((guess, index) => (
               <a
                 key={guess.slug}
                 href={toolHref(guess.slug)}
+                data-third={index === 0 || undefined}
                 onClick={(event) => {
                   if (event.metaKey || event.ctrlKey || event.shiftKey) return;
                   event.preventDefault();

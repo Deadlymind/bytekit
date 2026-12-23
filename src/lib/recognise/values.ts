@@ -209,14 +209,16 @@ export const status: Detector = ({ text }) => {
   return { slug: "http-status", sure: bare ? (COMMON_MODES.some((one) => toOctal(one.mode) === text) && text !== "400" ? 45 : 90) : 96, why: say("One of the status codes of HTTP."), main: `${found.code} ${found.name}`, rows: [{ label: "Meaning", value: say(found.description) }], state: { query: shape[1], family: "all" } };
 };
 
+/** One media type, also with what a server writes behind it: text/html; charset=utf-8 */
+const mediaType = /^[a-z]+\/[a-z0-9][a-z0-9.+-]*(?:\s*;\s*[\w-]+=(?:"[^"]*"|[^\s;"]+))*;?$/i;
+
 export const mime: Detector = ({ text }) => {
-  if (!word(text)) return null;
-  const type = /^[a-z]+\/[a-z0-9][a-z0-9.+-]*(?:;\S*)?$/i.test(text);
-  if (type) {
+  if (mediaType.test(text)) {
     const found = mimeForType(text);
     if (found) return { slug: "mime-types", sure: 93, why: say("Two words with a slash between them: a media type."), main: say(found.label), rows: found.extensions.length ? [{ label: "File endings", value: found.extensions.map((one) => `.${one}`).join(" ") }] : [], state: { query: text, category: "all" } };
     return null;
   }
+  if (!word(text)) return null;
   const file = /^(?:[^\s/\\:?=&]*)\.([a-z0-9]{1,8})$/i.exec(text);
   const ending = file ? file[1] : /^[a-z0-9]{2,6}$/i.test(text) ? text : null;
   const found = ending ? mimeForExtension(ending) : undefined;

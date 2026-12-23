@@ -8,8 +8,9 @@ import { siteConfig, socialImage } from "@/lib/site";
 import { LanguageRuntime } from "./language";
 import "./globals.css";
 
-const sometype = Sometype_Mono({ variable: "--font-sometype", subsets: ["latin", "latin-ext"], display: "swap" });
-const reddit = Reddit_Sans({ variable: "--font-reddit", subsets: ["latin", "latin-ext", "vietnamese"], display: "swap" });
+// Fetched ahead of time are only the letters of the page as it is delivered. The style sheet knows the others and asks for them when a language needs them.
+const sometype = Sometype_Mono({ variable: "--font-sometype", subsets: ["latin"], display: "swap" });
+const reddit = Reddit_Sans({ variable: "--font-reddit", subsets: ["latin"], display: "swap" });
 
 const title = `${siteConfig.name} — ${siteConfig.tagline}`;
 

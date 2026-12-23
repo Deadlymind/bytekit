@@ -1,37 +1,9 @@
+import { DURATION_UNITS, type DurationUnit, SIZE_UNITS, type SizeUnit } from "./lists";
 import { InputError } from "./input-error";
 import { type ReadNumber, readNumber } from "./number";
 /** Data size and duration conversion. */
 
 // --- Data size -------------------------------------------------------------------------------
-
-export interface SizeUnit {
-  id: string;
-  label: string;
-  /** Size of one unit in bits. */
-  bits: number;
-  system: "base" | "si" | "iec" | "si-bit" | "iec-bit";
-}
-
-export const SIZE_UNITS: SizeUnit[] = [
-  { id: "bit", label: "bits", bits: 1, system: "base" },
-  { id: "B", label: "bytes", bits: 8, system: "base" },
-  { id: "kB", label: "kilobytes", bits: 8e3, system: "si" },
-  { id: "MB", label: "megabytes", bits: 8e6, system: "si" },
-  { id: "GB", label: "gigabytes", bits: 8e9, system: "si" },
-  { id: "TB", label: "terabytes", bits: 8e12, system: "si" },
-  { id: "PB", label: "petabytes", bits: 8e15, system: "si" },
-  { id: "KiB", label: "kibibytes", bits: 8 * 2 ** 10, system: "iec" },
-  { id: "MiB", label: "mebibytes", bits: 8 * 2 ** 20, system: "iec" },
-  { id: "GiB", label: "gibibytes", bits: 8 * 2 ** 30, system: "iec" },
-  { id: "TiB", label: "tebibytes", bits: 8 * 2 ** 40, system: "iec" },
-  { id: "PiB", label: "pebibytes", bits: 8 * 2 ** 50, system: "iec" },
-  { id: "kbit", label: "kilobits", bits: 1e3, system: "si-bit" },
-  { id: "Mbit", label: "megabits", bits: 1e6, system: "si-bit" },
-  { id: "Gbit", label: "gigabits", bits: 1e9, system: "si-bit" },
-  { id: "Kibit", label: "kibibits", bits: 2 ** 10, system: "iec-bit" },
-  { id: "Mibit", label: "mebibits", bits: 2 ** 20, system: "iec-bit" },
-  { id: "Gibit", label: "gibibits", bits: 2 ** 30, system: "iec-bit" },
-];
 
 export function sizeUnit(id: string): SizeUnit {
   const unit = SIZE_UNITS.find((u) => u.id === id);
@@ -109,26 +81,6 @@ export function humanSize(bits: number, system: "si" | "iec", lang?: string): st
 }
 
 // --- Duration --------------------------------------------------------------------------------
-
-export interface DurationUnit {
-  id: string;
-  label: string;
-  /** Length in nanoseconds. */
-  ns: number;
-}
-
-export const DURATION_UNITS: DurationUnit[] = [
-  { id: "ns", label: "nanoseconds", ns: 1 },
-  { id: "us", label: "microseconds", ns: 1e3 },
-  { id: "ms", label: "milliseconds", ns: 1e6 },
-  { id: "s", label: "seconds", ns: 1e9 },
-  { id: "min", label: "minutes", ns: 60e9 },
-  { id: "h", label: "hours", ns: 3600e9 },
-  { id: "d", label: "days", ns: 86400e9 },
-  { id: "w", label: "weeks", ns: 604800e9 },
-  { id: "mo", label: "months (30.44 days)", ns: 2629746e9 },
-  { id: "y", label: "years (365.2425 days)", ns: 31556952e9 },
-];
 
 const DURATION_ALIASES: Record<string, string> = {
   ns: "ns", nanosecond: "ns", nanoseconds: "ns",

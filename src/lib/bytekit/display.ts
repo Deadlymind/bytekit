@@ -11,8 +11,17 @@ export function byteCount(n: number) {
   return Number(amount).toLocaleString(lang, { minimumFractionDigits: amount.split(".")[1]?.length ?? 0 }) + " " + suffix;
 }
 
-export function characters(n: number) {
-  return plural(n, "{count} character", "{count} characters");
+/** What people count: an emoji is one character, although JavaScript stores two for it. */
+export function countCharacters(text: string): number {
+  let count = text.length;
+  for (let at = 1; at < text.length; at += 1) {
+    if ((text.charCodeAt(at) & 0xfc00) === 0xdc00 && (text.charCodeAt(at - 1) & 0xfc00) === 0xd800) count -= 1;
+  }
+  return count;
+}
+
+export function characters(of: string | number) {
+  return plural(typeof of === "string" ? countCharacters(of) : of, "{count} character", "{count} characters");
 }
 
 export function unit(value: number, name: string, lang: string) {

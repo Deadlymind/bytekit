@@ -1,14 +1,17 @@
 "use client";
 
+import { ArrowLeftRight } from "lucide-react";
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { Button } from "@/components/ui/button";
 import { byteCount } from "@/lib/bytekit/display";
 import { t } from "@/i18n";
 import { type Draft, type Intake, toast, useClassicWork, useDraft, useHistory, useIntake } from "@/kit";
 import { dropParcel, parcelFor, type Passed } from "@/lib/bench/handover";
 import { classicKey, readClassic } from "@/lib/bench/classic";
 import { type AnyState, cleared, INPUT, isSample, sameState, SECRET, settle, startOf, type States } from "@/lib/bench/states";
-import { looksSecret } from "@/lib/recognise";
+import { looksSecret } from "@/lib/recognise/secrets";
 import type { Slug } from "@/lib/tools";
+import { useLocale } from "@/use-locale";
 import { lay, lies } from "./lying";
 import { classicKeeps, draftName, followClassic, keepsWork, noteRecent, useKeep } from "./store";
 
@@ -67,6 +70,9 @@ type Bench = {
   draft: Draft;
   /** What is on the bench looks like a token or a key, so it is not kept. */
   secret: boolean;
+  /** Takes the result back in and goes the other way. Null while there is nothing to take. */
+  turn: (() => void) | null;
+  offerTurn: (turn: (() => void) | null) => void;
 };
 
 const BenchContext = createContext<Bench | null>(null);
@@ -84,6 +90,33 @@ export function useTool<S extends Slug>(slug: S): { state: States[S]; set: (patc
   return { state: state as States[S], set: set as (patch: Partial<States[S]>, label?: string) => void };
 }
 
+/** The tool says what the button beside the direction does. Null while there is no result to take back. */
+export function useTurn(turn: (() => void) | null): void {
+  const { offerTurn } = useBench();
+  const latest = useRef(turn);
+  useEffect(() => {
+    latest.current = turn;
+  });
+  const ready = turn !== null;
+  useEffect(() => {
+    offerTurn(ready ? () => latest.current?.() : null);
+    return () => offerTurn(null);
+  }, [offerTurn, ready]);
+}
+
+/** Beside the direction: the result becomes the text, and the direction changes. A step of a chain has no such button. */
+export function Turn() {
+  useLocale();
+  const bench = useContext(BenchContext);
+  if (!bench) return null;
+  const { turn } = bench;
+  return (
+    <Button kind="quiet" icon={ArrowLeftRight} disabled={!turn} title={turn ? t("Use the result as the new text and go the other way") : t("There is no result that could be taken back")} onClick={() => turn?.()}>
+      {t("Reverse")}
+    </Button>
+  );
+}
+
 /** What may be written to this browser: everything but the fields that hold secrets. */
 function keepable(slug: Slug, state: AnyState): AnyState {
   const left = SECRET[slug] ?? [];
@@ -99,6 +132,8 @@ export function BenchProvider({ slug, children }: { slug: Slug; children: ReactN
   const [trail, setTrail] = useState<Passed[]>((parcel ?? left)?.trail ?? []);
   const [opened, setOpened] = useState<Opened | null>(parcel ? null : (left?.opened ?? null));
   const [reading, setReading] = useState(false);
+  const [turn, setTurn] = useState<(() => void) | null>(null);
+  const offerTurn = useCallback((next: (() => void) | null) => setTurn(() => next), []);
   const keep = useKeep();
 
   const set = useCallback(
@@ -251,6 +286,8 @@ export function BenchProvider({ slug, children }: { slug: Slug; children: ReactN
     close: () => setOpened(null),
     draft,
     secret,
+    turn,
+    offerTurn,
   };
   return (
     <BenchContext value={bench}>

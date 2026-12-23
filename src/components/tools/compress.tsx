@@ -1,15 +1,15 @@
 "use client";
 
-import { ArrowLeftRight } from "lucide-react";
 import { type CSSProperties, useDeferredValue, useMemo } from "react";
-import { type Opened, useBench, useTool } from "@/components/bench/bench";
+import { type Opened, useBench, useTool, useTurn } from "@/components/bench/bench";
 import { Output, Panes, Remark, Writing } from "@/components/bench/parts";
 import { attempt, useOutcome } from "@/components/bench/use-outcome";
 import { dateInWords, errorText } from "@/components/say/said";
-import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
+import { run } from "@/lib/bench/run/compress";
+import { bytesOf } from "@/lib/bench/run/result";
 import type { States } from "@/lib/bench/states";
-import { bytesOf, type Result, runStep } from "@/lib/bench/steps";
+import type { Result } from "@/lib/bench/steps";
 import { base64Encode, looksLikeText, sniffFileType, toHex, utf8Decode, utf8Encode } from "@/lib/bytekit/bytes";
 import { compress, decompress, type GzipHeader, gzipHeader } from "@/lib/bytekit/compress";
 import { byteCount } from "@/lib/bytekit/display";
@@ -26,7 +26,7 @@ async function work(state: States["compress"], opened: Opened | null): Promise<P
   const { mode, wrapper, show, input } = state;
   if (mode === "pack") {
     if (!opened) {
-      const result = await runStep("compress", state);
+      const result = await run(state);
       return { ...result, before: utf8Encode(input).length, after: result.bytes?.length ?? 0, header: null };
     }
     const bytes = await compress(opened.bytes, wrapper);
@@ -35,7 +35,7 @@ async function work(state: States["compress"], opened: Opened | null): Promise<P
   }
   if (!opened) {
     const packed = input.trim() ? bytesOf(input) : new Uint8Array();
-    const result = await runStep("compress", state);
+    const result = await run(state);
     return { ...result, before: packed.length, after: result.bytes?.length ?? 0, header: gzipHeader(packed) };
   }
   const { bytes, cut, damaged } = await decompress(opened.bytes);
@@ -83,6 +83,7 @@ export default function Compress() {
   const { result, error, pending } = useOutcome(useMemo(() => attempt(() => work(slow, file)), [slow, file]));
   const pack = state.mode === "pack";
   const text = result?.text ?? "";
+  useTurn(text && !opened ? () => set({ input: text, mode: pack ? "unpack" : "pack" }, "turn") : null);
   const bytes = result?.bytes;
   const only = !text && bytes?.length ? bytes : null;
   const found = !pack && bytes ? sniffFileType(bytes) : null;
@@ -114,13 +115,6 @@ export default function Compress() {
           ) : undefined
         }
         notes={result?.notes}
-        actions={
-          opened ? null : (
-            <Button kind="quiet" icon={ArrowLeftRight} disabled={!text} title={t("Use the result as the new text and go the other way")} onClick={() => set({ input: text, mode: pack ? "unpack" : "pack" }, "turn")}>
-              {t("Reverse")}
-            </Button>
-          )
-        }
       >
         {result?.header?.modified ? <Remark>{t("Packed on {date}, says its header.", { date: dateInWords(result.header.modified, lang) })}</Remark> : null}
       </Output>

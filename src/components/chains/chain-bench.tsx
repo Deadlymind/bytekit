@@ -7,7 +7,7 @@ import { KeepSwitch } from "@/components/bench/keep-switch";
 import { lay, lies } from "@/components/bench/lying";
 import { StepOptions } from "@/components/bench/options";
 import { Exports, Remarks } from "@/components/bench/parts";
-import { Ways } from "@/components/bench/pass-on";
+import { callRecogniser, Ways } from "@/components/bench/pass-on";
 import { changeChains, draftName, followClassic, keepsWork, useChains, useKeep } from "@/components/bench/store";
 import { errorText, inWords } from "@/components/say/said";
 import { Button } from "@/components/ui/button";
@@ -19,7 +19,7 @@ import { chainParcel, dropChain, handOver, type Passed } from "@/lib/bench/hando
 import { type AnyState, INPUT, settle } from "@/lib/bench/states";
 import { type ChainStep, doesStep, isStep, settingsOf, type StepRun } from "@/lib/bench/steps";
 import { byteCount } from "@/lib/bytekit/display";
-import { looksSecret } from "@/lib/recognise";
+import { looksSecret } from "@/lib/recognise/secrets";
 import { getTool, toolHref } from "@/lib/tools";
 import { useLocale } from "@/use-locale";
 import s from "./chains.module.css";
@@ -358,7 +358,7 @@ export function ChainBench() {
                 ))}
               </ol>
               <div className={s.add}>
-                <Menu kind="plain" icon={Plus} label={t("Add a step")} disabled={steps.length >= MOST_STEPS} title={steps.length >= MOST_STEPS ? t("A chain has room for {count} steps", { count: MOST_STEPS }) : undefined} panelClass={s.choices}>
+                <Menu kind="plain" icon={Plus} label={t("Add a step")} disabled={steps.length >= MOST_STEPS} title={steps.length >= MOST_STEPS ? t("A chain has room for {count} steps", { count: MOST_STEPS }) : undefined} panelClass={s.choices} onNear={callRecogniser}>
                   {(close) => (
                     <Ways
                       onlySteps

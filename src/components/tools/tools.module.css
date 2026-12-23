@@ -88,6 +88,10 @@ html[dir="rtl"] .sizes > p:not(.saving) {
   font-family: var(--print);
   font-variant-numeric: tabular-nums;
 }
+/* Codes and words stay whole. A row that does not fit can be pushed sideways. */
+.letters :is(th, td) {
+  overflow-wrap: normal;
+}
 .letters td:first-child {
   font-size: 1.35rem;
   line-height: 1.1;
@@ -173,6 +177,28 @@ html[dir="rtl"] .sizes > p:not(.saving) {
   flex-wrap: wrap;
   gap: 0.5rem;
   padding-top: 0.9rem;
+}
+
+/* The next runs of a schedule */
+.runs {
+  background: var(--paper);
+}
+.runs li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0 1.5rem;
+  padding: 0.5rem 1.05rem;
+  border-top: 1px solid var(--line);
+  line-height: 1.4;
+}
+.runs li:first-child {
+  border-top: 0;
+}
+.runs small {
+  font-size: 0.9375rem;
+  color: var(--muted);
 }
 
 /* Headers, certificates: a sheet of findings */
@@ -873,10 +899,22 @@ html:global(.dark) .rights input:checked + i {
   .bits,
   .bytes8,
   .second,
-  .examples,
   .rights,
   .sizes {
     margin-inline: var(--side);
+  }
+  .examples {
+    flex-wrap: nowrap;
+    padding-inline: var(--side);
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  .examples li {
+    flex: none;
+  }
+  .params li {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 2.75rem;
   }
   .rights {
     width: calc(100% - 2 * var(--side));
@@ -949,7 +987,7 @@ html:global(.dark) .rights input:checked + i {
     border-top: 1px solid var(--line);
   }
   .pairs li {
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-columns: 6rem minmax(0, 1fr);
   }
   .pairs li > p {
     padding-inline: var(--side);

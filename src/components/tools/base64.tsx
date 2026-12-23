@@ -1,16 +1,15 @@
 "use client";
 
-import { ArrowLeftRight } from "lucide-react";
 import { useDeferredValue, useMemo } from "react";
-import { useBench, useTool } from "@/components/bench/bench";
+import { useBench, useTool, useTurn } from "@/components/bench/bench";
 import { FileCard, Output, Panes, Remark, Writing } from "@/components/bench/parts";
 import { attempt, useOutcome } from "@/components/bench/use-outcome";
 import { errorText } from "@/components/say/said";
-import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 import type { Opened } from "@/components/bench/bench";
+import { run } from "@/lib/bench/run/base64";
 import type { States } from "@/lib/bench/states";
-import { type Result, runStep } from "@/lib/bench/steps";
+import type { Result } from "@/lib/bench/steps";
 import { base64Encode, sniffFileType, utf8Decode } from "@/lib/bytekit/bytes";
 import { byteCount, characters } from "@/lib/bytekit/display";
 import { useLocale } from "@/use-locale";
@@ -21,8 +20,8 @@ const typeOf = ({ file, bytes }: Opened) => file.type || sniffFileType(bytes)?.m
 
 /** A file is encoded byte by byte. When decoding, it holds the Base64 text. */
 function work(state: States["base64"], opened: Opened | null): Result | Promise<Result> {
-  if (!opened) return runStep("base64", state);
-  if (state.mode === "decode") return runStep("base64", { ...state, input: utf8Decode(opened.bytes) });
+  if (!opened) return run(state);
+  if (state.mode === "decode") return run({ ...state, input: utf8Decode(opened.bytes) });
   const { urlSafe, padding, wrap, dataUrl } = state;
   const text = dataUrl ? `data:${typeOf(opened)};base64,${base64Encode(opened.bytes)}` : base64Encode(opened.bytes, { urlSafe, padding, wrap: Number(wrap) });
   return { text, notes: [] };
@@ -36,6 +35,7 @@ export default function Base64() {
   const { result, error, pending } = useOutcome(useMemo(() => attempt(() => work(slow, file)), [slow, file]));
   const encode = state.mode === "encode";
   const text = result?.text ?? "";
+  useTurn(text && !opened ? () => set({ input: text, mode: encode ? "decode" : "encode" }, "turn") : null);
   const bytes = encode ? undefined : result?.bytes;
   const found = useMemo(() => (bytes?.length ? sniffFileType(bytes) : null), [bytes]);
   const binary = !encode && !text && bytes?.length ? bytes : null;
@@ -59,17 +59,10 @@ export default function Base64() {
         label={encode ? "Base64" : "Decoded"}
         text={text}
         pending={pending}
-        meta={binary ? byteCount(binary.length) : text ? characters(text.length) : undefined}
+        meta={binary ? byteCount(binary.length) : text ? characters(text) : undefined}
         file={encode ? { name: opened ? `${opened.file.name}.b64` : "encoded", ending: "txt" } : { name: "decoded", ending: found?.extension ?? (binary ? "bin" : "txt"), type: found?.mime ?? (binary ? "application/octet-stream" : undefined), bytes }}
         why={binary ? "This is not text, so it can only be saved" : undefined}
         waiting={error ? "The result appears here as soon as the text on the other side is valid Base64." : "The result appears here."}
-        actions={
-          opened ? null : (
-            <Button kind="quiet" icon={ArrowLeftRight} disabled={!text} title={t("Use the result as the new text and go the other way")} onClick={() => set({ input: text, mode: encode ? "decode" : "encode" }, "turn")}>
-              {t("Reverse")}
-            </Button>
-          )
-        }
         instead={
           binary ? (
             <div className={own.binary}>

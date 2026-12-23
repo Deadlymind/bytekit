@@ -7,6 +7,7 @@ import { type Fact, FileCard, Facts, Pane, Panes, Remark, ResultActions, Writing
 import { useStep } from "@/components/bench/use-outcome";
 import { Button } from "@/components/ui/button";
 import { plural, t } from "@/i18n";
+import { run } from "@/lib/bench/run/text-inspector";
 import { byteCount, characters } from "@/lib/bytekit/display";
 import { convertLineEndings, ENCODING_LABELS, inspectBytes, inspectText, LINE_ENDING_LABELS, type TextInspection, type VisibleToken, visualize } from "@/lib/bytekit/inspect";
 import { useLocale } from "@/use-locale";
@@ -98,7 +99,7 @@ export default function TextInspector() {
   const file = useMemo(() => (opened ? inspectBytes(opened.bytes) : null), [opened]);
   const text = file?.text ?? state.text;
   const slow = useDeferredValue(text);
-  const { result } = useStep("text-inspector", useMemo(() => ({ ...state, text: slow }), [state, slow]));
+  const { result } = useStep(run, useMemo(() => ({ ...state, text: slow }), [state, slow]));
   const report = useMemo(() => inspectText(slow), [slow]);
   const tidy = result?.text ?? "";
   const hidden = report.hidden.reduce((sum, { count }) => sum + count, 0);
@@ -123,6 +124,8 @@ export default function TextInspector() {
       <Writing
         label={opened ? "File" : "Text"}
         value={state.text.replace(/\r\n?/g, "\n")}
+        // The field hides that a line can end with two characters. They count.
+        meta={opened || !text ? undefined : characters(report.characters)}
         placeholder="Paste a text, or open a file to look at its exact bytes"
         onChange={write}
         onPaste={paste}

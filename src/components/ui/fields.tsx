@@ -8,7 +8,7 @@ import s from "./ui.module.css";
 export type Option<T extends string> = { value: T; label: string; group?: string };
 
 /** One of a few, all visible. */
-export function Choice<T extends string>({ label, hideLabel, value, onChange, options }: { label: string; hideLabel?: boolean; value: T; onChange: (value: T) => void; options: readonly Option<T>[] }) {
+export function Choice<T extends string>({ label, hideLabel, value, onChange, options, beside }: { label: string; hideLabel?: boolean; value: T; onChange: (value: T) => void; options: readonly Option<T>[]; beside?: ReactNode }) {
   useLocale();
   const id = useId();
   return (
@@ -22,6 +22,7 @@ export function Choice<T extends string>({ label, hideLabel, value, onChange, op
             <span data-text={t(option.label)}>{t(option.label)}</span>
           </label>
         ))}
+        {beside}
       </div>
     </fieldset>
   );

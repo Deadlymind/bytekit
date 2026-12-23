@@ -5,14 +5,10 @@ import { useStarted, useZone } from "@/components/say/use-now";
 import { Choice, NumberField, Select, Toggle } from "@/components/ui/fields";
 import { t } from "@/i18n";
 import type { AnyState, States } from "@/lib/bench/states";
-import { ESCAPE_TARGETS } from "@/lib/bytekit/escape";
-import { HASH_ALGORITHMS } from "@/lib/bytekit/hash";
-import { NANOID_PRESETS } from "@/lib/bytekit/ids";
-import { COMMON_TIME_ZONES, isValidTimeZone } from "@/lib/bytekit/time";
-import { UNICODE_FORMATS } from "@/lib/bytekit/unicode";
-import { DURATION_UNITS, SIZE_UNITS } from "@/lib/bytekit/units";
+import { COMMON_TIME_ZONES, DURATION_UNITS, ESCAPE_TARGETS, HASH_ALGORITHMS, isValidTimeZone, NANOID_PRESETS, SIZE_UNITS, UNICODE_FORMATS } from "@/lib/bytekit/lists";
 import type { Slug } from "@/lib/tools";
 import { useLocale } from "@/use-locale";
+import { Turn } from "./bench";
 import s from "./bench.module.css";
 // What can be set for a tool. The same settings stand on its own page and in the step of a chain.
 
@@ -26,6 +22,7 @@ const ways = [
 
 const urlVariants = [
   { value: "component", label: "A value (encodeURIComponent)", hint: "For one query parameter or path segment. Encodes everything with a special meaning, including & = / ? and #." },
+  { value: "strict", label: "A value, strictly (RFC 3986)", hint: "Like a value, and also ! ' ( ) and *. The signatures of OAuth 1.0 and AWS need it this way." },
   { value: "uri", label: "A whole URL (encodeURI)", hint: "Keeps the characters that give a URL its structure (: / ? # & =) and encodes the rest." },
   { value: "form", label: "Form data (+ for space)", hint: "The way HTML forms send it (application/x-www-form-urlencoded): spaces become +." },
   { value: "all", label: "Every character", hint: "Writes every byte as %XX, including letters and digits." },
@@ -78,7 +75,7 @@ const parts: { [S in Slug]?: (props: Props<S>) => ReactNode } = {
     const why = "A data: URL always uses the standard alphabet with padding, on one line";
     return (
       <>
-        <Choice label="Direction" value={mode} options={ways} onChange={(next) => set({ mode: next })} />
+        <Choice label="Direction" value={mode} options={ways} beside={<Turn />} onChange={(next) => set({ mode: next })} />
         {mode === "encode" ? (
           <>
             <Toggle label="Safe for URLs (- and _)" checked={urlSafe && !dataUrl} disabled={dataUrl} why={why} onChange={(next) => set({ urlSafe: next })} />
@@ -105,7 +102,7 @@ const parts: { [S in Slug]?: (props: Props<S>) => ReactNode } = {
   },
   "url-encode": ({ state: { mode, variant, plus }, set }) => (
     <>
-      <Choice label="Direction" value={mode} options={ways} onChange={(next) => set({ mode: next })} />
+      <Choice label="Direction" value={mode} options={ways} beside={<Turn />} onChange={(next) => set({ mode: next })} />
       {mode === "encode" ? (
         <>
           <Select label="Encode as" value={variant} options={urlVariants} onChange={(next) => set({ variant: next })} />
@@ -118,7 +115,7 @@ const parts: { [S in Slug]?: (props: Props<S>) => ReactNode } = {
   ),
   "html-entities": ({ state: { mode, scope, named, hex }, set }) => (
     <>
-      <Choice label="Direction" value={mode} options={ways} onChange={(next) => set({ mode: next })} />
+      <Choice label="Direction" value={mode} options={ways} beside={<Turn />} onChange={(next) => set({ mode: next })} />
       {mode === "encode" ? (
         <>
           <Select
@@ -143,7 +140,7 @@ const parts: { [S in Slug]?: (props: Props<S>) => ReactNode } = {
     const list = format === "codepoints" || format === "utf8-hex" || format === "utf16-hex";
     return (
       <>
-        <Choice label="Direction" value={mode} options={ways} onChange={(next) => set({ mode: next })} />
+        <Choice label="Direction" value={mode} options={ways} beside={<Turn />} onChange={(next) => set({ mode: next })} />
         {mode === "encode" ? (
           <>
             <Select label="Format" value={format} options={UNICODE_FORMATS.map(({ id, label }) => ({ value: id, label }))} onChange={(next) => set({ format: next })} />
@@ -169,6 +166,7 @@ const parts: { [S in Slug]?: (props: Props<S>) => ReactNode } = {
     <>
       <Choice
         label="Direction"
+        beside={<Turn />}
         value={mode}
         options={[
           { value: "pack", label: "Compress" },
@@ -207,6 +205,7 @@ const parts: { [S in Slug]?: (props: Props<S>) => ReactNode } = {
     <>
       <Choice
         label="Direction"
+        beside={<Turn />}
         value={mode}
         options={[
           { value: "escape", label: "Escape" },
@@ -223,6 +222,7 @@ const parts: { [S in Slug]?: (props: Props<S>) => ReactNode } = {
     <>
       <Choice
         label="Direction"
+        beside={<Turn />}
         value={mode}
         options={[
           { value: "to-json", label: "Query to JSON" },

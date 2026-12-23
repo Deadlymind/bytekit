@@ -9,7 +9,12 @@ import { useLocale } from "@/use-locale";
 import own from "./tools.module.css";
 
 /** Words that were typed keep their direction inside a sentence of the other one. */
-export const quoted = (text: string): string => (rtl() ? `\u2068${text}\u2069` : text);
+/** What was searched for, as part of a sentence. */
+export function quoted(query: string): string {
+  const letters = [...query.trim()];
+  const text = letters.length > 60 ? `${letters.slice(0, 60).join("")}…` : letters.join("");
+  return rtl() ? `\u2068${text}\u2069` : text;
+}
 
 function Code({ code, name, spec, description, tip, unofficial }: Status) {
   useLocale();

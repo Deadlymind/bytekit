@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MOST_STEPS, moved, READY_CHAINS, readChains, tidyName } from "./chains";
-import { runChain } from "./steps";
+import { runChain } from "./run";
 
 const kept = { id: "a", name: "  Read   a value ", at: 5, steps: [{ slug: "base64", settings: { mode: "decode", input: "never kept" } }] };
 

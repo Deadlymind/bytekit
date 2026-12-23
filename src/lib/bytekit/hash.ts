@@ -6,9 +6,7 @@
  * implementations instead, which accept data chunk by chunk.
  */
 
-export type HashAlgorithm = "MD5" | "SHA-1" | "SHA-256" | "SHA-384" | "SHA-512";
-
-export const HASH_ALGORITHMS: HashAlgorithm[] = ["MD5", "SHA-1", "SHA-256", "SHA-384", "SHA-512"];
+import { HASH_ALGORITHMS, type HashAlgorithm } from "./lists";
 
 export const HASH_INFO: Record<HashAlgorithm, { bits: number; blockSize: number; broken: boolean; note: string }> = {
   MD5: { bits: 128, blockSize: 64, broken: true, note: "Broken: collisions can be made in seconds. Fine for checksums against accidental corruption, not for security." },

@@ -68,7 +68,8 @@ export const anyText: Detector = ({ raw, text }) => {
   const whole = short.length === raw.length;
   const letters = [...short].length;
   const found: Guess[] = [
-    { slug: "text-inspector", sure: 30, why: say("Any text: count it and look for what is hidden in it."), main: say("{count} characters", { count: whole ? letters : raw.length }), rows: whole ? [{ label: "Bytes in UTF-8", value: String(bytes.length) }] : [], state: { text: raw } },
+    // One line without anything hidden is quickly counted. Several lines have endings to look at.
+    { slug: "text-inspector", sure: /[\r\n]/.test(short) ? 30 : 20, why: say("Any text: count it and look for what is hidden in it."), main: say("{count} characters", { count: whole ? letters : raw.length }), rows: whole ? [{ label: "Bytes in UTF-8", value: String(bytes.length) }] : [], state: { text: raw } },
     { slug: "base64", sure: 26, why: say("Any text can be written in Base64."), main: cut(base64Encode(bytes.subarray(0, 240)), 120), state: { mode: "encode", input: raw } },
   ];
   if (whole) found.push({ slug: "hash", sure: 24, why: say("Any text has a fingerprint."), main: toHex(hashBytes("SHA-256", bytes)), rows: [{ label: "Algorithm", value: "SHA-256" }], state: { input: raw, expected: "" } });

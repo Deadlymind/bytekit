@@ -1,39 +1,6 @@
+import type { EscapeTarget } from "./lists";
 import { InputError } from "./input-error";
 /** String escaping for JSON, JavaScript, SQL and shells, and the reverse. */
-
-export type EscapeTarget =
-  | "json"
-  | "js-single"
-  | "js-double"
-  | "js-template"
-  | "sql"
-  | "sql-mysql"
-  | "shell-posix"
-  | "shell-ansi"
-  | "shell-double"
-  | "powershell"
-  | "cmd";
-
-export interface EscapeTargetInfo {
-  id: EscapeTarget;
-  group: "JSON" | "JavaScript" | "SQL" | "Shell";
-  label: string;
-  hint: string;
-}
-
-export const ESCAPE_TARGETS: EscapeTargetInfo[] = [
-  { id: "json", group: "JSON", label: "JSON string", hint: "Double quotes, backslash escapes and \\uXXXX for control characters." },
-  { id: "js-double", group: "JavaScript", label: 'Double-quoted "…"', hint: "Also safe to paste inside a <script> tag: </script> is broken up." },
-  { id: "js-single", group: "JavaScript", label: "Single-quoted '…'", hint: "Escapes single quotes, backslashes and line breaks." },
-  { id: "js-template", group: "JavaScript", label: "Template literal `…`", hint: "Escapes backticks and ${ so nothing is interpolated." },
-  { id: "sql", group: "SQL", label: "Standard SQL '…'", hint: "Doubles single quotes. Right for PostgreSQL, SQLite, SQL Server and Oracle." },
-  { id: "sql-mysql", group: "SQL", label: "MySQL / MariaDB '…'", hint: "Backslash escapes as well as doubled quotes, for the default MySQL mode." },
-  { id: "shell-posix", group: "Shell", label: "POSIX single quotes '…'", hint: "Works in sh, bash, zsh, dash and fish. Nothing inside is expanded." },
-  { id: "shell-ansi", group: "Shell", label: "Bash ANSI-C $'…'", hint: "Keeps the string on one line by writing line breaks as \\n. bash, zsh and ksh." },
-  { id: "shell-double", group: "Shell", label: 'Double quotes "…"', hint: "Escapes $, backticks, backslashes and double quotes." },
-  { id: "powershell", group: "Shell", label: "PowerShell '…'", hint: "Single-quoted literal string: only the quote itself is doubled." },
-  { id: "cmd", group: "Shell", label: "Windows cmd.exe", hint: "Caret-escapes the characters cmd treats specially. Percent signs are doubled for batch files." },
-];
 
 export class EscapeError extends InputError {}
 

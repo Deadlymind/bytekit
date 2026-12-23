@@ -122,6 +122,8 @@ describe("colour converter", () => {
     expect(summarizeColor(parseColor("#00ff00").rgb).oklchText).toBe("oklch(0.8664 0.2948 142.5)");
     expect(summarizeColor(parseColor("#0000ff").rgb).oklchText).toBe("oklch(0.452 0.3132 264.05)");
     expect(summarizeColor(parseColor("white").rgb).oklchText).toBe("oklch(1 0 0)");
+    // With four digits these would come back as a neighbour.
+    for (const hex of ["#09e3db", "#07d6e8", "#f3f205", "#0ae2d7", "#0ae3db"]) expect(formatHex(parseColor(summarizeColor(parseColor(hex).rgb).oklchText).rgb)).toBe(hex);
     expect(summarizeColor(parseColor("black").rgb).oklchText).toBe("oklch(0 0 0)");
     expect(formatHsl(rgbToHsl({ r: 128, g: 128, b: 128, a: 1 }))).toBe("hsl(0 0% 50.2%)");
     expect(formatOklch(rgbToOklch({ r: 128, g: 128, b: 128, a: 1 }))).toBe("oklch(0.5999 0 0)");

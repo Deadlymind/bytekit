@@ -62,6 +62,8 @@ describe("what a text is", () => {
     ["HTTP 418", "http-status", "418 I'm a teapot"],
     ["503 Service Unavailable", "http-status", "503 Service Unavailable"],
     ["image/webp", "mime-types", "WebP image"],
+    ["text/html; charset=utf-8", "mime-types", "HTML document"],
+    ['multipart/form-data; boundary="card 29"', "mime-types", undefined],
     ["report.pdf", "mime-types", "application/pdf"],
     // Hashes and IDs
     ["d41d8cd98f00b204e9800998ecf8427e", "hash", "MD5"],

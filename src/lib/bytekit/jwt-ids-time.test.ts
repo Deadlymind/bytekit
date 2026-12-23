@@ -1,23 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { base64Decode, utf8Encode } from "./bytes";
-import { createUlidGenerator, createUuidV7Generator, inspectId, nanoid, nanoidEntropy, NANOID_ALPHABET, styleUuid, ulid, uuidV4, uuidV7, type RandomSource } from "./ids";
+import { createUlidGenerator, createUuidV7Generator, inspectId, nanoid, nanoidEntropy, type RandomSource, styleUuid, ulid, uuidV4, uuidV7 } from "./ids";
+import { isValidTimeZone, NANOID_ALPHABET } from "./lists";
 import { JwtError, cleanToken, decodeJwt, describeAlgorithm, explainClaims, signHmacJwt, tokenValidity, verifyHmacSignature } from "./jwt";
-import {
-  calendarFacts,
-  detectUnit,
-  formatOffset,
-  humanInZone,
-  isValidTimeZone,
-  isoInZone,
-  offsetMinutes,
-  parseTime,
-  parseWallTime,
-  relativeTime,
-  toUnit,
-  wallTime,
-  wallTimeToInput,
-  zonedTimeToUtc,
-} from "./time";
+import { calendarFacts, detectUnit, exactOffset, formatOffset, humanInZone, isoInZone, offsetMinutes, parseTime, parseWallTime, relativeTime, toUnit, wallTime, wallTimeToInput, zonedTimeToUtc } from "./time";
 
 const JWT_IO = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIxMjM0NTY3ODkwIiwibmFtZSI6IkpvaG4gRG9lIiwiaWF0IjoxNTE2MjM5MDIyfQ.SflKxwRJSMeKKF2QT4fwpMeJf36POk6yJV_adQssw5c";
 // RFC 7515, appendix A.1.
@@ -311,6 +297,7 @@ describe("timestamps", () => {
     expect(offsetMinutes(Date.UTC(2023, 6, 1), "Europe/London")).toBe(60);
     expect(formatOffset(-570)).toBe("-09:30");
     expect(formatOffset(330, false)).toBe("+0530");
+    expect(exactOffset(ms, "Asia/Kathmandu")).toBe("+05:45");
     expect(wallTime(0, "UTC")).toEqual({ year: 1970, month: 1, day: 1, hour: 0, minute: 0, second: 0, millisecond: 0 });
     expect(humanInZone(ms, "UTC")).toContain("14 Nov 2023");
     expect(isValidTimeZone("Europe/Paris")).toBe(true);
@@ -320,6 +307,16 @@ describe("timestamps", () => {
   it("converts wall-clock time in a zone back to an instant", () => {
     const wall = parseWallTime("2023-11-14T17:13:20")!;
     expect(zonedTimeToUtc(wall, "America/New_York")).toBe(1_700_000_000_000);
+    // Newfoundland was 3 hours, 30 minutes and 52 seconds behind until 1935, and Liberia 44:30 until 1972.
+    for (const [zone, moment, offset, iso] of [
+      ["America/St_Johns", Date.UTC(1930, 0, 15, 12), "-03:30:52", "1930-01-15T08:29:00.000-03:31"],
+      ["Africa/Monrovia", Date.UTC(1970, 0, 15, 12), "-00:44:30", "1970-01-15T11:16:00.000-00:44"],
+    ] as const) {
+      expect(exactOffset(moment, zone)).toBe(offset);
+      expect(isoInZone(moment, zone)).toBe(iso);
+      expect(Date.parse(iso)).toBe(moment);
+      expect(zonedTimeToUtc(wallTime(moment, zone), zone)).toBe(moment);
+    }
     expect(zonedTimeToUtc(parseWallTime("2023-11-15T03:43:20")!, "Asia/Kolkata")).toBe(1_700_000_000_000);
     expect(zonedTimeToUtc(parseWallTime("2023-07-01T08:00")!, "America/New_York")).toBe(Date.UTC(2023, 6, 1, 12));
     expect(wallTimeToInput(wallTime(1_700_000_000_000, "America/New_York"))).toBe("2023-11-14T17:13:20");

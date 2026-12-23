@@ -1,7 +1,8 @@
 import { base64Decode, dataUrlMediaType, fromHex, isValidUtf8, sniffFileType, utf8Decode } from "../bytekit/bytes";
 import { decompress, gzipHeader, sniffWrapper } from "../bytekit/compress";
 import { decodeEntities } from "../bytekit/entities";
-import { type EscapeTarget, unescapeString } from "../bytekit/escape";
+import { unescapeString } from "../bytekit/escape";
+import type { EscapeTarget } from "../bytekit/lists";
 import { InputError } from "../bytekit/input-error";
 import { cleanToken, type DecodedJwt, decodeJwt, tokenValidity } from "../bytekit/jwt";
 import { say } from "../bytekit/say";

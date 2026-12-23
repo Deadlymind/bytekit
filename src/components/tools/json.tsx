@@ -6,15 +6,16 @@ import { Output, Panes, Remark, Writing } from "@/components/bench/parts";
 import { useStep } from "@/components/bench/use-outcome";
 import { errorText } from "@/components/say/said";
 import { plural, t } from "@/i18n";
+import { run } from "@/lib/bench/run/json";
 import { JsonError, readJson } from "@/lib/bytekit/json";
 import { useLocale } from "@/use-locale";
 
 const kinds = { object: "An object", list: "A list", text: "A text", number: "A number", word: "One word" } as const;
 
 export default function Json() {
-  useLocale();
+  const lang = useLocale();
   const { state, set } = useTool("json");
-  const { result, error, pending } = useStep("json", state);
+  const { result, error, pending } = useStep(run, state);
   const text = result?.text ?? "";
   const facts = useMemo(() => (text ? readJson(text).facts : null), [text]);
   const place = error instanceof JsonError ? error : null;
@@ -34,7 +35,12 @@ export default function Json() {
         ) : null}
         {facts ? (
           <Remark level="good">
-            {[t(kinds[facts.kind]), facts.kind === "object" || facts.kind === "list" ? plural(facts.size, "{count} entry", "{count} entries") : "", plural(facts.values, "{count} value", "{count} values"), facts.depth ? plural(facts.depth, "{count} level deep", "{count} levels deep") : ""].filter(Boolean).join(", ")}
+            {new Intl.ListFormat(lang, { type: "unit" }).format([
+              t(kinds[facts.kind]),
+              ...(facts.kind === "object" || facts.kind === "list" ? [plural(facts.size, "{count} entry", "{count} entries")] : []),
+              plural(facts.values, "{count} value", "{count} values"),
+              ...(facts.depth ? [plural(facts.depth, "{count} level deep", "{count} levels deep")] : []),
+            ])}
           </Remark>
         ) : null}
       </Output>

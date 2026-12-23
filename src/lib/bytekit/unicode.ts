@@ -1,19 +1,7 @@
 /** Unicode escape sequences: `\uXXXX`, `\u{…}`, `U+XXXX`, UTF-8 bytes and friends. */
 
+import type { UnicodeFormat } from "./lists";
 import { fromHex, utf8Encode } from "./bytes";
-
-export type UnicodeFormat = "js" | "es6" | "python" | "codepoints" | "css" | "utf8-escape" | "utf8-hex" | "utf16-hex";
-
-export const UNICODE_FORMATS: { id: UnicodeFormat; label: string; example: string }[] = [
-  { id: "js", label: "\\uXXXX (JavaScript, JSON, Java, C#)", example: "\\u2713" },
-  { id: "es6", label: "\\u{X} (ES2015+, Rust, Swift)", example: "\\u{1F600}" },
-  { id: "python", label: "\\uXXXX / \\UXXXXXXXX (Python, C)", example: "\\U0001F600" },
-  { id: "codepoints", label: "U+XXXX code points", example: "U+2713" },
-  { id: "css", label: "CSS escapes", example: "\\2713 " },
-  { id: "utf8-escape", label: "\\xXX UTF-8 bytes", example: "\\xE2\\x9C\\x93" },
-  { id: "utf8-hex", label: "UTF-8 bytes as hex", example: "e2 9c 93" },
-  { id: "utf16-hex", label: "UTF-16 code units as hex", example: "d83d de00" },
-];
 
 const hex = (n: number, width: number, upper = true) => {
   const s = n.toString(16).padStart(width, "0");

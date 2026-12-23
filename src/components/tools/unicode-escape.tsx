@@ -5,7 +5,9 @@ import { useTool } from "@/components/bench/bench";
 import s from "@/components/bench/bench.module.css";
 import { Converter } from "@/components/bench/converter";
 import { Pane } from "@/components/bench/parts";
+import { whole } from "@/components/say/whole";
 import { t } from "@/i18n";
+import { run } from "@/lib/bench/run/unicode-escape";
 import { characters } from "@/lib/bytekit/display";
 import { describeCodePoints } from "@/lib/bytekit/unicode";
 import own from "./tools.module.css";
@@ -25,8 +27,8 @@ function Letters({ text }: { text: string }) {
             <tr>
               <th scope="col">{t("Character")}</th>
               <th scope="col">{t("Code point")}</th>
-              <th scope="col">{t("UTF-8 bytes")}</th>
-              <th scope="col">{t("UTF-16 units")}</th>
+              <th scope="col">{whole(t("UTF-8 bytes"))}</th>
+              <th scope="col">{whole(t("UTF-16 units"))}</th>
               <th scope="col">{t("Kind")}</th>
             </tr>
           </thead>
@@ -59,6 +61,7 @@ export default function UnicodeEscape() {
   return (
     <Converter
       slug="unicode-escape"
+      run={run}
       input={encode ? "Text" : "Escaped"}
       output={encode ? "Escaped" : "Text"}
       placeholder={encode ? "Type or paste a text" : state.decodeAs === "escapes" ? "Paste a text with \\uXXXX, \\u{…}, \\xXX or U+XXXX in it" : "Paste hexadecimal digits with spaces or commas between them"}

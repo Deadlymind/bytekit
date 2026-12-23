@@ -95,9 +95,9 @@ export function readJson(source: string): JsonDocument {
 
   const readValue = (depth: number): JsonNode => {
     if (depth > DEEPEST) fail("This is nested more than {count} levels deep, too deep for this page.", { count: DEEPEST });
-    deepest = Math.max(deepest, depth);
     skip();
     const letter = source[at];
+    if (letter === "{" || letter === "[") deepest = Math.max(deepest, depth);
     if (letter === undefined) return fail("The text ends where a value should be.");
     if (letter === "{") return readObject(depth);
     if (letter === "[") return readList(depth);

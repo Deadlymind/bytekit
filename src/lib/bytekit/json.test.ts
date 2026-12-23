@@ -31,7 +31,9 @@ describe("the JSON formatter", () => {
   });
 
   it("counts what is there and names keys that come twice", () => {
-    expect(readJson('{"a":1,"b":[1,2,{"a":3}],"a":4}').facts).toEqual({ kind: "object", size: 3, values: 5, depth: 4, repeated: ["a"] });
+    expect(readJson('{"a":1,"b":[1,2,{"a":3}],"a":4}').facts).toEqual({ kind: "object", size: 3, values: 5, depth: 3, repeated: ["a"] });
+    expect(readJson("[[1]]").facts.depth).toBe(2);
+    expect(readJson("7").facts.depth).toBe(0);
     // The same key in two different objects is fine.
     expect(readJson('[{"a":1},{"a":2}]').facts.repeated).toEqual([]);
   });

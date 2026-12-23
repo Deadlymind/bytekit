@@ -3,7 +3,6 @@
 import { Copy } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Holes } from "@/components/card/holes";
-import { Said, shownText } from "@/components/say/said";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
 import { copy } from "@/kit";
@@ -11,6 +10,7 @@ import type { Guess, Row, Shown } from "@/lib/recognise";
 import { getTool } from "@/lib/tools";
 import { useLocale } from "@/use-locale";
 import s from "./home.module.css";
+import { Said, shownText } from "./shown";
 
 /** A card that came up for a text, with the answer already printed on it. */
 export function Answer({ guess, best, onOpen }: { guess: Guess; best: boolean; onOpen: () => void }) {

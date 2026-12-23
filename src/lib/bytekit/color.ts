@@ -321,8 +321,14 @@ export function formatHsl(hsl: Hsl, legacy = false): string {
   return `hsl(${h} ${s}% ${l}%${alphaSuffix(hsl.a)})`;
 }
 
-export function formatOklch(color: Oklch): string {
-  return `oklch(${round(color.l, 4)} ${round(color.c, 4)} ${round(color.h, 2) % 360}${alphaSuffix(color.a)})`;
+export function formatOklch(color: Oklch, digits = 4): string {
+  return `oklch(${round(color.l, digits)} ${round(color.c, digits)} ${round(color.h, digits - 2) % 360}${alphaSuffix(color.a)})`;
+}
+/** Four digits are enough for nearly every colour. The few that would come back as a neighbour get more. */
+function exactOklch(rgb: Rgb, color: Oklch): string {
+  const wanted = formatHex(rgb);
+  const digits = [4, 5, 6].find((count) => formatHex(oklchToRgb({ l: round(color.l, count), c: round(color.c, count), h: round(color.h, count - 2), a: color.a }).rgb) === wanted);
+  return formatOklch(color, digits);
 }
 
 /** WCAG 2 relative luminance of an opaque colour. */
@@ -360,7 +366,7 @@ export function summarizeColor(rgb: Rgb): ColorSummary {
     hex: formatHex(rgb),
     rgbText: formatRgb(rgb),
     hslText: formatHsl(hsl),
-    oklchText: formatOklch(oklch),
+    oklchText: exactOklch(rgb, oklch),
     contrastOnWhite: contrastRatio(opaque, { r: 255, g: 255, b: 255, a: 1 }),
     contrastOnBlack: contrastRatio(opaque, { r: 0, g: 0, b: 0, a: 1 }),
   };

@@ -11,7 +11,8 @@ import { useNow, useZone } from "@/components/say/use-now";
 import { Button } from "@/components/ui/button";
 import { Field } from "@/components/ui/fields";
 import { t } from "@/i18n";
-import { calendarFacts, formatOffset, httpDate, humanInZone, isoInZone, isValidTimeZone, offsetMinutes, parseTime, parseWallTime, relativeTime, TIME_UNIT_LABELS, type TimeUnit, toUnit, wallTime, wallTimeToInput, zonedTimeToUtc } from "@/lib/bytekit/time";
+import { calendarFacts, exactOffset, httpDate, humanInZone, isoInZone, offsetSeconds, parseTime, parseWallTime, relativeTime, TIME_UNIT_LABELS, type TimeUnit, toUnit, wallTime, wallTimeToInput, zonedTimeToUtc } from "@/lib/bytekit/time";
+import { isValidTimeZone } from "@/lib/bytekit/lists";
 import { useLocale } from "@/use-locale";
 import own from "./tools.module.css";
 
@@ -72,7 +73,7 @@ export default function Timestamp() {
               { label: "Unix milliseconds", value: toUnit(ms, "ms") },
               ...(written === "us" || written === "ns" ? [{ label: written === "us" ? "Unix microseconds" : "Unix nanoseconds", value: time?.exact === undefined ? toUnit(ms, written) : time.exact.toString() }] : []),
               { label: "ISO 8601 (UTC)", value: isoInZone(ms, "UTC") },
-              { label: "ISO 8601 with the offset", value: isoInZone(ms, zone), hint: t("UTC{offset} at that moment", { offset: formatOffset(offsetMinutes(ms, zone)) }) },
+              { label: "ISO 8601 with the offset", value: isoInZone(ms, zone), hint: offsetSeconds(ms, zone) % 60 ? t("The clocks there were at UTC{offset}. ISO 8601 has no room for the seconds, so it is written with whole minutes.", { offset: exactOffset(ms, zone) }) : t("UTC{offset} at that moment", { offset: exactOffset(ms, zone) }) },
               { label: "In UTC", value: humanInZone(ms, "UTC", names), words: true },
               { label: "HTTP date (RFC 9110)", value: httpDate(ms) },
               {

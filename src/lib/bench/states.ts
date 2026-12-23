@@ -26,7 +26,7 @@ export const FIELDS = {
     wrap: one("0", "64", "76"),
     dataUrl: flag(false),
   },
-  "url-encode": { mode: one("encode", "decode"), variant: one("component", "uri", "form", "all"), plus: flag(false), input: text("cards & holes: 80 columns, 12 rows?") },
+  "url-encode": { mode: one("encode", "decode"), variant: one("component", "strict", "uri", "form", "all"), plus: flag(false), input: text("cards & holes: 80 columns, 12 rows?") },
   "html-entities": { mode: one("encode", "decode"), scope: one("minimal", "non-ascii", "all"), named: flag(true), hex: flag(false), input: text(`<p title="Nora's card">Punched & sorted, 80 × 12 © 1928</p>`) },
   "unicode-escape": {
     mode: one("encode", "decode"),

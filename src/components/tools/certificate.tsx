@@ -17,7 +17,7 @@ import { type AltName, type CertificateFacts, coversHost, isSignedBy, type KeyDo
 import { useLocale } from "@/use-locale";
 import own from "./tools.module.css";
 
-const keySize = ({ kind, curve, bits }: KeyFacts): string => [kind, curve ?? (/^(?:RSA|DSA)/.test(kind) && bits ? t("{count} bits", { count: bits }) : "")].filter(Boolean).join(", ");
+const keySize = ({ kind, curve, bits }: KeyFacts): string => [kind, curve ?? (/^(?:RSA|DSA)/.test(kind) && bits ? t("{count} bits", { count: String(bits) }) : "")].filter(Boolean).join(", ");
 const rows = (names: NameRow[]): string => names.map(({ label, value }) => `${t(label)}: ${value}`).join("\n");
 const listed = (names: AltName[]): string => names.map(({ kind, value }) => (kind === "DNS" ? value : `${kind}: ${value}`)).join("\n");
 

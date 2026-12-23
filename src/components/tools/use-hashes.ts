@@ -2,7 +2,8 @@
 
 import { useEffect, useMemo, useState } from "react";
 import { type Attempt, attempt, type Outcome, useOutcome } from "@/components/bench/use-outcome";
-import { digest, HASH_ALGORITHMS, type HashAlgorithm, hashBytes, hashFile, hmacBytes } from "@/lib/bytekit/hash";
+import { digest, hashBytes, hashFile, hmacBytes } from "@/lib/bytekit/hash";
+import { HASH_ALGORITHMS, type HashAlgorithm } from "@/lib/bytekit/lists";
 import { utf8Encode } from "@/lib/bytekit/bytes";
 
 export type Digests = Record<HashAlgorithm, Uint8Array>;

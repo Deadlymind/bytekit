@@ -2,7 +2,7 @@
 
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
 import type { States } from "@/lib/bench/states";
-import { type Result, runStep, type StepSlug } from "@/lib/bench/steps";
+import type { Result, StepSlug } from "@/lib/bench/steps";
 
 export type Outcome<T> = { result: T | null; error: unknown; /** What is shown belongs to an earlier text. */ pending: boolean };
 export type Attempt<T> = Outcome<T> & { later?: Promise<T> };
@@ -43,8 +43,11 @@ export function useOutcome<T>(first: Attempt<T>): Outcome<T> {
   return { result: late?.outcome.result ?? null, error: null, pending: true };
 }
 
+/** What a tool does with everything on its bench. */
+export type Run<S extends StepSlug> = (state: States[S]) => Result | Promise<Result>;
+
 /** What a tool makes of the text on its bench. */
-export function useStep<S extends StepSlug>(slug: S, state: States[S]): Outcome<Result> {
+export function useStep<T>(run: (state: T) => Result | Promise<Result>, state: T): Outcome<Result> {
   const slow = useDeferredValue(state);
-  return useOutcome(useMemo(() => attempt(() => runStep(slug, slow)), [slug, slow]));
+  return useOutcome(useMemo(() => attempt(() => run(slow)), [run, slow]));
 }

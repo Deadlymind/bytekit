@@ -34,7 +34,7 @@ export default function FaqPage() {
         ))}
       </div>
       <p className={s.next}>
-        <span>All of them are on one searchable page.</span>
+        <span>Every tool is on one searchable page.</span>
         <ButtonLink kind="main" href="/tools/">
           Browse the tools
         </ButtonLink>

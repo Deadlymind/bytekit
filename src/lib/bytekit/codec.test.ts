@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { Base64Error, base64Decode, base64Encode, dataUrlMediaType, looksLikeText, sniffFileType, utf8Decode, utf8Encode } from "./bytes";
 import { decodeEntities, encodeEntities } from "./entities";
-import { ESCAPE_TARGETS, EscapeError, escapeString, unescapeString } from "./escape";
+import { EscapeError, escapeString, unescapeString } from "./escape";
+import { ESCAPE_TARGETS } from "./lists";
 import { jsonToQuery, keyPath, queryToJson, splitPairs } from "./query-json";
 import { decodeHexDump, describeCodePoints, unicodeDecode, unicodeEncode } from "./unicode";
 import { buildQuery, buildUrl, parseQuery, parseUrl, urlDecode, urlEncode } from "./url";
@@ -84,7 +85,10 @@ describe("URL encoding", () => {
     expect(urlEncode(text, "uri")).toBe("a%20b&c=d/%C3%A9?");
     expect(urlEncode(text, "form")).toBe("a+b%26c%3Dd%2F%C3%A9%3F");
     expect(urlEncode("Az", "all")).toBe("%41%7A");
-    expect(urlEncode("it's (ok)!*", "component")).toBe("it%27s%20%28ok%29%21%2A");
+    // What encodeURIComponent, URLSearchParams and the signature rules of OAuth 1.0 (RFC 5849, 3.6) give.
+    expect(urlEncode("it's (ok)!*~", "component")).toBe("it's%20(ok)!*~");
+    expect(urlEncode("it's (ok)!*~", "form")).toBe("it%27s+%28ok%29%21*%7E");
+    expect(urlEncode("it's (ok)!*~", "strict")).toBe("it%27s%20%28ok%29%21%2A~");
   });
 
   it("decodes, and tolerates broken sequences", () => {

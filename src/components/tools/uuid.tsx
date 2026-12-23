@@ -8,7 +8,8 @@ import { useNow, useStarted, useZone } from "@/components/say/use-now";
 import { Button } from "@/components/ui/button";
 import { plural, t } from "@/i18n";
 import type { States } from "@/lib/bench/states";
-import { createUlidGenerator, createUuidV7Generator, inspectId, nanoid, nanoidEntropy, NANOID_PRESETS, styleUuid, uuidV4 } from "@/lib/bytekit/ids";
+import { createUlidGenerator, createUuidV7Generator, inspectId, nanoid, nanoidEntropy, styleUuid, uuidV4 } from "@/lib/bytekit/ids";
+import { NANOID_PRESETS } from "@/lib/bytekit/lists";
 import { humanInZone, relativeTime } from "@/lib/bytekit/time";
 import { useLocale } from "@/use-locale";
 

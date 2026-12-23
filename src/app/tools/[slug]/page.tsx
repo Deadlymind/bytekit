@@ -5,6 +5,7 @@ import s from "@/components/pages/pages.module.css";
 import { ToolCard } from "@/components/pages/tool-card";
 import { Frame } from "@/components/shell/frame";
 import { siteConfig, socialImage } from "@/lib/site";
+import { TOOL_PAGES } from "@/lib/tool-pages";
 import { findTool, relatedTools, toolHref, TOOLS } from "@/lib/tools";
 
 export const dynamicParams = false;
@@ -16,27 +17,29 @@ export function generateStaticParams() {
 export async function generateMetadata({ params }: PageProps<"/tools/[slug]">): Promise<Metadata> {
   const tool = findTool((await params).slug);
   if (!tool) return {};
+  const { seoTitle, description } = TOOL_PAGES[tool.slug];
   const url = toolHref(tool.slug);
-  const title = `${tool.seoTitle} · ${siteConfig.name}`;
+  const title = `${seoTitle} · ${siteConfig.name}`;
   return {
-    title: tool.seoTitle,
-    description: tool.description,
+    title: seoTitle,
+    description,
     keywords: [tool.name, ...tool.keywords],
     alternates: { canonical: url },
-    openGraph: { type: "website", siteName: siteConfig.name, title, description: tool.description, url, images: [socialImage] },
-    twitter: { card: "summary_large_image", title, description: tool.description, images: [socialImage.url] },
+    openGraph: { type: "website", siteName: siteConfig.name, title, description, url, images: [socialImage] },
+    twitter: { card: "summary_large_image", title, description, images: [socialImage.url] },
   };
 }
 
 export default async function ToolPage({ params }: PageProps<"/tools/[slug]">) {
   const tool = findTool((await params).slug);
   if (!tool) notFound();
+  const { description, about } = TOOL_PAGES[tool.slug];
   const jsonLd = [
     {
       "@context": "https://schema.org",
       "@type": "WebApplication",
       name: `${tool.title} · ${siteConfig.name}`,
-      description: tool.description,
+      description,
       url: `${siteConfig.url}${toolHref(tool.slug)}`,
       applicationCategory: "DeveloperApplication",
       operatingSystem: "Any",
@@ -60,7 +63,7 @@ export default async function ToolPage({ params }: PageProps<"/tools/[slug]">) {
         <section aria-labelledby="about-title">
           <h2 id="about-title">About this tool</h2>
           <div className={s.prose}>
-            {tool.about.map((paragraph) => (
+            {about.map((paragraph) => (
               <p key={paragraph}>{paragraph}</p>
             ))}
           </div>
@@ -68,7 +71,7 @@ export default async function ToolPage({ params }: PageProps<"/tools/[slug]">) {
         <section aria-labelledby="related-title">
           <h2 id="related-title">Related tools</h2>
           <ul className={s.cards}>
-            {relatedTools(tool.slug, 4).map((one) => (
+            {relatedTools(tool.slug).map((one) => (
               <ToolCard key={one.slug} tool={one} />
             ))}
           </ul>

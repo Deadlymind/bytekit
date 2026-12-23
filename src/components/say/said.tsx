@@ -1,14 +1,10 @@
 "use client";
 
 import { t } from "@/i18n";
-import { parseCron } from "@/lib/bytekit/cron";
 import { durationWords } from "@/lib/bytekit/display";
 import type { InputError } from "@/lib/bytekit/input-error";
-import { describeSchedule } from "@/lib/bytekit/schedule-display";
 import type { Say, SayValue } from "@/lib/bytekit/say";
-import { formatNumber, humanSize } from "@/lib/bytekit/units";
-import type { Shown } from "@/lib/recognise";
-import { useLocale } from "@/use-locale";
+import { formatNumber } from "@/lib/bytekit/units";
 
 const put = (value: SayValue, lang: string): string | number => {
   if (typeof value !== "object") return value;
@@ -27,29 +23,6 @@ export function dateInWords(time: number, lang: string): string {
   if (Number.isNaN(date.getTime())) return "–";
   if (lang !== "en") return `${new Intl.DateTimeFormat(lang, { dateStyle: "long", timeStyle: "medium", timeZone: "UTC" }).format(date)} UTC`;
   return `${date.getUTCDate()} ${months[date.getUTCMonth()]} ${date.getUTCFullYear()}, ${two(date.getUTCHours())}:${two(date.getUTCMinutes())}:${two(date.getUTCSeconds())} UTC`;
-}
-
-export function shownText(shown: Shown, lang: string): string {
-  if (typeof shown === "string") return shown;
-  if ("time" in shown) return dateInWords(shown.time, lang);
-  if ("seconds" in shown) return durationWords(shown.seconds * 1e9, lang);
-  if ("number" in shown) return formatNumber(shown.number, 15, lang);
-  if ("bits" in shown) return humanSize(shown.bits, shown.steps, lang);
-  if ("cron" in shown) return describeSchedule(parseCron(shown.cron), lang).summary;
-  return inWords(shown, lang);
-}
-
-/** Data stays as it is, everything else is said in the language of the page. */
-export function Said({ of }: { of: Shown }) {
-  const lang = useLocale();
-  if (typeof of === "string") {
-    return (
-      <span data-user-content="" dir="auto">
-        {of}
-      </span>
-    );
-  }
-  return <>{shownText(of, lang)}</>;
 }
 
 /** What went wrong, in the language of the page. The browser's own words are only for English. */

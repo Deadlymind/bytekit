@@ -139,7 +139,17 @@ const samples: [slug: string, check: (page: Page) => Promise<unknown>][] = [
   }],
   ["cron", async (page) => {
     await expect(page.locator("output").first()).toContainText("15");
-    await expect(fact(page, "10")).not.toHaveText("–");
+    const runs = page.locator("ol time[datetime]");
+    await expect(runs).toHaveCount(10);
+    const found = await runs.evaluateAll((all) => all.map((one) => one.getAttribute("datetime") ?? ""));
+    // Every quarter of an hour from 9 to 17 on working days, looked for minute by minute.
+    const wanted: string[] = [];
+    for (let at = Date.parse(found[0]); wanted.length < 10; at += 60_000) {
+      const day = new Date(at);
+      if (day.getUTCMinutes() % 15 === 0 && day.getUTCHours() >= 9 && day.getUTCHours() <= 17 && day.getUTCDay() % 6 !== 0) wanted.push(day.toISOString());
+    }
+    expect(found).toEqual(wanted);
+    expect(Date.parse(found[0]) - Date.now()).toBeLessThan(64 * 3_600_000);
   }],
 ];
 
@@ -430,6 +440,22 @@ test.describe("chains", () => {
     await expect(page.getByRole("button", { name: "Unpack a deck" })).toHaveCount(0);
     await button(page, "Undo").last().click();
     await expect(page.getByRole("button", { name: "Unpack a deck" })).toHaveCount(1);
+  });
+
+  test("the tools that fit a result come first, on a sheet that stays inside a phone", async ({ page }) => {
+    await page.setViewportSize(sizes.phone);
+    await open(page, "/tools/url-encode/");
+    await pick(page, "Decode");
+    await field(page, "Encoded").fill(encodeURIComponent(Buffer.from("Do not fold, spindle or mutilate. Drawer 9.").toString("base64")));
+    await button(page, "Pass on").click();
+    const sheet = page.locator("[popover]:popover-open");
+    await expect(sheet.getByText("Fits this result")).toBeVisible();
+    await expect(sheet.getByRole("button").first()).toContainText("Base64");
+    expect(await sheet.evaluate((one) => one.scrollWidth - one.clientWidth)).toBeLessThanOrEqual(0);
+    const box = await sheet.boundingBox();
+    expect(box?.x).toBeGreaterThanOrEqual(0);
+    expect((box?.x ?? 0) + (box?.width ?? 0)).toBeLessThanOrEqual(sizes.phone.width);
+    await shoot(page, "chain.sheet.phone");
   });
 
   test("the ready ones give what Node gives, and say where they stop", async ({ page }) => {

@@ -14,16 +14,20 @@ function place(button: HTMLElement, sheet: HTMLElement): void {
   const down = below >= height || below >= above;
   const room = Math.max(160, down ? below : above);
   sheet.style.maxHeight = `${room}px`;
-  sheet.style.top = `${down ? from.bottom + 6 : Math.max(8, from.top - 6 - Math.min(height, room))}px`;
+  // Held at the edge beside the button, it can grow later without covering that.
+  sheet.style.top = down ? `${from.bottom + 6}px` : "auto";
+  sheet.style.bottom = down ? "auto" : `${window.innerHeight - from.top + 6}px`;
   const start = document.documentElement.dir === "rtl" ? from.right - width : from.left;
-  sheet.style.left = `${Math.min(Math.max(8, start), Math.max(8, window.innerWidth - width - 8))}px`;
+  // Without the scroll bar of the page, which would lie over the edge of the sheet.
+  const wide = document.documentElement.clientWidth;
+  sheet.style.left = `${Math.min(Math.max(8, start), Math.max(8, wide - width - 8))}px`;
 }
 
 /**
  * A button with a sheet that opens beside it. The browser's own popover does the closing, by
  * Escape and by a click elsewhere; here it only gets its place, and the arrow keys.
  */
-export function Menu({ label, name, icon: Icon, kind = "plain", className = "", panelClass = "", caret = true, disabled, title, children }: {
+export function Menu({ label, name, icon: Icon, kind = "plain", className = "", panelClass = "", caret = true, disabled, title, onNear, children }: {
   label: ReactNode;
   /** Said instead of the label when that is not text, or is too short. */
   name?: string;
@@ -34,6 +38,8 @@ export function Menu({ label, name, icon: Icon, kind = "plain", className = "", 
   caret?: boolean;
   disabled?: boolean;
   title?: string;
+  /** Somebody is about to press the button: time to fetch what the sheet will need. */
+  onNear?: () => void;
   /** A function is only asked once the sheet opens, for contents that take some work. */
   children: ReactNode | ((close: () => void) => ReactNode);
 }) {
@@ -60,7 +66,7 @@ export function Menu({ label, name, icon: Icon, kind = "plain", className = "", 
   };
   return (
     <>
-      <button ref={button} type="button" popoverTarget={id} disabled={disabled} aria-label={name} title={title} className={`${s.button} ${s[kind]} ${className}`}>
+      <button ref={button} type="button" popoverTarget={id} onPointerEnter={onNear} onFocus={onNear} disabled={disabled} aria-label={name} title={title} className={`${s.button} ${s[kind]} ${className}`}>
         {Icon ? <Icon size={18} strokeWidth={2} aria-hidden="true" /> : null}
         <span className={s.label}>{label}</span>
         {caret ? <ChevronDown size={16} strokeWidth={2.25} aria-hidden="true" className={s.caret} /> : null}

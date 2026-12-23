@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { type ChainStep, runChain, runChainNow, type StepRun } from "@/lib/bench/steps";
+import { runChain, runChainNow } from "@/lib/bench/run";
+import type { ChainStep, StepRun } from "@/lib/bench/steps";
 
 /** What every step of a chain gives for this text. Steps that need a moment say "waiting" until they are done. */
 export function useRuns(input: string, steps: ChainStep[]): StepRun[] {

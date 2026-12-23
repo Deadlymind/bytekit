@@ -149,7 +149,7 @@ export function Writing({ label, value, onChange, placeholder, error, errorAt, m
       wide={wide}
       low={low}
       stay={stay}
-      meta={meta ?? (hasFile || !value ? undefined : characters(value.length))}
+      meta={meta ?? (hasFile || !value ? undefined : characters(value))}
       actions={
         <>
           {actions}
@@ -237,7 +237,7 @@ export function Output({ label, text, file, meta, notes = [], waiting, pending, 
   const id = useId();
   const long = text.length > SHOWN;
   return (
-    <Pane label={label} htmlFor={instead ? undefined : id} meta={meta ?? (text ? characters(text.length) : undefined)} actions={<ResultActions text={text} file={file} why={why}>{actions}</ResultActions>}>
+    <Pane label={label} htmlFor={instead ? undefined : id} meta={meta ?? (text ? characters(text) : undefined)} actions={<ResultActions text={text} file={file} why={why}>{actions}</ResultActions>}>
       {instead ?? <textarea id={id} className={s.area} data-result="" readOnly value={long ? text.slice(0, SHOWN) : text} dir="auto" placeholder={waiting ? t(waiting) : undefined} aria-busy={pending || undefined} spellCheck={false} />}
       {long ? (
         <Remark>{t("Here you see the first {count} characters. Copy and Save take all of them.", { count: SHOWN.toLocaleString(lang) })}</Remark>

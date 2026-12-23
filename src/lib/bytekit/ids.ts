@@ -1,5 +1,6 @@
 /** UUID v4 and v7, ULID and NanoID generators, and a UUID / ULID inspector. */
 
+import { NANOID_ALPHABET } from "./lists";
 import { fromHex, toHex } from "./bytes";
 
 /** Returns `n` random bytes. In the app this is `crypto.getRandomValues`; tests pass a fixed source. */
@@ -126,17 +127,6 @@ export function createUlidGenerator(random: RandomSource = cryptoRandom, now: ()
 export function ulid(random: RandomSource = cryptoRandom, now: () => number = Date.now): string {
   return createUlidGenerator(random, now)();
 }
-
-export const NANOID_ALPHABET = "useandom-26T198340PX75pxJACKVERYMINDBUSHWOLF_GQZbfghjklqvwyzrict";
-
-export const NANOID_PRESETS: { id: string; label: string; alphabet: string }[] = [
-  { id: "default", label: "URL-safe (A–Z a–z 0–9 _ -)", alphabet: NANOID_ALPHABET },
-  { id: "alphanumeric", label: "Letters and digits", alphabet: "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz" },
-  { id: "lowercase", label: "Lowercase and digits", alphabet: "0123456789abcdefghijklmnopqrstuvwxyz" },
-  { id: "nolookalikes", label: "No lookalikes", alphabet: "346789ABCDEFGHJKLMNPQRTUVWXYabcdefghijkmnpqrtwxyz" },
-  { id: "hex", label: "Hex", alphabet: "0123456789abcdef" },
-  { id: "digits", label: "Digits", alphabet: "0123456789" },
-];
 
 /**
  * NanoID: `size` characters picked uniformly from `alphabet`. Random bytes are masked to the smallest

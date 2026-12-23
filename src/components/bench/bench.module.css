@@ -219,11 +219,12 @@ button.mark {
   gap: 0.1rem;
   margin-inline-start: auto;
 }
-.actions button {
+/* Only the buttons of the row. The sheet that opens from one of them has words that must wrap. */
+.actions > button {
   min-height: 2.6rem;
   white-space: nowrap;
 }
-.actions button:last-child {
+.actions > button:last-child {
   margin-inline-start: 0.25rem;
 }
 .area {
@@ -410,6 +411,8 @@ html:global(.dark) .trouble {
   padding: 0;
 }
 .facts dd > :global(.print) {
+  max-height: 16rem;
+  overflow: auto;
   font-weight: 500;
   white-space: pre-wrap;
   text-align: start;

@@ -1,12 +1,13 @@
 import { InputError } from "./input-error";
 /** URL encoding, decoding and parsing. */
 
-export type UrlEncodeMode = "component" | "uri" | "form" | "all";
+export type UrlEncodeMode = "component" | "strict" | "uri" | "form" | "all";
 
 /**
  * - `component`: `encodeURIComponent`, for a single value such as a query parameter.
+ * - `strict`: like `component`, and `! ' ( ) *` as well, which RFC 3986 reserves and signatures want encoded.
  * - `uri`: `encodeURI`, which keeps the characters that give a URL its structure (`: / ? # & =`).
- * - `form`: `application/x-www-form-urlencoded`, like `component` but with `+` for a space.
+ * - `form`: `application/x-www-form-urlencoded`, as browsers send it: `+` for a space, and of the signs only `* - . _` stay.
  * - `all`: every byte as `%XX`, including letters and digits.
  */
 export function urlEncode(text: string, mode: UrlEncodeMode = "component"): string {
@@ -17,14 +18,16 @@ export function urlEncode(text: string, mode: UrlEncodeMode = "component"): stri
       return encodeURI(safe);
     case "form":
       return encodeURIComponent(safe)
-        .replace(/[!'()*~]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
+        .replace(/[!'()~]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`)
         .replace(/%20/g, "+");
     case "all": {
       let out = "";
       for (const byte of new TextEncoder().encode(safe)) out += `%${byte.toString(16).toUpperCase().padStart(2, "0")}`;
       return out;
     }
-    default:
+    case "component":
+      return encodeURIComponent(safe);
+    case "strict":
       return encodeURIComponent(safe).replace(/[!'()*]/g, (c) => `%${c.charCodeAt(0).toString(16).toUpperCase()}`);
   }
 }

@@ -120,15 +120,6 @@ export interface WallTime {
   millisecond: number;
 }
 
-export function isValidTimeZone(timeZone: string): boolean {
-  try {
-    new Intl.DateTimeFormat("en-US", { timeZone });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
 /** The calendar date and clock time that `ms` shows in `timeZone`. */
 export function wallTime(ms: number, timeZone: string): WallTime {
   const parts: Record<string, string> = {};
@@ -153,9 +144,19 @@ function wallAsUtc(w: WallTime): number {
   return date.getTime();
 }
 
-/** Offset of `timeZone` from UTC at the instant `ms`, in minutes (positive east of Greenwich). */
-export function offsetMinutes(ms: number, timeZone: string): number {
-  return Math.round((wallAsUtc(wallTime(ms, timeZone)) - Math.floor(ms)) / 60000);
+/** Offset of `timeZone` from UTC at the instant `ms`, in seconds (positive east of Greenwich). */
+export function offsetSeconds(ms: number, timeZone: string): number {
+  return Math.round((wallAsUtc(wallTime(ms, timeZone)) - Math.floor(ms)) / 1000);
+}
+/** The same in whole minutes, the way ISO 8601 writes it. */
+export const offsetMinutes = (ms: number, timeZone: string): number => Math.round(offsetSeconds(ms, timeZone) / 60);
+
+/** "+01:00", and "-03:30:52" for the zones that were off by seconds until the 1930s. */
+export function exactOffset(ms: number, timeZone: string): string {
+  const seconds = offsetSeconds(ms, timeZone);
+  const rest = Math.abs(seconds) % 60;
+  if (!rest) return formatOffset(seconds / 60);
+  return `${formatOffset(Math.sign(seconds) * Math.floor(Math.abs(seconds) / 60) || 0)}:${String(rest).padStart(2, "0")}`;
 }
 
 export function formatOffset(minutes: number, colon = true): string {
@@ -170,8 +171,9 @@ const pad = (n: number, width = 2) => String(Math.abs(n)).padStart(width, "0");
 
 /** ISO 8601 with the zone's own offset, for example `2025-03-14T10:26:53.000+01:00`. */
 export function isoInZone(ms: number, timeZone: string, withMillis = true): string {
-  const w = wallTime(ms, timeZone);
   const offset = offsetMinutes(ms, timeZone);
+  // There is no room for the seconds of an old offset. The text still has to name the right moment.
+  const w = offsetSeconds(ms, timeZone) % 60 ? wallTime(ms + offset * 60000, "UTC") : wallTime(ms, timeZone);
   const year = w.year < 0 ? `-${pad(w.year, 6)}` : w.year > 9999 ? `+${pad(w.year, 6)}` : pad(w.year, 4);
   const millis = withMillis ? `.${pad(w.millisecond, 3)}` : "";
   return `${year}-${pad(w.month)}-${pad(w.day)}T${pad(w.hour)}:${pad(w.minute)}:${pad(w.second)}${millis}${offset === 0 ? "Z" : formatOffset(offset)}`;
@@ -183,8 +185,8 @@ export function isoInZone(ms: number, timeZone: string, withMillis = true): stri
  */
 export function zonedTimeToUtc(wall: WallTime, timeZone: string): number {
   const target = wallAsUtc(wall);
-  let guess = target - offsetMinutes(target, timeZone) * 60000;
-  const second = target - offsetMinutes(guess, timeZone) * 60000;
+  let guess = target - offsetSeconds(target, timeZone) * 1000;
+  const second = target - offsetSeconds(guess, timeZone) * 1000;
   if (second !== guess) {
     // Near a transition the two estimates differ; prefer the one that reproduces the wall time, else the earlier.
     const firstOk = wallAsUtc(wallTime(guess, timeZone)) === target;
@@ -298,25 +300,3 @@ export function humanInZone(ms: number, timeZone: string, locale = "en-GB"): str
   }).format(new Date(ms));
 }
 
-export const COMMON_TIME_ZONES = [
-  "UTC",
-  "America/Los_Angeles",
-  "America/Denver",
-  "America/Chicago",
-  "America/New_York",
-  "America/Sao_Paulo",
-  "Europe/London",
-  "Europe/Paris",
-  "Europe/Berlin",
-  "Africa/Cairo",
-  "Africa/Johannesburg",
-  "Europe/Moscow",
-  "Asia/Dubai",
-  "Asia/Kolkata",
-  "Asia/Bangkok",
-  "Asia/Shanghai",
-  "Asia/Singapore",
-  "Asia/Tokyo",
-  "Australia/Sydney",
-  "Pacific/Auckland",
-];
