@@ -10,6 +10,7 @@
 .reading li {
   display: inline-flex;
   gap: 0.4rem;
+  line-height: inherit;
 }
 .reading b {
   min-width: 0.62em;

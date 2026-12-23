@@ -2,6 +2,7 @@
 
 import { AlertTriangle, Check, Copy, Download, FileUp, Info, X } from "lucide-react";
 import { type ComponentProps, type ReactNode, useId, useRef, useState } from "react";
+import { loose } from "@/components/say/loose";
 import { inWords } from "@/components/say/said";
 import { Button } from "@/components/ui/button";
 import { t } from "@/i18n";
@@ -27,13 +28,18 @@ export function Panes({ children, single, lean }: { children: ReactNode; single?
   );
 }
 
-export function Pane({ label, htmlFor, meta, actions, children, wide, low, stay }: { label: string; htmlFor?: string; meta?: ReactNode; actions?: ReactNode; children: ReactNode; wide?: boolean; low?: boolean; /** Stays in view beside a long result. */ stay?: boolean }) {
+export function Pane({ label, htmlFor, meta, beside, actions, children, wide, low, stay }: { label: string; htmlFor?: string; meta?: ReactNode; /** A button that belongs to the heading. */ beside?: ReactNode; actions?: ReactNode; children: ReactNode; wide?: boolean; low?: boolean; /** Stays in view beside a long result. */ stay?: boolean }) {
   useLocale();
   return (
     <section className={s.pane} data-wide={wide || undefined} data-low={low || undefined} data-stay={stay || undefined}>
       <header className={s.label}>
         <h2>{htmlFor ? <label htmlFor={htmlFor}>{t(label)}</label> : t(label)}</h2>
-        {meta ? <span className={s.meta}>{meta}</span> : null}
+        {meta ? (
+          <span className={s.meta} data-long={(typeof meta === "string" && meta.length > 24) || undefined}>
+            {meta}
+          </span>
+        ) : null}
+        {beside}
         {actions ? <div className={s.actions}>{actions}</div> : null}
       </header>
       <div className={s.body}>{children}</div>
@@ -128,10 +134,12 @@ type WritingProps = {
   file?: ReactNode;
   /** Where in the text the error is. */
   errorAt?: number;
+  /** Its lines stay whole, and the window can be pushed sideways. */
+  lines?: boolean;
 } & Pick<ComponentProps<"textarea">, "onPaste">;
 
 /** The window for a text of any length. */
-export function Writing({ label, value, onChange, placeholder, error, errorAt, meta, actions, children, wide, low, stay, file, onPaste }: WritingProps) {
+export function Writing({ label, value, onChange, placeholder, error, errorAt, lines, meta, actions, children, wide, low, stay, file, onPaste }: WritingProps) {
   useLocale();
   const id = useId();
   const area = useRef<HTMLTextAreaElement>(null);
@@ -167,7 +175,7 @@ export function Writing({ label, value, onChange, placeholder, error, errorAt, m
       {hasFile ? (
         (file ?? <FileCard />)
       ) : (
-        <textarea ref={area} id={id} className={s.area} value={value} dir={directionOf(value)} placeholder={placeholder ? t(placeholder) : undefined} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} onChange={(event) => onChange(event.target.value)} onPaste={onPaste} {...plainField} {...offer} />
+        <textarea ref={area} id={id} className={s.area} value={value} wrap={lines && value.includes("\n") ? "off" : undefined} dir={directionOf(value)} placeholder={placeholder ? t(placeholder) : undefined} aria-invalid={error ? true : undefined} aria-describedby={error ? `${id}-error` : undefined} onChange={(event) => onChange(event.target.value)} onPaste={onPaste} {...plainField} {...offer} />
       )}
       {error && !hasFile ? (
         <Trouble id={`${id}-error`}>
@@ -203,10 +211,10 @@ export function Line({ label, value, onChange, placeholder, error, actions, chil
 
 export type Exported = { name: string; ending: string; type?: string; bytes?: Uint8Array };
 
-type Actions = { text: string; file?: Exported; children?: ReactNode; /** Why there is nothing to copy. */ why?: string; /** The result still belongs to an earlier text. */ pending?: boolean };
+type Actions = { text: string; file?: Exported; /** Why there is nothing to copy. */ why?: string; /** The result still belongs to an earlier text. */ pending?: boolean };
 
 /** Copy, save and pass on: the same three in the same order, wherever there is a result. */
-export function Exports({ text, file, children, why, pending = false, here, passed }: Actions & From) {
+export function Exports({ text, file, why, pending = false, here, passed }: Actions & From) {
   useLocale();
   const nothing = t(why ?? "There is no result yet");
   const blob = () => new Blob([(file?.bytes as Uint8Array<ArrayBuffer> | undefined) ?? text], { type: file?.type ?? "text/plain;charset=utf-8" });
@@ -217,7 +225,6 @@ export function Exports({ text, file, children, why, pending = false, here, pass
   });
   return (
     <>
-      {children}
       {file ? (
         <Button kind="quiet" icon={Download} disabled={!has} title={has ? undefined : nothing} onClick={() => press("save")}>
           {t("Save")}
@@ -239,12 +246,12 @@ export function ResultActions(actions: Actions) {
 }
 
 /** The window with what a tool made of the text. */
-export function Output({ label, text, file, meta, notes = [], waiting, pending, actions, children, instead, why }: { label: string; text: string; file?: Exported; meta?: ReactNode; notes?: Note[]; /** Why there is no result yet. */ waiting?: string; pending?: boolean; actions?: ReactNode; children?: ReactNode; /** For results that are not text. */ instead?: ReactNode; why?: string }) {
+export function Output({ label, text, file, meta, notes = [], waiting, pending, beside, children, instead, why }: { label: string; text: string; file?: Exported; meta?: ReactNode; notes?: Note[]; /** Why there is no result yet. */ waiting?: string; pending?: boolean; beside?: ReactNode; children?: ReactNode; /** For results that are not text. */ instead?: ReactNode; why?: string }) {
   const lang = useLocale();
   const id = useId();
   const long = text.length > SHOWN;
   return (
-    <Pane label={label} htmlFor={instead ? undefined : id} meta={meta ?? (text ? characters(text) : undefined)} actions={<ResultActions text={text} file={file} why={why} pending={pending}>{actions}</ResultActions>}>
+    <Pane label={label} htmlFor={instead ? undefined : id} meta={meta ?? (text ? characters(text) : undefined)} beside={beside} actions={<ResultActions text={text} file={file} why={why} pending={pending} />}>
       {instead ?? <textarea id={id} className={s.area} data-result="" readOnly value={long ? text.slice(0, SHOWN) : text} dir={directionOf(text)} placeholder={waiting ? t(waiting) : undefined} aria-busy={pending || undefined} spellCheck={false} translate="no" />}
       {long ? (
         <Remark>{t("Here you see the first {count} characters. Copy and Save take all of them.", { count: SHOWN.toLocaleString(lang) })}</Remark>
@@ -275,7 +282,7 @@ export function Facts({ facts, columns = 1, long, pending }: { facts: Fact[]; co
         <div key={label} data-level={level}>
           <dt>{t(label)}</dt>
           <dd>
-            {words ? <span data-user-content={words === "written" ? "" : undefined}>{value}</span> : <span className="print" data-user-content="" dir="ltr">{value}</span>}
+            {words ? <span data-user-content={words === "written" ? "" : undefined}>{value}</span> : <span className="print" data-user-content="" dir="ltr">{loose(value)}</span>}
             {hint ? <small>{hint}</small> : null}
           </dd>
           {copies === false || !value ? null : (

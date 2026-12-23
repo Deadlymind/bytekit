@@ -9,7 +9,8 @@ import s from "./card.module.css";
 export function Reading({ text, most = 24 }: { text: string; most?: number }) {
   useLocale();
   return (
-    <ol className={s.reading} aria-label={t("The holes for each letter")}>
+    // From left to right like the holes on the face, in every language.
+    <ol className={s.reading} dir="ltr" aria-label={t("The holes for each letter")}>
       {punch(text, most).map(({ letter, rows }, index) => (
         // The same letter may come twice.
         <li key={`${index}${letter}`} translate="no">

@@ -69,7 +69,7 @@ export default function Uuid() {
         text={text}
         meta={plural(count, "{count} ID", "{count} IDs")}
         file={{ name: kind, ending: "txt" }}
-        actions={
+        beside={
           <Button kind="quiet" icon={RefreshCw} onClick={() => setBatch((now) => now + 1)}>
             {t("Make new ones")}
           </Button>

@@ -206,13 +206,21 @@ button.mark {
   font-size: 1.15rem;
   line-height: 1.2;
 }
-/* Before the buttons need a line of their own, the words beside the heading take two short ones. */
+/* Before the buttons need a line of their own, the words beside the heading take two short ones, and not four. */
 .meta {
-  flex: 1 1 min-content;
+  flex: 1 1 5.5rem;
   max-width: max-content;
   font-size: 0.9375rem;
   line-height: max(1.25, var(--lines));
   color: var(--stock-muted);
+}
+.meta[data-long] {
+  flex-basis: 10rem;
+}
+.label > button {
+  min-height: 2.6rem;
+  margin-inline: -0.5rem;
+  white-space: nowrap;
 }
 .actions {
   display: flex;
@@ -369,7 +377,7 @@ html:global(.dark) .trouble {
 }
 .facts > div {
   display: grid;
-  grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr) 2.75rem;
+  grid-template-columns: minmax(0, min(9.5rem, 36%)) minmax(0, 1fr) 2.75rem;
   align-items: start;
   gap: 0 1.1rem;
   padding-block: 0.12rem;
@@ -439,7 +447,7 @@ html:global(.dark) .trouble {
   background: var(--line);
 }
 .pane .facts[data-columns="2"] > div {
-  grid-template-columns: minmax(7rem, 11rem) minmax(0, 1fr) 2.75rem;
+  grid-template-columns: minmax(6.5rem, 0.7fr) minmax(0, 1fr) 2.75rem;
   background: var(--paper);
 }
 .facts[data-columns="2"] > div:nth-child(2) {
@@ -646,7 +654,8 @@ div.passOn {
   text-underline-offset: 0.25em;
 }
 
-@media (max-width: 1100px) {
+/* The edges stand at the side as soon as they leave the card as much room as it has without them. */
+@media (max-width: 1239px) {
   .bench {
     grid-template-columns: minmax(0, 1fr);
   }

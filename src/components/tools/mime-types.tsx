@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { useTool } from "@/components/bench/bench";
 import s from "@/components/bench/bench.module.css";
 import { CopyBit, Facts, Line, Pane, Panes, Remark, ResultActions } from "@/components/bench/parts";
+import { loose } from "@/components/say/loose";
 import { t } from "@/i18n";
 import { contentTypeHeader, MIME_TYPES, mimeForExtension, mimeForType, searchMime } from "@/lib/bytekit/mime";
 import { useLocale } from "@/use-locale";
@@ -58,7 +59,7 @@ export default function MimeTypes() {
                 {found.map(({ type, extensions, label, note }) => (
                   <tr key={type}>
                     <th scope="row" className="print" translate="no" dir="ltr">
-                      {type}
+                      {loose(type)}
                     </th>
                     <td className="print" translate="no" dir="ltr">
                       {endings(extensions)}

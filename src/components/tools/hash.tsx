@@ -6,6 +6,7 @@ import s from "@/components/bench/bench.module.css";
 import { Facts, FileCard, Pane, Panes, Remark, ResultActions, Trouble, Writing } from "@/components/bench/parts";
 import { attempt } from "@/components/bench/use-outcome";
 import { errorText } from "@/components/say/said";
+import { whole } from "@/components/say/whole";
 import { Choice, Field } from "@/components/ui/fields";
 import { t } from "@/i18n";
 import { keyBytes, writeHash } from "@/lib/bench/run/result";
@@ -67,7 +68,7 @@ export default function Hash() {
   const size = useMemo(() => utf8Encode(text).length, [text]);
   return (
     <Panes lean>
-      <Writing label={file ? "File" : "Text"} value={input} placeholder="Type or paste a text, or drop a file of any size. An empty text has a hash too." meta={file ? undefined : t("{size} as UTF-8", { size: byteCount(size) })} onChange={(next) => set({ input: next })} file={<FileCard />}>
+      <Writing label={file ? "File" : "Text"} value={input} placeholder="Type or paste a text, or drop a file of any size. An empty text has a hash too." meta={file ? undefined : whole(t("{size} as UTF-8", { size: byteCount(size) }))} onChange={(next) => set({ input: next })} file={<FileCard />}>
         <div className={own.sheet}>
           {hmac ? (
             <>

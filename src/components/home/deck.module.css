@@ -223,6 +223,10 @@
   .open b {
     font-size: 0.95rem;
   }
+  .back {
+    gap: 0.3rem;
+    padding-block: 0.7rem;
+  }
 }
 /* "Séquences d’échappement Unicode" takes three lines, and all three have room above the next card. */
 .open b[data-long] {

@@ -661,7 +661,7 @@ test("the samples fit beside each other, and where they do not, a press brings t
 test("every card in the drawer shows its whole name and its whole text, however narrow the wallet is", async ({ page }) => {
   test.slow();
   const found: string[] = [];
-  for (const lang of ["en", "fr", "es", "pl", "vi", "ar", "hi"]) {
+  for (const lang of ["en", "fr", "es", "pl", "vi", "ur", "bn"]) {
     await page.goto(`/?lang=${lang}`);
     await page.waitForFunction((wanted) => document.documentElement.lang === wanted && document.documentElement.dataset.loadout === "ready", lang);
     await calm(page);
@@ -673,12 +673,18 @@ test("every card in the drawer shows its whole name and its whole text, however 
           range.selectNodeContents(one);
           return range.getBoundingClientRect().bottom;
         };
-        return [...document.querySelectorAll('section[aria-labelledby^="family-"] li')].flatMap((place) => {
+        return [...document.querySelectorAll('section[aria-labelledby^="family-"] > ul > li')].flatMap((place) => {
           const [name, text, card] = [place.querySelector("a > b"), place.querySelector("a > span"), place.firstElementChild];
           if (!name || !text || !card) return ["a card without a name"];
           const { top, bottom } = card.getBoundingClientRect();
-          const strip = top + parseFloat(getComputedStyle(name).minHeight);
-          return [lower(name) > strip + 1 ? `the name ${name.textContent}` : "", !place.nextElementSibling && lower(text) > bottom - 4 ? `the text of ${name.textContent}` : ""].filter(Boolean);
+          // The room of a line is 3 px lower than its letters.
+          const strip = top + parseFloat(getComputedStyle(name).minHeight) + 3;
+          const back = card.lastElementChild;
+          return [
+            lower(name) > strip ? `the name ${name.textContent}` : "",
+            !place.nextElementSibling && lower(text) > bottom - 4 ? `the text of ${name.textContent}` : "",
+            back && back.scrollHeight > back.clientHeight + 1 ? `the back of ${name.textContent}` : "",
+          ].filter(Boolean);
         });
       });
       found.push(...cut.map((one) => `${lang} ${width}: ${one}`));

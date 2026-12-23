@@ -6,7 +6,7 @@ import { utf8Encode } from "./bytes";
 import { applyClauses, describeMode, parseMode, toClauses, toOctal, toSymbolic } from "./chmod";
 import { contrastRatio, formatHex, formatHsl, formatOklch, formatRgb, hslToRgb, oklchToRgb, parseColor, rgbToHsl, rgbToOklch, summarizeColor } from "./color";
 import { CRON_EXAMPLES, describeCron, explainFields, nextRuns, parseCron, usesDayOr } from "./cron";
-import { durationWords } from "./display";
+import { durationWords, pieces } from "./display";
 import { moved, plain, toNumber } from "./exact";
 import { HTTP_STATUSES, findStatus, searchStatuses } from "./http-status";
 import { convertLineEndings, inspectBytes, inspectText, stripBom, stripHidden, trimTrailingWhitespace, visualize } from "./inspect";
@@ -533,6 +533,14 @@ describe("cron", () => {
       ["30 0 9 * * 1", "Second 30, at 09:00, on Monday."],
     ];
     for (const [expression, expected] of cases) expect(describeCron(parseCron(expression)), expression).toBe(expected);
+  });
+
+  it("goes on in the next line between groups of digits, and behind a slash", () => {
+    expect(pieces("192,600,000,000,000")).toEqual(["192,", "600,", "000,", "000,", "000"]);
+    expect(pieces("192\u202f600\u202f000\u202f000")).toEqual(["192\u202f", "600\u202f", "000\u202f", "000"]);
+    expect(pieces("১৯,২৬,০০,০০,০০০")).toEqual(["১৯,", "২৬,", "০০,", "০০,", "০০০"]);
+    expect(pieces("application/manifest+json")).toEqual(["application/", "manifest+json"]);
+    for (const whole of ["1,234,567", "1.0245678901234567", "d41d8cd98f00b204e9800998ecf8427e", "2023-11-14T22:13:20.5Z"]) expect(pieces(whole)).toEqual([whole]);
   });
 
   it("puts the parts together with the marks of the language", () => {

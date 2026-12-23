@@ -206,6 +206,7 @@ export default function Certificate() {
     <Panes lean>
       <Writing
         stay
+        lines
         label={opened ? "File" : "Certificate or key"}
         value={state.input}
         placeholder="Paste what begins with -----BEGIN, an SSH key, or open a .pem, .crt, .cer or .der file"
