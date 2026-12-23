@@ -5,9 +5,9 @@ import { useState } from "react";
 import { Reading } from "@/components/card/reading";
 import { Button } from "@/components/ui/button";
 import { Choice, Field } from "@/components/ui/fields";
-import { t } from "@/i18n";
+import { locale, t } from "@/i18n";
 import { fileName, save } from "@/kit";
-import { cardDrawing, COLUMNS, punch } from "@/lib/punch";
+import { cardDrawing, COLUMNS, punch, withoutAccents } from "@/lib/punch";
 import { type Family } from "@/lib/tools";
 import { useLocale } from "@/use-locale";
 import s from "./home.module.css";
@@ -22,9 +22,16 @@ const stocks: { value: Family; label: string; color: string }[] = [
 ];
 const shown = { stock: "var(--stock)", ink: "var(--ink)", line: "var(--red-on-stock)", hole: "var(--hole)" };
 
+/** The sentence that stood on many cards. A card has no holes for Russian or Japanese letters: there it stays English. */
+function sentence(): string {
+  const own = withoutAccents(t("Do not fold, spindle or mutilate"), locale());
+  return punch(own).every(({ known }) => known) ? own : "Do not fold, spindle or mutilate";
+}
+
 export function Puncher() {
   useLocale();
-  const [text, setText] = useState("Do not fold, spindle or mutilate");
+  const [typed, setTyped] = useState<string | null>(null);
+  const text = typed ?? sentence();
   const [stock, setStock] = useState<Family>("hash");
   const [turned, setTurned] = useState(false);
   const unknown = [...new Set(punch(text, COLUMNS).flatMap(({ letter, known }) => (known ? [] : [letter])))];
@@ -32,7 +39,7 @@ export function Puncher() {
   return (
     <div className={s.puncher} data-family={stock}>
       <div className={s.punchFields}>
-        <Field label="Your text" print maxLength={COLUMNS} value={text} onChange={(event) => setText(event.target.value)} />
+        <Field label="Your text" print maxLength={COLUMNS} value={text} onChange={(event) => setTyped(event.target.value)} />
         <Choice label="Card" value={stock} options={stocks} onChange={setStock} />
       </div>
       <div className={s.bigCard} tabIndex={0} role="group" aria-label={t("Your card")}>

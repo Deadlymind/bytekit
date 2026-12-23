@@ -65,6 +65,17 @@ const back = new Map([...codes].map(([letter, rows]) => [rows.join(), letter]));
 /** The holes of one character, or null when the card code has none for it, such as for "é". */
 export const holesOf = (letter: string): readonly Row[] | null => codes.get(letter) ?? null;
 
+/** A text as it was typed at a card punch, which has no accents: "beschädigen" becomes "beschaedigen", "zginać" becomes "zginac". */
+export function withoutAccents(text: string, language: string): string {
+  const spelled = language === "de" ? text.replace(/[äöüÄÖÜ]/g, (letter) => `${letter.normalize("NFD")[0]}${letter < "a" ? "E" : "e"}`).replace(/ß/g, "ss") : text;
+  const others: Record<string, string> = { ł: "l", Ł: "L", ı: "i", đ: "d", Đ: "D", ø: "o", Ø: "O", "’": "'" };
+  return spelled
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .replace(/[łŁıđĐøØ’]/g, (letter) => others[letter])
+    .normalize("NFC");
+}
+
 export type Column = { letter: string; rows: readonly Row[]; known: boolean };
 
 /** Every character of a text as a column. Line breaks and tabs stay empty columns. */

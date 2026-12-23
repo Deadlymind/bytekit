@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { TOOLS } from "./tools";
-import { COLUMNS, cardDrawing, holePath, holesOf, punch, read, ROWS, spell } from "./punch";
+import { COLUMNS, cardDrawing, holePath, holesOf, punch, read, ROWS, spell, withoutAccents } from "./punch";
 
 describe("the card code", () => {
   // From the IBM System/360 reference card (GX20-1703): the same character as hexadecimal EBCDIC and as holes.
@@ -47,6 +47,25 @@ describe("the card code", () => {
       { letter: "1", rows: [1], known: true },
     ]);
     expect(punch("a\nb").map(({ letter }) => letter)).toEqual(["a", " ", "b"]);
+  });
+
+  it("types words without their accents, as a card punch had none", () => {
+    const typed: [string, string, string][] = [
+      ["de", "Nicht knicken, falten oder beschädigen", "Nicht knicken, falten oder beschaedigen"],
+      ["pl", "Nie zginać, nie nakłuwać, nie niszczyć", "Nie zginac, nie nakluwac, nie niszczyc"],
+      ["tr", "Katlamayın, şişe geçirmeyin, yıpratmayın", "Katlamayin, sise gecirmeyin, yipratmayin"],
+      ["vi", "Không gấp, không đâm thủng", "Khong gap, khong dam thung"],
+      ["pt", "Não dobre, não amasse", "Nao dobre, nao amasse"],
+    ];
+    for (const [language, text, on] of typed) {
+      expect(withoutAccents(text, language)).toBe(on);
+      expect(punch(on).every(({ known }) => known)).toBe(true);
+    }
+    // Other alphabets have no holes at all, and are left as they are.
+    for (const text of ["Не сгибать", "请勿折叠", "접지 마시오"]) {
+      expect(withoutAccents(text, "xx")).toBe(text);
+      expect(punch(text).every(({ known }) => known)).toBe(false);
+    }
   });
 
   it("counts characters, not halves of an emoji, and stops at the limit", () => {
