@@ -608,6 +608,22 @@ html[dir="rtl"] .next {
     margin-inline: calc(-1 * var(--side));
   }
 }
+/* Where the cards are at their narrowest beside each other, the holes make room for “Hashgenerator” and “Decodificatore”. */
+@media (min-width: 701px) and (max-width: 800px), (min-width: 1101px) and (max-width: 1240px) {
+  html:not([lang="en"]) .answer header {
+    column-gap: 0.6rem;
+  }
+  html:not([lang="en"]) .name {
+    width: 4.9rem;
+  }
+  html:not([lang="en"]) .answer h2 {
+    font-size: 1.16rem;
+    letter-spacing: -0.01em;
+  }
+  html:not([lang="en"]) .answer[data-best] h2 {
+    font-size: 1.5rem;
+  }
+}
 /* On the smallest phones the holes make room for the longest names, such as “Decodificatore”. */
 @media (max-width: 350px) {
   .answer header {
